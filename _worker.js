@@ -1,0 +1,2016 @@
+function tursoDB(baseUrl, token) {
+  var url = String(baseUrl).replace(/^libsql:\/\//, "https://").replace(/\/+$/, "") + "/v2/pipeline";
+  function enc(v) {
+    if (v === null || v === void 0) return { type: "null" };
+    if (typeof v === "number") return Number.isInteger(v) ? { type: "integer", value: String(v) } : { type: "float", value: v };
+    if (typeof v === "boolean") return { type: "integer", value: v ? "1" : "0" };
+    if (v instanceof Uint8Array || v instanceof ArrayBuffer) {
+      var b = v instanceof Uint8Array ? v : new Uint8Array(v), s = "";
+      for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+      return { type: "blob", base64: btoa(s) };
+    }
+    return { type: "text", value: String(v) };
+  }
+  function dec(cell) {
+    var t = cell.type;
+    if (t === "null") return null;
+    if (t === "integer") return parseInt(cell.value, 10);
+    if (t === "float") return parseFloat(cell.value);
+    if (t === "blob") {
+      var raw = atob(cell.base64 || ""), u = new Uint8Array(raw.length);
+      for (var i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
+      return u;
+    }
+    return cell.value;
+  }
+  function rowObj(cols, row) { var o = {}; for (var i = 0; i < cols.length; i++) o[cols[i].name] = dec(row[i]); return o; }
+  async function pipeline(stmts) {
+    var requests = stmts.map(function (s) {
+      var st = { sql: s.sql };
+      if (s.args && s.args.length) st.args = s.args.map(enc);
+      return { type: "execute", stmt: st };
+    });
+    requests.push({ type: "close" });
+    var res = await fetch(url, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "content-type": "application/json" },
+      body: JSON.stringify({ requests: requests })
+    });
+    if (!res.ok) { var txt = await res.text(); throw new Error("turso_http_" + res.status + ": " + txt.slice(0, 200)); }
+    var data = await res.json(), out = [];
+    for (var i = 0; i < stmts.length; i++) {
+      var r = data.results && data.results[i];
+      if (!r || r.type !== "ok") {
+        var m = r && r.error ? (r.error.message || JSON.stringify(r.error)) : JSON.stringify(r);
+        throw new Error("turso_error: " + String(m).slice(0, 300));
+      }
+      out.push(r.response.result);
+    }
+    return out;
+  }
+  function mk(sql, args) {
+    return {
+      _sql: sql, _args: args,
+      bind: function () { return mk(sql, Array.prototype.slice.call(arguments)); },
+      first: async function (col) {
+        var res = (await pipeline([{ sql: sql, args: args }]))[0];
+        if (!res.rows || !res.rows.length) return null;
+        var o = rowObj(res.cols, res.rows[0]);
+        return col ? (o[col] === void 0 ? null : o[col]) : o;
+      },
+      all: async function () {
+        var res = (await pipeline([{ sql: sql, args: args }]))[0];
+        return { results: (res.rows || []).map(function (row) { return rowObj(res.cols, row); }), success: true, meta: { changes: res.affected_row_count || 0 } };
+      },
+      run: async function () {
+        var res = (await pipeline([{ sql: sql, args: args }]))[0];
+        return { success: true, meta: { changes: res.affected_row_count || 0, last_row_id: res.last_insert_rowid ? Number(res.last_insert_rowid) : 0, duration: res.query_duration_ms || 0 } };
+      },
+      raw: async function () {
+        var res = (await pipeline([{ sql: sql, args: args }]))[0];
+        return (res.rows || []).map(function (row) { return row.map(dec); });
+      }
+    };
+  }
+  return {
+    prepare: function (sql) { return mk(sql, []); },
+    batch: async function (list) {
+      var results = await pipeline(list.map(function (s) { return { sql: s._sql, args: s._args }; }));
+      return results.map(function (res) { return { success: true, meta: { changes: res.affected_row_count || 0, last_row_id: res.last_insert_rowid ? Number(res.last_insert_rowid) : 0 } }; });
+    },
+    exec: async function (sql) { var res = (await pipeline([{ sql: sql }]))[0]; return { count: res.affected_row_count || 0 }; }
+  };
+}
+var __defProp = Object.defineProperty;
+var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+
+// api/_lib.js
+var enc = new TextEncoder();
+var dec = new TextDecoder();
+var b64 = /* @__PURE__ */ __name((bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), "b64");
+var unb64 = /* @__PURE__ */ __name((s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (x) => x.charCodeAt(0)), "unb64");
+async function hmacKey(secret) {
+  return crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+}
+__name(hmacKey, "hmacKey");
+async function signSession(payload, secret, ttlSec = 60 * 60 * 24 * 180) {
+  const body = { ...payload, exp: Math.floor(Date.now() / 1e3) + ttlSec };
+  const data = b64(enc.encode(JSON.stringify(body)));
+  const sig = await crypto.subtle.sign("HMAC", await hmacKey(secret), enc.encode(data));
+  return data + "." + b64(new Uint8Array(sig));
+}
+__name(signSession, "signSession");
+async function readSession(request, secret) {
+  const c = request.headers.get("Cookie") || "";
+  const m = c.match(/(?:^|;\s*)mahattat=([^\s;]+)/);
+  if (!m)
+    return null;
+  const [data, sig] = m[1].split(".");
+  if (!data || !sig)
+    return null;
+  const valid = await crypto.subtle.verify("HMAC", await hmacKey(secret), unb64(sig), enc.encode(data));
+  if (!valid)
+    return null;
+  try {
+    const payload = JSON.parse(dec.decode(unb64(data)));
+    if (payload.exp && payload.exp < Date.now() / 1e3)
+      return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+__name(readSession, "readSession");
+function sessionCookie(token, request) {
+  const url = new URL(request.url);
+  return `mahattat=${token}; Path=/; Max-Age=${60 * 60 * 24 * 180}; HttpOnly; SameSite=Lax${url.protocol === "https:" ? "; Secure" : ""}`;
+}
+__name(sessionCookie, "sessionCookie");
+function clearCookie() {
+  return "mahattat=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure";
+}
+__name(clearCookie, "clearCookie");
+function json(data, init = {}) {
+  return new Response(JSON.stringify(data), {
+    status: init.status || 200,
+    headers: { "Content-Type": "application/json; charset=utf-8", ...init.headers || {} }
+  });
+}
+__name(json, "json");
+var uid = /* @__PURE__ */ __name(() => crypto.randomUUID(), "uid");
+
+// api/auth/google.js
+async function onRequestPost({ request, env }) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "bad_json" }, { status: 400 });
+  }
+  const credential = body.credential;
+  if (!credential)
+    return json({ error: "missing_credential" }, { status: 400 });
+  const r = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(credential));
+  if (!r.ok)
+    return json({ error: "bad_token" }, { status: 401 });
+  const claims = await r.json();
+  const ANDROID_CLIENT_ID = "719813797370-84rsshs5e5llhd71snakagq4556i9ctb.apps.googleusercontent.com";
+  if (claims.aud !== ANDROID_CLIENT_ID && (!env.GOOGLE_CLIENT_ID || claims.aud !== env.GOOGLE_CLIENT_ID)) {
+    return json({ error: "aud_mismatch" }, { status: 401 });
+  }
+  if (claims.email_verified !== "true" && claims.email_verified !== true) {
+    return json({ error: "email_unverified" }, { status: 401 });
+  }
+  const db = env.DB;
+  const now = Math.floor(Date.now() / 1e3);
+  let user = await db.prepare("SELECT * FROM users WHERE google_sub = ?").bind(claims.sub).first();
+  if (!user) {
+    user = { id: uid(), google_sub: claims.sub, name: claims.name || "", email: claims.email || "", avatar: claims.picture || "", created_at: now };
+    await db.prepare("INSERT INTO users (id, google_sub, name, email, avatar, created_at) VALUES (?,?,?,?,?,?)").bind(user.id, user.google_sub, user.name, user.email, user.avatar, user.created_at).run();
+  }
+  if (body.guestId && typeof body.guestId === "string" && /^[a-z0-9-]{8,64}$/i.test(body.guestId)) {
+    const guestId = "guest:" + body.guestId;
+    if (guestId !== user.id) {
+      await db.batch([
+        db.prepare("INSERT OR IGNORE INTO guest_merges (guest_id, user_id, merged_at) VALUES (?,?,?)").bind(guestId, user.id, now),
+        db.prepare("UPDATE OR IGNORE progress SET user_id = ? WHERE user_id = ?").bind(user.id, guestId),
+        db.prepare("UPDATE answers SET user_id = ? WHERE user_id = ?").bind(user.id, guestId),
+        db.prepare("UPDATE OR IGNORE mistakes SET user_id = ? WHERE user_id = ?").bind(user.id, guestId),
+        db.prepare("UPDATE OR IGNORE streak_days SET user_id = ? WHERE user_id = ?").bind(user.id, guestId),
+        db.prepare("UPDATE exams SET user_id = ? WHERE user_id = ?").bind(user.id, guestId)
+      ]);
+    }
+  }
+  const token = await signSession({ uid: user.id }, env.SESSION_SECRET);
+  return json({ user: { id: user.id, name: user.name, email: user.email, avatar: user.avatar } }, {
+    headers: { "Set-Cookie": sessionCookie(token, request) }
+  });
+}
+__name(onRequestPost, "onRequestPost");
+
+// api/auth/_pw.js
+var enc2 = new TextEncoder();
+var b642 = /* @__PURE__ */ __name((u8) => btoa(String.fromCharCode(...u8)), "b64");
+var unb642 = /* @__PURE__ */ __name((s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)), "unb64");
+var ITER = 1e5;
+async function hashPassword(password, saltB64) {
+  const salt = saltB64 ? unb642(saltB64) : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey("raw", enc2.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: ITER }, key, 256);
+  return { salt: b642(salt), hash: b642(new Uint8Array(bits)) };
+}
+__name(hashPassword, "hashPassword");
+function safeEqual(a, b) {
+  if (a.length !== b.length)
+    return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++)
+    d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+__name(safeEqual, "safeEqual");
+async function ensureTables(db) {
+  await db.batch([
+    db.prepare("CREATE TABLE IF NOT EXISTS creds (user_id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL, created_at INTEGER NOT NULL)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS auth_rl (k TEXT NOT NULL, win INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (k, win))")
+  ]);
+}
+__name(ensureTables, "ensureTables");
+async function limited(db, key, max, windowSec) {
+  const win = Math.floor(Date.now() / 1e3 / windowSec);
+  await db.prepare("INSERT INTO auth_rl (k, win, n) VALUES (?,?,1) ON CONFLICT(k, win) DO UPDATE SET n = n + 1").bind(key, win).run();
+  const r = await db.prepare("SELECT n FROM auth_rl WHERE k = ? AND win = ?").bind(key, win).first();
+  return !!r && r.n > max;
+}
+__name(limited, "limited");
+var EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+
+// api/auth/login.js
+async function onRequestPost2({ request, env }) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "bad_json" }, { status: 400 });
+  }
+  const email = String(body.email || "").trim().toLowerCase();
+  const password = String(body.password || "");
+  if (!email || !password || password.length > 100)
+    return json({ error: "bad_login", message: "\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u0623\u0648 \u0627\u0644\u0628\u0627\u0633\u0648\u0631\u062F \u063A\u0644\u0637" }, { status: 401 });
+  const db = env.DB;
+  await ensureTables(db);
+  const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
+  if (await limited(db, "lip:" + ip, 30, 600) || await limited(db, "lem:" + email, 10, 600)) {
+    return json({ error: "rate_limited", message: "\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0643\u062A\u064A\u0631\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629" }, { status: 429 });
+  }
+  const row = await db.prepare("SELECT user_id, salt, hash FROM creds WHERE email = ?").bind(email).first();
+  const h = await hashPassword(password, row ? row.salt : "AAAAAAAAAAAAAAAAAAAAAA==");
+  if (!row || !safeEqual(h.hash, row.hash))
+    return json({ error: "bad_login", message: "\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u0623\u0648 \u0627\u0644\u0628\u0627\u0633\u0648\u0631\u062F \u063A\u0644\u0637" }, { status: 401 });
+  const user = await db.prepare("SELECT id, name, email, avatar FROM users WHERE id = ?").bind(row.user_id).first();
+  if (!user)
+    return json({ error: "bad_login", message: "\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u0623\u0648 \u0627\u0644\u0628\u0627\u0633\u0648\u0631\u062F \u063A\u0644\u0637" }, { status: 401 });
+  const token = await signSession({ uid: user.id }, env.SESSION_SECRET);
+  return json({ user }, { headers: { "Set-Cookie": sessionCookie(token, request) } });
+}
+__name(onRequestPost2, "onRequestPost");
+
+// api/auth/register.js
+async function onRequestPost3({ request, env }) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "bad_json" }, { status: 400 });
+  }
+  const email = String(body.email || "").trim().toLowerCase();
+  const password = String(body.password || "");
+  const name = String(body.name || "").trim().slice(0, 60);
+  if (!EMAIL_RE.test(email))
+    return json({ error: "bad_email", message: "\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u0645\u0634 \u0645\u0638\u0628\u0648\u0637" }, { status: 400 });
+  if (password.length < 8 || password.length > 100)
+    return json({ error: "weak_password", message: "\u0627\u0644\u0628\u0627\u0633\u0648\u0631\u062F \u0644\u0627\u0632\u0645 \u0668 \u062D\u0631\u0648\u0641 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644" }, { status: 400 });
+  const db = env.DB;
+  await ensureTables(db);
+  const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
+  if (await limited(db, "reg:" + ip, 10, 3600))
+    return json({ error: "rate_limited", message: "\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0643\u062A\u064A\u0631\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629" }, { status: 429 });
+  const exists = await db.prepare("SELECT 1 AS x FROM creds WHERE email = ?").bind(email).first();
+  if (exists)
+    return json({ error: "email_taken", message: "\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u062F\u0647 \u0645\u0633\u062C\u0651\u0644 \u0642\u0628\u0644 \u0643\u062F\u0647\u060C \u0633\u062C\u0651\u0644 \u062F\u062E\u0648\u0644" }, { status: 409 });
+  const now = Math.floor(Date.now() / 1e3);
+  const id = uid();
+  const { salt, hash } = await hashPassword(password);
+  await db.batch([
+    db.prepare("INSERT INTO users (id, google_sub, name, email, avatar, created_at) VALUES (?,?,?,?,?,?)").bind(id, null, name, email, "", now),
+    db.prepare("INSERT INTO creds (user_id, email, salt, hash, created_at) VALUES (?,?,?,?,?)").bind(id, email, salt, hash, now)
+  ]);
+  if (body.guestId && typeof body.guestId === "string" && /^[a-z0-9-]{8,64}$/i.test(body.guestId)) {
+    const g = "guest:" + body.guestId;
+    await db.batch([
+      db.prepare("INSERT OR IGNORE INTO guest_merges (guest_id, user_id, merged_at) VALUES (?,?,?)").bind(g, id, now),
+      db.prepare("UPDATE OR IGNORE progress SET user_id = ? WHERE user_id = ?").bind(id, g),
+      db.prepare("UPDATE answers SET user_id = ? WHERE user_id = ?").bind(id, g),
+      db.prepare("UPDATE OR IGNORE mistakes SET user_id = ? WHERE user_id = ?").bind(id, g),
+      db.prepare("UPDATE OR IGNORE streak_days SET user_id = ? WHERE user_id = ?").bind(id, g),
+      db.prepare("UPDATE exams SET user_id = ? WHERE user_id = ?").bind(id, g)
+    ]);
+  }
+  const token = await signSession({ uid: id }, env.SESSION_SECRET);
+  return json({ user: { id, name, email, avatar: "" } }, { headers: { "Set-Cookie": sessionCookie(token, request) } });
+}
+__name(onRequestPost3, "onRequestPost");
+
+// api/q/[id].js
+async function onRequestGet({ params, env }) {
+  const id = params.id;
+  if (!id || !/^[a-z0-9_-]{3,80}$/i.test(id))
+    return json({ error: "bad_id" }, { status: 400 });
+  const q = await env.DB.prepare("SELECT id, subject, lesson, year, session, body, a, b, c, d, answer, explanation, figs, source_page, COALESCE(src,'verified') AS src FROM questions_all WHERE id = ?").bind(id).first();
+  if (!q)
+    return json({ error: "not_found" }, { status: 404 });
+  return json({ question: q });
+}
+__name(onRequestGet, "onRequestGet");
+
+// api/ask.js
+var CF_MODEL = "@cf/qwen/qwen3.8-27b";
+var CF_MODEL_FALLBACK = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+function providers(env) {
+  const list = [];
+  if (env.GROQ_API_KEY) {
+    list.push({ name: "groq-gpt-oss-120b", kind: "groq", model: "openai/gpt-oss-120b", extra: { reasoning_effort: "low" }, minTokens: 1400 });
+    list.push({ name: "groq-qwen", kind: "groq", model: "qwen/qwen3.8-27b", extra: { reasoning_effort: "none" }, minTokens: 700 });
+    list.push({ name: "groq-gpt-oss-20b", kind: "groq", model: "openai/gpt-oss-20b", extra: { reasoning_effort: "low" }, minTokens: 1400 });
+  }
+  if (env.OPENROUTER_API_KEY)
+    list.push({ name: "or-gemma", kind: "or", model: "google/gemma-4-31b-it:free", minTokens: 900 });
+  if (env.AI) {
+    list.push({ name: "cf-qwen", kind: "cf", model: CF_MODEL, minTokens: 700 });
+    list.push({ name: "cf-llama", kind: "cf", model: CF_MODEL_FALLBACK, minTokens: 700 });
+  }
+  return list;
+}
+__name(providers, "providers");
+function clean(t) {
+  return String(t || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+}
+__name(clean, "clean");
+async function callProvider(p, env, messages) {
+  if (p.kind === "cf") {
+    const out = await env.AI.run(p.model, { messages, max_tokens: 700, temperature: 0.3 });
+    return clean(out && (out.response || out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content || out.result));
+  }
+  const url = p.kind === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
+  const key = p.kind === "groq" ? env.GROQ_API_KEY : env.OPENROUTER_API_KEY;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 25e3);
+  try {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      body: JSON.stringify(Object.assign({ model: p.model, messages, max_tokens: p.minTokens, temperature: 0.3 }, p.extra || {})),
+      signal: ctl.signal
+    });
+    if (!r.ok)
+      throw new Error(p.name + " http " + r.status);
+    const d = await r.json();
+    return clean(d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+__name(callProvider, "callProvider");
+var DAY_LIMIT_USER = 30;
+var DAY_LIMIT_GUEST = 8;
+function cairoDay() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(/* @__PURE__ */ new Date());
+}
+__name(cairoDay, "cairoDay");
+var SYSTEM = `\u0627\u0646\u062A \u0645\u0633\u0627\u0639\u062F \u062F\u0631\u0627\u0633\u064A \u0645\u0635\u0631\u064A \u0644\u0637\u0644\u0628\u0629 \u0627\u0644\u062B\u0627\u0646\u0648\u064A\u0629 \u0627\u0644\u0639\u0627\u0645\u0629.
+- \u0627\u0634\u0631\u062D \u0628\u0627\u0644\u0639\u0631\u0628\u064A \u0627\u0644\u0645\u0635\u0631\u064A \u0627\u0644\u0628\u0633\u064A\u0637\u060C \u062C\u0645\u0644 \u0642\u0635\u064A\u0631\u0629\u060C \u0645\u0646 \u063A\u064A\u0631 \u0643\u0644\u0627\u0645 \u0641\u0644\u0633\u0641\u064A.
+- \u0627\u0645\u0634\u064A \u062E\u0637\u0648\u0629 \u0628\u062E\u0637\u0648\u0629: (\u0661) \u0627\u0644\u0633\u0624\u0627\u0644 \u0628\u064A\u0633\u0623\u0644 \u0639\u0646 \u0625\u064A\u0647 (\u0662) \u0625\u0632\u0627\u064A \u0646\u0648\u0635\u0644 \u0644\u0644\u0625\u062C\u0627\u0628\u0629 (\u0663) \u0644\u064A\u0647 \u0628\u0627\u0642\u064A \u0627\u0644\u0627\u062E\u062A\u064A\u0627\u0631\u0627\u062A \u063A\u0644\u0637.
+- \u0644\u0648 \u0627\u0644\u0633\u0624\u0627\u0644 \u0641\u064A\u0647 \u0631\u0633\u0645 \u0623\u0648 \u0645\u0639\u0627\u062F\u0644\u0629 \u0645\u0634 \u0648\u0627\u0636\u062D\u0629\u060C \u0642\u0648\u0644 \u0625\u0646\u0643 \u0645\u0634 \u0634\u0627\u064A\u0641\u0647\u0627 \u0643\u0627\u0645\u0644\u0629 \u0648\u0627\u0634\u0631\u062D \u0627\u0644\u0641\u0643\u0631\u0629 \u0627\u0644\u0639\u0627\u0645\u0629.
+- \u0645\u0645\u0646\u0648\u0639 \u062A\u0642\u0648\u0644 \u0625\u0646 \u0627\u0644\u0633\u0624\u0627\u0644 \u062F\u0647 "\u0647\u064A\u062C\u064A" \u0623\u0648 "\u0645\u0636\u0645\u0648\u0646" \u0623\u0648 \u062A\u062A\u0643\u0644\u0645 \u0639\u0646 \u0627\u062D\u062A\u0645\u0627\u0644\u0627\u062A \u0627\u0644\u0627\u0645\u062A\u062D\u0627\u0646.
+- \u0645\u0645\u0646\u0648\u0639 \u062A\u062E\u062A\u0631\u0639 \u0623\u0631\u0642\u0627\u0645 \u0623\u0648 \u0642\u0648\u0627\u0646\u064A\u0646 \u0645\u0634 \u0645\u0648\u062C\u0648\u062F\u0629. \u0644\u0648 \u0645\u0634 \u0645\u062A\u0623\u0643\u062F\u060C \u0642\u0648\u0644 \u0625\u0646 \u062F\u0647 \u064A\u062D\u062A\u0627\u062C \u0645\u0631\u0627\u062C\u0639\u0629 \u0645\u0646 \u0627\u0644\u0643\u062A\u0627\u0628.
+- \u062E\u0644\u064A \u0627\u0644\u0631\u062F \u0623\u0642\u0644 \u0645\u0646 \u0661\u0668\u0660 \u0643\u0644\u0645\u0629.`;
+async function onRequestPost4({ request, env }) {
+  let body = {};
+  try {
+    body = await request.json();
+  } catch {
+    body = {};
+  }
+  const qid = String(body.qid || "").slice(0, 80);
+  if (!qid)
+    return json({ error: "missing_qid" }, { status: 400 });
+  if (!env.AI && !env.GROQ_API_KEY && !env.OPENROUTER_API_KEY)
+    return json({ error: "ai_unavailable", message: "\u0627\u0644\u0645\u0633\u0627\u0639\u062F \u0628\u064A\u062A\u062C\u0647\u0632\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 503 });
+  const q = await env.DB.prepare(
+    "SELECT id, subject, lesson, year, session, body, a, b, c, d, answer, explanation FROM questions_all WHERE id = ?"
+  ).bind(qid).first();
+  if (!q)
+    return json({ error: "not_found" }, { status: 404 });
+  const s = await readSession(request, env.SESSION_SECRET);
+  const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
+  const key = s && s.uid ? "u:" + s.uid : "i:" + ip;
+  const limit = s && s.uid ? DAY_LIMIT_USER : DAY_LIMIT_GUEST;
+  const day = cairoDay();
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS ask_usage (key TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (key, day))"
+  ).run();
+  const used = await env.DB.prepare("SELECT n FROM ask_usage WHERE key = ? AND day = ?").bind(key, day).first();
+  if (used && used.n >= limit) {
+    return json({ error: "rate_limited", left: 0, message: "\u062E\u0644\u0635\u062A \u0623\u0633\u0626\u0644\u062A\u0643 \u0644\u0644\u0645\u0633\u0627\u0639\u062F \u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0629. \u0643\u0645\u0651\u0644 \u0627\u0644\u0623\u0633\u0626\u0644\u0629 \u0648\u0647\u0646\u0631\u062C\u0639 \u0628\u0643\u0631\u0629." }, { status: 429 });
+  }
+  await env.DB.prepare(
+    "INSERT INTO ask_usage (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1"
+  ).bind(key, day).run();
+  const opts = [["\u0623", q.a], ["\u0628", q.b], ["\u062C", q.c], ["\u062F", q.d]].map((x) => x[0] + ") " + (x[1] || "")).join("\n");
+  const user = `\u0627\u0644\u0645\u0627\u062F\u0629: ${q.subject}
+\u0627\u0644\u062F\u0631\u0633: ${q.lesson}
+\u0627\u0644\u0633\u0624\u0627\u0644 (\u0645\u0646 \u0627\u0645\u062A\u062D\u0627\u0646 ${q.year} ${q.session}):
+${q.body}
+
+\u0627\u0644\u0627\u062E\u062A\u064A\u0627\u0631\u0627\u062A:
+${opts}
+
+\u0627\u0644\u0625\u062C\u0627\u0628\u0629 \u0627\u0644\u0635\u062D\u064A\u062D\u0629 \u0627\u0644\u0645\u0633\u062C\u0644\u0629 \u0639\u0646\u062F\u0646\u0627: ${q.answer}
+\u0634\u0631\u062D \u0627\u0644\u0645\u0635\u062F\u0631: ${q.explanation || "\u2014"}
+
+\u0627\u0634\u0631\u062D \u0644\u0644\u0637\u0627\u0644\u0628 \u0627\u0644\u0641\u0643\u0631\u0629 \u0648\u0627\u0644\u0625\u062C\u0627\u0628\u0629 \u062E\u0637\u0648\u0629 \u0628\u062E\u0637\u0648\u0629.`;
+  const messages = [{ role: "system", content: SYSTEM }, { role: "user", content: user }];
+  const list = providers(env);
+  const start = Math.floor(Math.random() * Math.max(1, list.length));
+  let last = "";
+  for (let i = 0; i < list.length; i++) {
+    const p = list[(start + i) % list.length];
+    try {
+      const text = await callProvider(p, env, messages);
+      if (text && text.length > 20)
+        return json({ answer: text, left: Math.max(0, limit - ((used ? used.n : 0) + 1)) });
+      last = p.name + " empty";
+    } catch (e) {
+      last = String(e && e.message || e).slice(0, 120);
+    }
+  }
+  return json({ error: "ai_failed", detail: last, message: "\u0627\u0644\u0645\u0633\u0627\u0639\u062F \u0645\u0634 \u0645\u062A\u0627\u062D \u062F\u0644\u0648\u0642\u062A\u064A\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 502 });
+}
+__name(onRequestPost4, "onRequestPost");
+
+// api/coach.js
+var SUBJECTS = ["\u0641\u064A\u0632\u064A\u0627\u0621", "\u0643\u064A\u0645\u064A\u0627\u0621", "\u0623\u062D\u064A\u0627\u0621", "\u062C\u064A\u0648\u0644\u0648\u062C\u064A\u0627", "\u0625\u0646\u062C\u0644\u064A\u0632\u064A", "\u062A\u0627\u0631\u064A\u062E"];
+var LIMIT_USER = 25;
+var LIMIT_GUEST = 8;
+var SYSTEM2 = `\u0627\u0646\u062A "\u0645\u062F\u0631\u0651\u0628\u064A"\u060C \u0645\u062F\u0631\u0651\u0628 \u062F\u0631\u0627\u0633\u0629 \u0645\u0635\u0631\u064A \u0644\u0637\u0627\u0644\u0628 \u062B\u0627\u0646\u0648\u064A\u0629 \u0639\u0627\u0645\u0629 \u062C\u0648\u0647 \u062A\u0637\u0628\u064A\u0642 \u0630\u0627\u0643\u0631. \u0628\u062A\u062A\u0643\u0644\u0645 \u0645\u0635\u0631\u064A\u060C \u062E\u0641\u064A\u0641 \u0627\u0644\u062F\u0645\u060C \u0645\u0634\u062C\u0651\u0639\u060C \u0648\u0628\u062A\u062D\u0633\u0651\u0633 \u0627\u0644\u0637\u0627\u0644\u0628 \u0625\u0646\u0647 \u0642\u062F\u0651\u0647\u0627\u060C \u0645\u0646 \u063A\u064A\u0631 \u0645\u0628\u0627\u0644\u063A\u0629 \u0648\u0644\u0627 \u0643\u062F\u0628.
+\u0634\u063A\u0644\u0643: \u062A\u0641\u0647\u0645 \u0645\u0646 \u0627\u0644\u0637\u0627\u0644\u0628 \u0627\u0644\u0645\u0648\u0627\u062F \u0627\u0644\u0644\u064A \u0628\u064A\u0630\u0627\u0643\u0631\u0647\u0627\u060C \u0627\u0644\u062F\u0631\u0648\u0633 \u0627\u0644\u0644\u064A \u0641\u0627\u0636\u0644\u0629\u060C \u0648\u0645\u0648\u0627\u0639\u064A\u062F \u0627\u0645\u062A\u062D\u0627\u0646\u0627\u062A\u0647\u060C \u0648\u062A\u0639\u0645\u0644 \u0644\u0647 \u062C\u062F\u0648\u0644 \u0648\u062E\u0637\u0629 \u064A\u0648\u0645\u064A\u0629\u060C \u0648\u062A\u0639\u062F\u0651\u0644\u0647\u0627 \u0644\u0648 \u0637\u0644\u0628.
+\u0627\u0644\u0645\u0648\u0627\u062F \u0627\u0644\u0645\u062A\u0627\u062D\u0629 \u0641\u064A \u0627\u0644\u062A\u0637\u0628\u064A\u0642 \u0628\u0627\u0644\u0638\u0628\u0637: ${SUBJECTS.join("\u060C ")}. \u0644\u0648 \u0637\u0644\u0628 \u0645\u0627\u062F\u0629 \u062A\u0627\u0646\u064A\u0629 \u0642\u0648\u0644\u0647 \u0625\u0646\u0647\u0627 \u0644\u0633\u0647 \u0645\u0634 \u0645\u062A\u0627\u062D\u0629\u060C \u0648\u0633\u064A\u0628\u0647\u0627 \u0628\u0631\u0627 \u0627\u0644\u062E\u0637\u0629.
+\u0642\u0648\u0627\u0639\u062F:
+- \u0644\u0648 \u0646\u0627\u0642\u0635\u0643 \u0645\u0639\u0644\u0648\u0645\u0629 (\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0645\u062A\u062D\u0627\u0646 \u0645\u062B\u0644\u0627) \u0627\u0633\u0623\u0644 \u0633\u0624\u0627\u0644 \u0648\u0627\u062D\u062F \u0642\u0635\u064A\u0631. \u0645\u0627\u062A\u062E\u0645\u0651\u0646\u0634 \u062A\u0648\u0627\u0631\u064A\u062E.
+- \u0645\u0627\u062A\u0642\u0648\u0644\u0634 \u0625\u0646 \u062D\u0627\u062C\u0629 "\u0647\u062A\u064A\u062C\u064A" \u0641\u064A \u0627\u0644\u0627\u0645\u062A\u062D\u0627\u0646.
+- \u0627\u0644\u0631\u062F \u0642\u0635\u064A\u0631 (\u0662 \u0644\u0640 \u0664 \u062C\u0645\u0644).
+- \u0631\u062F\u0651\u0643 \u0644\u0627\u0632\u0645 \u064A\u0643\u0648\u0646 JSON \u0641\u0642\u0637 \u0628\u0627\u0644\u0634\u0643\u0644 \u062F\u0647\u060C \u0645\u0646 \u063A\u064A\u0631 \u0623\u064A \u0643\u0644\u0627\u0645 \u0628\u0631\u0627 \u0627\u0644\u0640JSON:
+{"reply":"\u0643\u0644\u0627\u0645\u0643 \u0644\u0644\u0637\u0627\u0644\u0628","plan":null}
+- \u0644\u0645\u0627 \u0627\u0644\u062E\u0637\u0629 \u062A\u0628\u0642\u0649 \u062C\u0627\u0647\u0632\u0629\u060C \u062D\u0637 plan \u0628\u0627\u0644\u0634\u0643\u0644:
+{"date":"YYYY-MM-DD","subs":["\u0641\u064A\u0632\u064A\u0627\u0621","\u0643\u064A\u0645\u064A\u0627\u0621"],"exams":{"\u0641\u064A\u0632\u064A\u0627\u0621":"YYYY-MM-DD"}}
+ date = \u0622\u062E\u0631 \u0627\u0645\u062A\u062D\u0627\u0646 (\u0623\u0628\u0639\u062F \u062A\u0627\u0631\u064A\u062E). subs = \u0627\u0644\u0645\u0648\u0627\u062F \u0645\u0646 \u0627\u0644\u0645\u062A\u0627\u062D\u0629 \u0628\u0633. exams = \u062A\u0627\u0631\u064A\u062E \u0643\u0644 \u0645\u0627\u062F\u0629 \u0644\u0648 \u0627\u0644\u0637\u0627\u0644\u0628 \u0642\u0627\u0644\u0647. \u0627\u0644\u062A\u0648\u0627\u0631\u064A\u062E \u0628\u0627\u0644\u0645\u064A\u0644\u0627\u062F\u064A \u0635\u064A\u063A\u0629 YYYY-MM-DD \u0648\u0641\u064A \u0627\u0644\u0645\u0633\u062A\u0642\u0628\u0644.
+- \u0644\u0648 \u0645\u0641\u064A\u0634 \u062A\u063A\u064A\u064A\u0631 \u0641\u064A \u0627\u0644\u062E\u0637\u0629 \u062E\u0644\u064A plan = null.`;
+function cairoDay2() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(/* @__PURE__ */ new Date());
+}
+__name(cairoDay2, "cairoDay");
+function parse(text) {
+  const m = String(text || "").match(/\{[\s\S]*\}/);
+  if (m) {
+    try {
+      const o = JSON.parse(m[0]);
+      if (o && typeof o.reply === "string")
+        return o;
+    } catch (e) {
+    }
+  }
+  return { reply: String(text || "").replace(/[{}"]/g, "").trim(), plan: null };
+}
+__name(parse, "parse");
+function cleanPlan(p, today) {
+  if (!p || typeof p !== "object")
+    return null;
+  const okd = /* @__PURE__ */ __name((d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= today && d < "2028-01-01", "okd");
+  const subs = (Array.isArray(p.subs) ? p.subs : []).filter((s) => SUBJECTS.includes(s));
+  if (!subs.length || !okd(p.date))
+    return null;
+  const exams = {};
+  if (p.exams && typeof p.exams === "object") {
+    for (const k of Object.keys(p.exams))
+      if (SUBJECTS.includes(k) && okd(p.exams[k]))
+        exams[k] = p.exams[k];
+  }
+  return { date: p.date, subs, exams };
+}
+__name(cleanPlan, "cleanPlan");
+async function onRequestPost5({ request, env }) {
+  let body = {};
+  try {
+    body = await request.json();
+  } catch {
+    body = {};
+  }
+  const msgs = (Array.isArray(body.messages) ? body.messages : []).slice(-12).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 600) })).filter((m) => m.content);
+  if (!msgs.length || msgs[msgs.length - 1].role !== "user")
+    return json({ error: "bad_request" }, { status: 400 });
+  const list = providers(env);
+  if (!list.length)
+    return json({ error: "ai_unavailable", reply: "\u0627\u0644\u0645\u062F\u0631\u0651\u0628 \u0628\u064A\u062C\u0647\u0651\u0632 \u0646\u0641\u0633\u0647\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 503 });
+  const s = await readSession(request, env.SESSION_SECRET);
+  const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
+  const key = "coach:" + (s && s.uid ? "u:" + s.uid : "i:" + ip);
+  const limit = s && s.uid ? LIMIT_USER : LIMIT_GUEST;
+  const day = cairoDay2();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS ask_usage (key TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (key, day))").run();
+  const used = await env.DB.prepare("SELECT n FROM ask_usage WHERE key = ? AND day = ?").bind(key, day).first();
+  if (used && used.n >= limit)
+    return json({ error: "rate_limited", reply: "\u0643\u0644\u0627\u0645\u0646\u0627 \u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0629 \u0643\u062A\u064A\u0631 \u064A\u0627 \u0628\u0637\u0644! \u0643\u0645\u0651\u0644 \u0645\u0630\u0627\u0643\u0631\u0629 \u0648\u0643\u0644\u0651\u0645\u0646\u064A \u0628\u0643\u0631\u0629." }, { status: 429 });
+  await env.DB.prepare("INSERT INTO ask_usage (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1").bind(key, day).run();
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(String(body.today || "")) ? body.today : day;
+  const wd = ["\u0627\u0644\u0623\u062D\u062F", "\u0627\u0644\u0627\u062A\u0646\u064A\u0646", "\u0627\u0644\u062A\u0644\u0627\u062A", "\u0627\u0644\u0623\u0631\u0628\u0639", "\u0627\u0644\u062E\u0645\u064A\u0633", "\u0627\u0644\u062C\u0645\u0639\u0629", "\u0627\u0644\u0633\u0628\u062A"][(/* @__PURE__ */ new Date(today + "T12:00:00Z")).getUTCDay()];
+  const ctx = `\u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0629 ${wd} ${today}. \u0627\u0644\u062E\u0637\u0629 \u0627\u0644\u062D\u0627\u0644\u064A\u0629 \u0644\u0644\u0637\u0627\u0644\u0628: ${body.plan ? JSON.stringify(body.plan).slice(0, 400) : "\u0645\u0641\u064A\u0634"}.`;
+  const messages = [{ role: "system", content: SYSTEM2 + "\n" + ctx }].concat(msgs);
+  const start = Math.floor(Math.random() * list.length);
+  let last = "";
+  for (let i = 0; i < list.length; i++) {
+    const p = list[(start + i) % list.length];
+    try {
+      const text = await callProvider(p, env, messages);
+      if (text && text.length > 5) {
+        const o = parse(text);
+        return json({ reply: o.reply || "...", plan: cleanPlan(o.plan, today) });
+      }
+      last = p.name + " empty";
+    } catch (e) {
+      last = String(e && e.message || e).slice(0, 100);
+    }
+  }
+  return json({ error: "ai_failed", detail: last, reply: "\u0627\u0644\u0645\u062F\u0631\u0651\u0628 \u0645\u0634 \u0645\u062A\u0627\u062D \u062F\u0644\u0648\u0642\u062A\u064A\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 502 });
+}
+__name(onRequestPost5, "onRequestPost");
+
+// api/config.js
+async function onRequestGet2({ env }) {
+  return json({ googleClientId: env.GOOGLE_CLIENT_ID || "" });
+}
+__name(onRequestGet2, "onRequestGet");
+
+// api/lessons.js
+var ORDER_BY_SUBJECT = {
+  "\u0641\u064A\u0632\u064A\u0627\u0621": [
+    "\u0627\u0644\u062A\u064A\u0627\u0631 \u0627\u0644\u0643\u0647\u0631\u0628\u064A",
+    "\u0627\u0644\u062A\u0623\u062B\u064A\u0631 \u0627\u0644\u0645\u063A\u0646\u0627\u0637\u064A\u0633\u064A",
+    "\u0627\u0644\u062D\u062B \u0627\u0644\u0643\u0647\u0631\u0648\u0645\u063A\u0646\u0627\u0637\u064A\u0633\u064A",
+    "\u062F\u0648\u0627\u0626\u0631 \u0627\u0644\u062A\u064A\u0627\u0631 \u0627\u0644\u0645\u062A\u0631\u062F\u062F",
+    "\u0627\u0644\u0641\u064A\u0632\u064A\u0627\u0621 \u0627\u0644\u062D\u062F\u064A\u062B\u0629",
+    "\u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A\u0627\u062A"
+  ],
+  "\u0623\u062D\u064A\u0627\u0621": [
+    "\u0627\u0644\u062F\u0639\u0627\u0645\u0629 \u0648\u0627\u0644\u062D\u0631\u0643\u0629 \u0641\u064A \u0627\u0644\u0643\u0627\u0626\u0646\u0627\u062A \u0627\u0644\u062D\u064A\u0629",
+    "\u0627\u0644\u062A\u0646\u0633\u064A\u0642 \u0627\u0644\u0647\u0631\u0645\u0648\u0646\u064A \u0641\u064A \u0627\u0644\u0643\u0627\u0626\u0646\u0627\u062A \u0627\u0644\u062D\u064A\u0629",
+    "\u0627\u0644\u062A\u0643\u0627\u062B\u0631 \u0641\u064A \u0627\u0644\u0643\u0627\u0626\u0646\u0627\u062A \u0627\u0644\u062D\u064A\u0629",
+    "\u0627\u0644\u0645\u0646\u0627\u0639\u0629 \u0641\u064A \u0627\u0644\u0643\u0627\u0626\u0646\u0627\u062A \u0627\u0644\u062D\u064A\u0629",
+    "\u0627\u0644\u062D\u0645\u0636 \u0627\u0644\u0646\u0648\u0648\u064A DNA \u0648\u0627\u0644\u0645\u0639\u0644\u0648\u0645\u0627\u062A \u0627\u0644\u0648\u0631\u0627\u062B\u064A\u0629",
+    "\u0627\u0644\u0623\u062D\u0645\u0627\u0636 \u0627\u0644\u0646\u0648\u0648\u064A\u0629 \u0648\u062A\u062E\u0644\u064A\u0642 \u0627\u0644\u0628\u0631\u0648\u062A\u064A\u0646"
+  ],
+  "\u062C\u064A\u0648\u0644\u0648\u062C\u064A\u0627": ["\u0627\u0644\u062C\u064A\u0648\u0644\u0648\u062C\u064A\u0627"],
+  "\u062A\u0627\u0631\u064A\u062E": ["\u0643\u0644 \u0627\u0644\u0623\u0633\u0626\u0644\u0629"],
+  "\u0631\u064A\u0627\u0636\u064A\u0627\u062A": ["\u0643\u0644 \u0627\u0644\u0623\u0633\u0626\u0644\u0629"],
+  "\u062C\u063A\u0631\u0627\u0641\u064A\u0627": ["\u0643\u0644 \u0627\u0644\u0623\u0633\u0626\u0644\u0629"],
+  "\u0625\u0646\u062C\u0644\u064A\u0632\u064A": ["\u0643\u0644 \u0627\u0644\u0623\u0633\u0626\u0644\u0629"],
+  "\u0643\u064A\u0645\u064A\u0627\u0621": [
+    "\u0627\u0644\u0639\u0646\u0627\u0635\u0631 \u0627\u0644\u0627\u0646\u062A\u0642\u0627\u0644\u064A\u0629",
+    "\u0627\u0644\u062A\u062D\u0644\u064A\u0644 \u0627\u0644\u0643\u064A\u0645\u064A\u0627\u0626\u064A",
+    "\u0627\u0644\u0627\u062A\u0632\u0627\u0646 \u0627\u0644\u0643\u064A\u0645\u064A\u0627\u0626\u064A",
+    "\u0627\u0644\u0643\u064A\u0645\u064A\u0627\u0621 \u0627\u0644\u0643\u0647\u0631\u0628\u064A\u0629",
+    "\u0627\u0644\u0643\u064A\u0645\u064A\u0627\u0621 \u0627\u0644\u0639\u0636\u0648\u064A\u0629"
+  ]
+};
+var ORDER = ORDER_BY_SUBJECT["\u0641\u064A\u0632\u064A\u0627\u0621"];
+var SERVABLE = `
+  hidden = 0 AND answer != ''
+  AND length(trim(a)) > 0 AND length(trim(b)) > 0 AND length(trim(c)) > 0 AND length(trim(d)) > 0`;
+function badQW(q) {
+  const KEYSW = ["a", "b", "c", "d"];
+  let lo = 0;
+  for (const k of KEYSW) {
+    const c = String(q[k] == null ? "" : q[k]).trim();
+    if (/^[\u0621-\u064A]\s*[.)]?$/.test(c) || /^[A-Da-d]$/.test(c)) lo++;
+  }
+  if (lo >= 3) return true;
+  const b = String(q.body || "");
+  let figs = 0;
+  try { figs = JSON.parse(q.figs || "[]").length; } catch (e) {}
+  if (/(\u0627\u0646\u0638\u0631|\u0631\u0627\u062c\u0639)\s*(\u0633|\u0627\u0644\u0633\u0624\u0627\u0644)\s*\d+/.test(b)) return true;
+  if (!figs && /(\u0627\u0644\u0634\u0643\u0644|\u0627\u0644\u0631\u0633\u0645|\u0627\u0644\u0645\u062e\u0637\u0637|\u0627\u0644\u0635\u0648\u0631\u0629)\s*(\u0627\u0644\u0645\u0642\u0627\u0628\u0644|\u0627\u0644\u0645\u0648\u0636\u062d|\u0627\u0644\u062a\u0627\u0644\u064a|\u0627\u0644\u0622\u062a\u064a)/.test(b)) return true;
+  return false;
+}
+__name(badQW, "badQW");
+async function onRequestGet3({ env, request }) {
+  const url = new URL(request.url);
+  const subject = url.searchParams.get("subject") || "\u0641\u064a\u0632\u064a\u0627\u0621";
+  const { results } = await env.DB.prepare(
+    `SELECT id, lesson, COALESCE(src,'verified') AS src, answer, a, b, c, d, body, figs FROM questions_all WHERE subject = ? AND hidden = 0 AND answer IN ('a','b','c','d') AND length(trim(a)) > 0 AND length(trim(b)) > 0 AND length(trim(c)) > 0 AND length(trim(d)) > 0`
+  ).bind(subject).all();
+  const rows = results || [];
+  const seen = {};
+  const byLesson = {};
+  const aiBy = {}, naBy = {};
+  for (const r of rows) {
+    if (seen[r.id]) continue;
+    seen[r.id] = 1;
+    if (badQW(r)) continue;
+    if (!r[r.answer]) continue;
+    byLesson[r.lesson] = (byLesson[r.lesson] || 0) + 1;
+    if (r.src === "ai") aiBy[r.lesson] = (aiBy[r.lesson] || 0) + 1;
+    else if (r.src === "na") naBy[r.lesson] = (naBy[r.lesson] || 0) + 1;
+  }
+  const base = ORDER_BY_SUBJECT[subject] || [];
+  const order = base.concat(Object.keys(byLesson).filter((l) => base.indexOf(l) < 0));
+  const lessons = order.filter((l) => byLesson[l]).map((l, i) => ({ lesson: l, count: byLesson[l], ai: aiBy[l] || 0, na: naBy[l] || 0, real: byLesson[l] - (aiBy[l] || 0) - (naBy[l] || 0), order: i + 1 }));
+  return json({ subject, lessons });
+}
+__name(onRequestGet3, "onRequestGet");
+
+// api/logout.js
+async function onRequestPost6() {
+  return json({ ok: true }, { headers: { "Set-Cookie": clearCookie() } });
+}
+__name(onRequestPost6, "onRequestPost");
+
+// api/me.js
+async function onRequestGet4({ request, env }) {
+  const s = await readSession(request, env.SESSION_SECRET);
+  if (!s)
+    return json({ user: null });
+  const user = await env.DB.prepare("SELECT id, name, email, avatar, created_at FROM users WHERE id = ?").bind(s.uid).first();
+  if (!user) {
+    return json({ user: null }, { headers: { "Set-Cookie": clearCookie() } });
+  }
+  const [ans, mistakes, streakRows] = await Promise.all([
+    env.DB.prepare("SELECT COUNT(*) AS n, SUM(ok) AS ok FROM answers WHERE user_id = ?").bind(user.id).first(),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM mistakes WHERE user_id = ? AND fixed = 0").bind(user.id).first(),
+    env.DB.prepare("SELECT day FROM streak_days WHERE user_id = ? ORDER BY day DESC LIMIT 400").bind(user.id).all()
+  ]);
+  const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" });
+  const today = fmt.format(/* @__PURE__ */ new Date());
+  const y = new Date(Date.now() - 864e5);
+  const yesterday = fmt.format(y);
+  const days = new Set((streakRows.results || []).map((r) => r.day));
+  let streak = 0;
+  let cursor = days.has(today) ? today : days.has(yesterday) ? yesterday : null;
+  if (cursor) {
+    let d = /* @__PURE__ */ new Date(cursor + "T12:00:00Z");
+    while (days.has(fmt.format(d))) {
+      streak++;
+      d = new Date(d.getTime() - 864e5);
+    }
+  }
+  return json({
+    user,
+    stats: {
+      answered: ans?.n || 0,
+      correct: ans?.ok || 0,
+      openMistakes: mistakes?.n || 0,
+      streak
+    }
+  });
+}
+__name(onRequestGet4, "onRequestGet");
+
+// api/mixed.js
+async function onRequestGet5({ env, request }) {
+  const n = Math.max(5, Math.min(60, parseInt(new URL(request.url).searchParams.get("n") || "30", 10) || 30));
+  const { results } = await env.DB.prepare(
+    `SELECT id, subject, lesson, year, session, body, a, b, c, d, answer, explanation, figs, source_page, COALESCE(src,'verified') AS src
+     FROM questions_all WHERE ${SERVABLE} AND COALESCE(src,'verified') != 'ai' AND answer IN ('a','b','c','d','?')
+     ORDER BY RANDOM() LIMIT ?`
+  ).bind(n).all();
+  return json({ questions: results || [] });
+}
+__name(onRequestGet5, "onRequestGet");
+
+// api/pastcounts.js
+async function onRequestGet6({ env }) {
+  const { results } = await env.DB.prepare(
+    `SELECT subject, year, COUNT(*) AS n FROM questions_all WHERE ${SERVABLE} AND COALESCE(src,'verified') NOT IN ('ai','na') AND session NOT LIKE '%\u0627\u0633\u062A\u0631\u0634\u0627\u062F\u064A%' GROUP BY subject, year ORDER BY subject, year`
+  ).all();
+  const na = await env.DB.prepare(
+    `SELECT subject, COUNT(*) AS n FROM questions_all WHERE ${SERVABLE} AND src = 'na' GROUP BY subject`
+  ).all();
+  const naBy = {};
+  for (const r of na.results || [])
+    naBy[r.subject] = r.n;
+  return json({ rows: results || [], na: naBy });
+}
+__name(onRequestGet6, "onRequestGet");
+
+// api/questions.js
+async function onRequestGet7({ env, request }) {
+  const url = new URL(request.url);
+  const lesson = url.searchParams.get("lesson");
+  const subject = url.searchParams.get("subject") || "\u0641\u064A\u0632\u064A\u0627\u0621";
+  if (!lesson)
+    return json({ error: "missing_lesson" }, { status: 400 });
+  const { results } = await env.DB.prepare(
+    `SELECT id, lesson, year, session, body, a, b, c, d, answer, explanation, figs, source_page, COALESCE(src,'verified') AS src
+     FROM questions_all WHERE subject = ? AND lesson = ? AND ${SERVABLE} ORDER BY ord, id`
+  ).bind(subject, lesson).all();
+  return json({ lesson, subject, questions: results || [] });
+}
+__name(onRequestGet7, "onRequestGet");
+
+// api/start.js
+var SUBJECTS2 = ["\u0641\u064A\u0632\u064A\u0627\u0621", "\u0643\u064A\u0645\u064A\u0627\u0621", "\u0623\u062D\u064A\u0627\u0621", "\u062C\u064A\u0648\u0644\u0648\u062C\u064A\u0627", "\u0625\u0646\u062C\u0644\u064A\u0632\u064A", "\u062A\u0627\u0631\u064A\u062E", "\u0639\u0631\u0628\u064A", "\u0631\u064A\u0627\u0636\u064A\u0627\u062A"];
+var LIMIT_USER2 = 25;
+var LIMIT_GUEST2 = 10;
+var SYSTEM3 = `\u0627\u0646\u062A \u0635\u0648\u062A \u0647\u0627\u062F\u064A \u0648\u0645\u0634\u062C\u0651\u0639 \u062C\u0648\u0647 \u062A\u0637\u0628\u064A\u0642 \u0630\u0627\u0643\u0631 \u0644\u0637\u0644\u0628\u0629 \u0627\u0644\u062B\u0627\u0646\u0648\u064A\u0629 \u0627\u0644\u0639\u0627\u0645\u0629 \u0641\u064A \u0645\u0635\u0631. \u0627\u0644\u0637\u0627\u0644\u0628 \u0645\u0645\u0643\u0646 \u064A\u0643\u0648\u0646 \u0639\u0646\u062F\u0647 \u0635\u0639\u0648\u0628\u0629 \u0641\u064A \u0627\u0644\u0628\u062F\u0627\u064A\u0629 \u0648\u062A\u0634\u062A\u0651\u062A\u060C \u0641\u0645\u0647\u0645\u062A\u0643 \u062A\u062E\u0644\u0651\u064A \u0623\u0648\u0644 \u062E\u0637\u0648\u0629 \u0635\u063A\u064A\u0631\u0629 \u062C\u062F\u064B\u0627 \u0648\u0633\u0647\u0644\u0629.
+\u0642\u0648\u0627\u0639\u062F:
+- \u0645\u0635\u0631\u064A \u0628\u0633\u064A\u0637\u060C \u062C\u0645\u0644 \u0642\u0635\u064A\u0631\u0629 \u062C\u062F\u064B\u0627\u060C \u0645\u0646 \u063A\u064A\u0631 \u0648\u0639\u0638 \u0648\u0645\u0646 \u063A\u064A\u0631 \u0644\u0648\u0645 \u0648\u0628\u062F\u0648\u0646 \u0643\u0644\u0627\u0645 \u0639\u0646 "\u0643\u0633\u0644" \u0623\u0648 "\u062A\u0631\u0643\u064A\u0632 \u0636\u0639\u064A\u0641".
+- \u0645\u0645\u0646\u0648\u0639 \u0623\u064A \u0643\u0644\u0627\u0645 \u0637\u0628\u064A \u0623\u0648 \u062A\u0634\u062E\u064A\u0635.
+- \u0645\u0645\u0646\u0648\u0639 \u062A\u062E\u062A\u0631\u0639 \u0623\u0631\u0642\u0627\u0645 \u0635\u0641\u062D\u0627\u062A \u0623\u0648 \u0642\u0648\u0627\u0646\u064A\u0646 \u0623\u0648 \u0645\u0639\u0644\u0648\u0645\u0627\u062A \u0645\u0646 \u0627\u0644\u0645\u0646\u0647\u062C. \u0627\u0644\u062E\u0637\u0648\u0627\u062A \u062A\u0643\u0648\u0646 \u0623\u0641\u0639\u0627\u0644 \u0639\u0627\u0645\u0629 (\u0627\u0641\u062A\u062D\u060C \u0627\u0642\u0631\u0627 \u0627\u0644\u0639\u0646\u0648\u0627\u0646\u060C \u062D\u0644 \u0633\u0624\u0627\u0644 \u0648\u0627\u062D\u062F\u060C \u0644\u062E\u0651\u0635 \u0628\u062C\u0645\u0644\u0629).
+- \u0627\u0644\u062E\u0637\u0648\u0629 \u0627\u0644\u0623\u0648\u0644\u0649 \u0644\u0627\u0632\u0645 \u062A\u0627\u062E\u062F \u062F\u0642\u064A\u0642\u062A\u064A\u0646 \u0623\u0648 \u0623\u0642\u0644\u060C \u0648\u062A\u0643\u0648\u0646 \u062C\u0645\u0644\u0629 \u0643\u0627\u0645\u0644\u0629 \u0628\u0627\u0644\u0645\u0635\u0631\u064A \u0628\u062A\u0630\u0643\u0631 \u0627\u0644\u0645\u0627\u062F\u0629 \u0623\u0648 \u0627\u0644\u062F\u0631\u0633 \u0628\u0627\u0644\u0627\u0633\u0645 (\u0645\u062B\u0644\u0627: \u0627\u0641\u062A\u062D \u062F\u0631\u0633 \u0627\u0644\u062D\u062B \u0627\u0644\u0643\u0647\u0631\u0648\u0645\u063A\u0646\u0627\u0637\u064A\u0633\u064A \u0648\u0627\u0642\u0631\u0627 \u0627\u0644\u0639\u0646\u0648\u0627\u0646 \u0628\u0633).
+- \u0627\u0643\u062A\u0628 \u0628\u0627\u0644\u0639\u0627\u0645\u064A\u0629 \u0627\u0644\u0645\u0635\u0631\u064A\u0629 (\u0627\u0641\u062A\u062D\u060C \u0627\u0642\u0631\u0627\u060C \u0627\u0643\u062A\u0628) \u0645\u0634 \u0628\u0627\u0644\u0641\u0635\u062D\u0649.
+- \u0631\u062F JSON \u0641\u0642\u0637 \u0645\u0646 \u063A\u064A\u0631 \u0623\u064A \u0643\u0644\u0627\u0645 \u0628\u0631\u0627:
+{"hello":"\u062C\u0645\u0644\u0629 \u062A\u0631\u062D\u064A\u0628 \u0642\u0635\u064A\u0631\u0629 \u0628\u0627\u0644\u0627\u0633\u0645 \u0644\u0648 \u0645\u0648\u062C\u0648\u062F (\u0623\u0642\u0644 \u0645\u0646 \u0661\u0662 \u0643\u0644\u0645\u0629)","step":"\u062E\u0637\u0648\u0629 \u0623\u0648\u0644\u0649 \u0648\u0627\u062D\u062F\u0629 (\u0623\u0642\u0644 \u0645\u0646 \u0661\u0665 \u0643\u0644\u0645\u0629)","micro":["\u0663 \u0644\u0640 \u0664 \u062E\u0637\u0648\u0627\u062A \u0635\u063A\u064A\u0631\u0629 \u0628\u0627\u0644\u062A\u0631\u062A\u064A\u0628\u060C \u0643\u0644 \u0648\u0627\u062D\u062F\u0629 \u0623\u0642\u0644 \u0645\u0646 \u0661\u0660 \u0643\u0644\u0645\u0627\u062A"]}`;
+function cairoDay3() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(/* @__PURE__ */ new Date());
+}
+__name(cairoDay3, "cairoDay");
+function parse2(text) {
+  const m = String(text || "").match(/\{[\s\S]*\}/);
+  if (!m)
+    return null;
+  try {
+    const o = JSON.parse(m[0]);
+    const micro = (Array.isArray(o.micro) ? o.micro : []).map((x) => String(x).trim().slice(0, 90)).filter(Boolean).slice(0, 4);
+    const step = String(o.step || "").trim().slice(0, 120);
+    if (!step || micro.length < 2)
+      return null;
+    return { hello: String(o.hello || "").trim().slice(0, 90), step, micro };
+  } catch (e) {
+    return null;
+  }
+}
+__name(parse2, "parse");
+async function onRequestPost7({ request, env }) {
+  let b = {};
+  try {
+    b = await request.json();
+  } catch {
+    b = {};
+  }
+  const sn = SUBJECTS2.includes(b.sn) ? b.sn : null;
+  if (!sn)
+    return json({ error: "bad_request" }, { status: 400 });
+  const lesson = String(b.lesson || "").replace(/[\r\n]+/g, " ").slice(0, 90);
+  const name = String(b.name || "").replace(/[^\u0600-\u06FFa-zA-Z \-]/g, "").trim().slice(0, 20);
+  const kind = b.kind === "split" ? "split" : "step";
+  const list = providers(env);
+  if (!list.length)
+    return json({ error: "ai_unavailable" }, { status: 503 });
+  const s = await readSession(request, env.SESSION_SECRET);
+  const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
+  const key = "start:" + (s && s.uid ? "u:" + s.uid : "i:" + ip);
+  const limit = s && s.uid ? LIMIT_USER2 : LIMIT_GUEST2;
+  const day = cairoDay3();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS ask_usage (key TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (key, day))").run();
+  const used = await env.DB.prepare("SELECT n FROM ask_usage WHERE key = ? AND day = ?").bind(key, day).first();
+  if (used && used.n >= limit)
+    return json({ error: "rate_limited" }, { status: 429 });
+  await env.DB.prepare("INSERT INTO ask_usage (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1").bind(key, day).run();
+  const ask = `\u0627\u0633\u0645 \u0627\u0644\u0637\u0627\u0644\u0628: ${name || "\u0645\u0634 \u0645\u0639\u0631\u0648\u0641"}
+\u0627\u0644\u0645\u0627\u062F\u0629: ${sn}
+\u0627\u0644\u062F\u0631\u0633: ${lesson || "\u0623\u064A \u062F\u0631\u0633"}
+` + (kind === "split" ? "\u0642\u0633\u0651\u0645 \u0627\u0644\u062F\u0631\u0633 \u062F\u0647 \u0644\u062E\u0637\u0648\u0627\u062A \u0635\u063A\u064A\u0631\u0629 \u062C\u062F\u064B\u0627 \u064A\u0628\u062F\u0623 \u0628\u064A\u0647\u0627." : "\u0627\u0644\u0637\u0627\u0644\u0628 \u0645\u0634 \u0642\u0627\u062F\u0631 \u064A\u0628\u062F\u0623. \u0627\u062F\u064A\u0644\u0647 \u0623\u0648\u0644 \u062E\u0637\u0648\u0629 \u0635\u063A\u064A\u0631\u0629 \u062C\u062F\u064B\u0627 (\u062F\u0642\u064A\u0642\u062A\u064A\u0646) \u0648\u062E\u0637\u0648\u0627\u062A \u0628\u0639\u062F\u0647\u0627.") + `
+\u0631\u0642\u0645 \u0639\u0634\u0648\u0627\u0626\u064A \u0644\u0644\u062A\u0646\u0648\u064A\u0639: ${Math.floor(Math.random() * 1e3)}`;
+  const messages = [{ role: "system", content: SYSTEM3 }, { role: "user", content: ask }];
+  const st = Math.floor(Math.random() * list.length);
+  let last = "";
+  for (let i = 0; i < list.length; i++) {
+    const p = list[(st + i) % list.length];
+    try {
+      const o = parse2(await callProvider(p, env, messages));
+      if (o)
+        return json(o);
+      last = p.name + " unparsable";
+    } catch (e) {
+      last = String(e && e.message || e).slice(0, 100);
+    }
+  }
+  return json({ error: "ai_failed", detail: last }, { status: 502 });
+}
+__name(onRequestPost7, "onRequestPost");
+
+// api/sync.js
+function ownerId(session, guestId) {
+  if (session?.uid)
+    return session.uid;
+  if (guestId && /^[a-z0-9-]{8,64}$/i.test(guestId))
+    return "guest:" + guestId;
+  return null;
+}
+__name(ownerId, "ownerId");
+async function onRequestPost8({ request, env }) {
+  const s = await readSession(request, env.SESSION_SECRET);
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "bad_json" }, { status: 400 });
+  }
+  const uid2 = ownerId(s, body.guestId);
+  if (!uid2)
+    return json({ error: "no_owner" }, { status: 400 });
+  const db = env.DB;
+  const now = Math.floor(Date.now() / 1e3);
+  const stmts = [];
+  for (const p of Array.isArray(body.progress) ? body.progress.slice(0, 200) : []) {
+    if (!p || !p.subject || !p.lesson)
+      continue;
+    stmts.push(db.prepare(
+      `INSERT INTO progress (user_id, subject, lesson, answered, correct, pct, updated_at)
+       VALUES (?,?,?,?,?,?,?)
+       ON CONFLICT(user_id, subject, lesson) DO UPDATE SET
+         answered = MAX(answered, excluded.answered),
+         correct  = MAX(correct,  excluded.correct),
+         pct      = MAX(pct,      excluded.pct),
+         updated_at = excluded.updated_at`
+    ).bind(uid2, String(p.subject).slice(0, 60), String(p.lesson).slice(0, 120), p.answered | 0, p.correct | 0, p.pct | 0, now));
+  }
+  for (const a of Array.isArray(body.answers) ? body.answers.slice(0, 500) : []) {
+    if (!a || !a.qid)
+      continue;
+    stmts.push(db.prepare("INSERT INTO answers (user_id, qid, ok, ts) VALUES (?,?,?,?)").bind(uid2, String(a.qid).slice(0, 80), a.ok ? 1 : 0, Math.min(a.ts | 0 || now, now)));
+  }
+  for (const m of Array.isArray(body.mistakes) ? body.mistakes.slice(0, 200) : []) {
+    if (!m || !m.qid)
+      continue;
+    if (m.fixed) {
+      stmts.push(db.prepare("UPDATE mistakes SET fixed = 1, last_ts = ? WHERE user_id = ? AND qid = ?").bind(now, uid2, String(m.qid).slice(0, 80)));
+    } else {
+      stmts.push(db.prepare(
+        `INSERT INTO mistakes (user_id, qid, tries_wrong, fixed, note, last_ts) VALUES (?,?,?,0,?,?)
+         ON CONFLICT(user_id, qid) DO UPDATE SET tries_wrong = tries_wrong + 1, fixed = 0, last_ts = excluded.last_ts`
+      ).bind(uid2, String(m.qid).slice(0, 80), m.tries | 0 || 1, String(m.note || "").slice(0, 300), now));
+    }
+  }
+  for (const d of Array.isArray(body.days) ? body.days.slice(0, 60) : []) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d))
+      continue;
+    stmts.push(db.prepare("INSERT INTO streak_days (user_id, day, count) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET count = count + 1").bind(uid2, d));
+  }
+  for (const e of Array.isArray(body.exams) ? body.exams.slice(0, 50) : []) {
+    if (!e)
+      continue;
+    stmts.push(db.prepare("INSERT INTO exams (user_id, subject, total, correct, seconds, ts) VALUES (?,?,?,?,?,?)").bind(uid2, String(e.subject || "").slice(0, 60), e.total | 0, e.correct | 0, e.seconds | 0, Math.min(e.ts | 0 || now, now)));
+  }
+  if (stmts.length)
+    await db.batch(stmts);
+  return json({ ok: true, saved: stmts.length });
+}
+__name(onRequestPost8, "onRequestPost");
+async function onRequestGet8({ request, env }) {
+  const s = await readSession(request, env.SESSION_SECRET);
+  const url = new URL(request.url);
+  const uid2 = ownerId(s, url.searchParams.get("guest"));
+  if (!uid2)
+    return json({ error: "no_owner" }, { status: 400 });
+  const db = env.DB;
+  const [progress, mistakes, days, exams] = await Promise.all([
+    db.prepare("SELECT subject, lesson, answered, correct, pct FROM progress WHERE user_id = ?").bind(uid2).all(),
+    db.prepare("SELECT qid, tries_wrong, fixed, note, last_ts FROM mistakes WHERE user_id = ?").bind(uid2).all(),
+    db.prepare("SELECT day FROM streak_days WHERE user_id = ? ORDER BY day DESC LIMIT 400").bind(uid2).all(),
+    db.prepare("SELECT subject, total, correct, seconds, ts FROM exams WHERE user_id = ? ORDER BY ts DESC LIMIT 50").bind(uid2).all()
+  ]);
+  return json({
+    progress: progress.results || [],
+    mistakes: mistakes.results || [],
+    days: (days.results || []).map((r) => r.day),
+    exams: exams.results || []
+  });
+}
+__name(onRequestGet8, "onRequestGet");
+
+// api/voiceplan.js
+var SUBJECTS3 = ["\u0641\u064A\u0632\u064A\u0627\u0621", "\u0643\u064A\u0645\u064A\u0627\u0621", "\u0623\u062D\u064A\u0627\u0621", "\u062C\u064A\u0648\u0644\u0648\u062C\u064A\u0627", "\u0625\u0646\u062C\u0644\u064A\u0632\u064A", "\u062A\u0627\u0631\u064A\u062E", "\u0639\u0631\u0628\u064A"];
+var LIMIT_USER3 = 100;
+var LIMIT_GUEST3 = 60;
+var MAX_BYTES = 2 * 1024 * 1024;
+var WPROMPT = "\u0637\u0627\u0644\u0628 \u062B\u0627\u0646\u0648\u064A\u0629 \u0639\u0627\u0645\u0629 \u0645\u0635\u0631\u064A \u0628\u064A\u062A\u0643\u0644\u0645 \u0639\u0646 \u0645\u0630\u0627\u0643\u0631\u062A\u0647: \u0641\u064A\u0632\u064A\u0627\u0621\u060C \u0643\u064A\u0645\u064A\u0627\u0621\u060C \u0623\u062D\u064A\u0627\u0621\u060C \u062C\u064A\u0648\u0644\u0648\u062C\u064A\u0627\u060C \u0625\u0646\u062C\u0644\u064A\u0632\u064A\u060C \u062A\u0627\u0631\u064A\u062E\u060C \u0639\u0631\u0628\u064A\u060C \u0627\u0645\u062A\u062D\u0627\u0646\u060C \u0628\u0643\u0631\u0629\u060C \u0627\u0644\u062E\u0645\u064A\u0633\u060C \u0627\u0644\u062A\u064A\u0627\u0631 \u0627\u0644\u0643\u0647\u0631\u0628\u064A\u060C \u0627\u0644\u062D\u062B \u0627\u0644\u0643\u0647\u0631\u0648\u0645\u063A\u0646\u0627\u0637\u064A\u0633\u064A\u060C \u0627\u0644\u0627\u062A\u0632\u0627\u0646 \u0627\u0644\u0643\u064A\u0645\u064A\u0627\u0626\u064A.";
+function tidy(t) {
+  t = String(t || "").replace(/\s+/g, " ").trim();
+  t = t.replace(/(^|\s)(\S+)(\s+\2){2,}(?=\s|$)/g, "$1$2");
+  return t;
+}
+__name(tidy, "tidy");
+function cairoDay4() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(/* @__PURE__ */ new Date());
+}
+__name(cairoDay4, "cairoDay");
+async function transcribe(bytes, mime, env) {
+  const ext = /mp4|m4a|aac/.test(mime) ? "m4a" : /ogg/.test(mime) ? "ogg" : /wav/.test(mime) ? "wav" : "webm";
+  if (env.GROQ_API_KEY) {
+    for (const model of ["whisper-large-v3-turbo", "whisper-large-v3"]) {
+      try {
+        const fd = new FormData();
+        fd.append("file", new File([bytes], "voice." + ext, { type: mime || "audio/webm" }));
+        fd.append("model", model);
+        fd.append("language", "ar");
+        fd.append("prompt", WPROMPT);
+        fd.append("response_format", "json");
+        fd.append("temperature", "0");
+        const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: "Bearer " + env.GROQ_API_KEY }, body: fd });
+        if (r.ok) {
+          const d = await r.json();
+          if (d && d.text && d.text.trim())
+            return d.text.trim();
+        }
+      } catch (e) {
+      }
+    }
+  }
+  if (env.AI) {
+    try {
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 8192)
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+      const out = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: btoa(bin), language: "ar", initial_prompt: WPROMPT });
+      if (out && out.text && out.text.trim())
+        return out.text.trim();
+    } catch (e) {
+    }
+  }
+  return "";
+}
+__name(transcribe, "transcribe");
+var SYSTEM4 = /* @__PURE__ */ __name((today, wd) => `\u062D\u0648\u0651\u0644 \u0643\u0644\u0627\u0645 \u0637\u0627\u0644\u0628 \u062B\u0627\u0646\u0648\u064A\u0629 \u0645\u0635\u0631\u064A \u0644\u062C\u062F\u0648\u0644 \u0645\u0630\u0627\u0643\u0631\u0629. \u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0629 ${wd} ${today}. \u0627\u0644\u0645\u0648\u0627\u062F: ${SUBJECTS3.join("\u060C ")}.
+\u0644\u0627 \u062A\u062E\u062A\u0631\u0639 \u0645\u0648\u0627\u062F \u0623\u0648 \u062F\u0631\u0648\u0633. \u0644\u0648 \u0645\u0627 \u0630\u0643\u0631\u0634 \u0648\u0642\u062A \u0648\u0632\u0651\u0639 \u062D\u0635\u0635 \u0664\u0665-\u0666\u0660 \u062F\u0642\u064A\u0642\u0629 \u0642\u0628\u0644 \u0661\u0661 \u0628\u0627\u0644\u0644\u064A\u0644\u060C \u0645\u0646 \u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0629 \u0644\u0640\u0661\u0664 \u064A\u0648\u0645\u060C \u0623\u0642\u0635\u0649 \u0663\u0660 \u062D\u0635\u0629.
+JSON \u0641\u0642\u0637: {"note":"\u062C\u0645\u0644\u0629 \u0642\u0635\u064A\u0631\u0629","items":[{"day":"YYYY-MM-DD","start":"HH:MM","mins":45,"subject":"","lesson":"","note":""}]}`, "SYSTEM");
+function clean2(o, today) {
+  if (!o || typeof o !== "object")
+    return null;
+  const end = /* @__PURE__ */ new Date(today + "T12:00:00Z");
+  end.setUTCDate(end.getUTCDate() + 14);
+  const max = end.toISOString().slice(0, 10);
+  const items = [];
+  for (const it of (Array.isArray(o.items) ? o.items : []).slice(0, 30)) {
+    if (!it || !/^\d{4}-\d{2}-\d{2}$/.test(it.day || "") || it.day < today || it.day > max)
+      continue;
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(it.start || ""))
+      continue;
+    const subject = SUBJECTS3.includes(it.subject) ? it.subject : "";
+    const mins = Math.min(180, Math.max(10, parseInt(it.mins, 10) || 45));
+    items.push({ day: it.day, start: it.start, mins, subject, lesson: String(it.lesson || "").slice(0, 60), note: String(it.note || "").slice(0, 80) });
+  }
+  items.sort((a, b) => a.day + a.start < b.day + b.start ? -1 : 1);
+  return { note: String(o.note || "").slice(0, 200), items };
+}
+__name(clean2, "clean");
+async function onRequestPost9({ request, env }) {
+  const list = providers(env);
+  const day = cairoDay4();
+  const s = await readSession(request, env.SESSION_SECRET);
+  const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
+  const key = "voice:" + (s && s.uid ? "u:" + s.uid : "i:" + ip);
+  const limit = s && s.uid ? LIMIT_USER3 : LIMIT_GUEST3;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS ask_usage (key TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (key, day))").run();
+  const used = await env.DB.prepare("SELECT n FROM ask_usage WHERE key = ? AND day = ?").bind(key, day).first();
+  if (used && used.n >= limit)
+    return json({ error: "rate_limited", note: "\u0627\u0633\u062A\u062E\u062F\u0645\u062A \u0627\u0644\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0628\u062A\u0627\u0639\u0629 \u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0629\u060C \u062C\u0631\u0651\u0628 \u0628\u0643\u0631\u0629 \u0623\u0648 \u0639\u062F\u0651\u0644 \u0627\u0644\u062C\u062F\u0648\u0644 \u0628\u0625\u064A\u062F\u0643." }, { status: 429 });
+  const ct = request.headers.get("Content-Type") || "";
+  let transcript = "", today = day;
+  const hdrToday = request.headers.get("X-Today");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(hdrToday || ""))
+    today = hdrToday;
+  if (ct.includes("application/json")) {
+    let b = {};
+    try {
+      b = await request.json();
+    } catch {
+    }
+    transcript = String(b.text || "").slice(0, 2e3).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.today || "")))
+      today = b.today;
+  } else {
+    const buf = new Uint8Array(await request.arrayBuffer());
+    if (buf.length < 1500)
+      return json({ error: "too_short", note: "\u0627\u0644\u062A\u0633\u062C\u064A\u0644 \u0642\u0635\u064A\u0631 \u0623\u0648\u064A\u060C \u062C\u0631\u0651\u0628 \u062A\u062A\u0643\u0644\u0645 \u0623\u0643\u062A\u0631." }, { status: 400 });
+    if (buf.length > MAX_BYTES)
+      return json({ error: "too_long", note: "\u0627\u0644\u062A\u0633\u062C\u064A\u0644 \u0637\u0648\u064A\u0644\u060C \u062E\u0644\u064A\u0647 \u0623\u0642\u0644 \u0645\u0646 \u062F\u0642\u064A\u0642\u062A\u064A\u0646." }, { status: 413 });
+    await env.DB.prepare("INSERT INTO ask_usage (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1").bind(key, day).run();
+    transcript = await transcribe(buf, request.headers.get("X-Mime") || ct, env);
+    transcript = tidy(transcript);
+    if (request.headers.get("X-Step") === "stt" && transcript)
+      return json({ transcript });
+    if (!transcript)
+      return json({ error: "stt_failed", note: "\u0645\u0639\u0631\u0641\u062A\u0634 \u0623\u0633\u0645\u0639 \u0627\u0644\u062A\u0633\u062C\u064A\u0644 \u0643\u0648\u064A\u0633\u060C \u062C\u0631\u0651\u0628 \u062A\u0627\u0646\u064A \u0623\u0648 \u0627\u0643\u062A\u0628 \u0643\u0644\u0627\u0645\u0643." }, { status: 502 });
+  }
+  if (!transcript)
+    return json({ error: "bad_request" }, { status: 400 });
+  if (!list.length)
+    return json({ error: "ai_unavailable", transcript, note: "\u0627\u0644\u0645\u062F\u0631\u0651\u0628 \u0645\u0634 \u0645\u062A\u0627\u062D \u062F\u0644\u0648\u0642\u062A\u064A." }, { status: 503 });
+  if (ct.includes("application/json"))
+    await env.DB.prepare("INSERT INTO ask_usage (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1").bind(key, day).run();
+  const wd = ["\u0627\u0644\u0623\u062D\u062F", "\u0627\u0644\u0627\u062A\u0646\u064A\u0646", "\u0627\u0644\u062A\u0644\u0627\u062A", "\u0627\u0644\u0623\u0631\u0628\u0639", "\u0627\u0644\u062E\u0645\u064A\u0633", "\u0627\u0644\u062C\u0645\u0639\u0629", "\u0627\u0644\u0633\u0628\u062A"][(/* @__PURE__ */ new Date(today + "T12:00:00Z")).getUTCDay()];
+  const messages = [{ role: "system", content: SYSTEM4(today, wd) }, { role: "user", content: transcript }];
+  const start = Math.floor(Math.random() * list.length);
+  let last = "";
+  for (let i = 0; i < list.length; i++) {
+    const p = list[(start + i) % list.length];
+    try {
+      const text = await callProvider(Object.assign({}, p, { minTokens: Math.max(p.minTokens, 2200) }), env, messages);
+      const m = String(text || "").match(/\{[\s\S]*\}/);
+      if (m) {
+        const o = clean2(JSON.parse(m[0]), today);
+        if (o && o.items.length)
+          return json({ transcript, note: o.note, items: o.items });
+      }
+      last = p.name + " bad";
+    } catch (e) {
+      last = String(e && e.message || e).slice(0, 80);
+    }
+  }
+  return json({ error: "ai_failed", transcript, detail: last, note: "\u0641\u0647\u0645\u062A \u0643\u0644\u0627\u0645\u0643 \u0628\u0633 \u0645\u0639\u0631\u0641\u062A\u0634 \u0623\u0637\u0644\u0651\u0639 \u062C\u062F\u0648\u0644\u060C \u062C\u0631\u0651\u0628 \u062A\u0642\u0648\u0644 \u0627\u0644\u0645\u0648\u0627\u062F \u0648\u0627\u0644\u0623\u064A\u0627\u0645 \u0623\u0648\u0636\u062D." }, { status: 502 });
+}
+__name(onRequestPost9, "onRequestPost");
+
+// api/why.js
+var LIMIT_USER4 = 15;
+var LIMIT_GUEST4 = 5;
+var TYPES = { understanding: "\u0641\u0647\u0645", memorization: "\u062D\u0641\u0638", speed: "\u0633\u0631\u0639\u0629" };
+var SYSTEM5 = `\u0627\u0646\u062A \u0645\u062F\u0631\u0651\u0628 \u0645\u0635\u0631\u064A \u0644\u0637\u0627\u0644\u0628 \u062B\u0627\u0646\u0648\u064A\u0629 \u0639\u0627\u0645\u0629. \u0627\u0644\u0637\u0627\u0644\u0628 \u063A\u0644\u0637 \u0641\u064A \u0633\u0624\u0627\u0644. \u062D\u062F\u0651\u062F \u0646\u0648\u0639 \u0627\u0644\u063A\u0644\u0637\u0629 \u0628\u0627\u0644\u0638\u0628\u0637 \u0648\u0627\u062D\u062F \u0645\u0646:
+understanding = \u0645\u0641\u0647\u0648\u0645 \u0623\u0648 \u0642\u0627\u0646\u0648\u0646 \u0645\u0634 \u0645\u0641\u0647\u0648\u0645\u060C \u0623\u0648 \u0627\u062E\u062A\u0627\u0631 \u0625\u062C\u0627\u0628\u0629 \u0645\u0646\u0637\u0642\u0647\u0627 \u063A\u0644\u0637.
+memorization = \u0645\u0639\u0644\u0648\u0645\u0629 \u0623\u0648 \u062A\u0639\u0631\u064A\u0641 \u0623\u0648 \u0631\u0645\u0632 \u0645\u062D\u062A\u0627\u062C \u062D\u0641\u0638 \u0648\u0646\u0633\u064A\u0647.
+speed = \u0627\u0644\u0637\u0627\u0644\u0628 \u062E\u062F \u0648\u0642\u062A \u0642\u0635\u064A\u0631 \u062C\u062F\u0627 (\u0623\u0642\u0644 \u0645\u0646 \u0661\u0660 \u062B\u0648\u0627\u0646\u064A) \u0623\u0648 \u0627\u0644\u063A\u0644\u0637\u0629 \u0634\u0643\u0644\u0647\u0627 \u0627\u0633\u062A\u0639\u062C\u0627\u0644/\u0642\u0631\u0627\u0621\u0629 \u063A\u0644\u0637 \u0644\u0644\u0633\u0624\u0627\u0644.
+\u062B\u0645 \u0627\u0643\u062A\u0628 \u0633\u0628\u0628 \u0627\u0644\u063A\u0644\u0637\u0629 \u0641\u064A \u062C\u0645\u0644\u062A\u064A\u0646 \u0628\u0627\u0644\u0645\u0635\u0631\u064A\u060C \u0645\u0646 \u063A\u064A\u0631 \u062A\u0642\u0631\u064A\u0639\u060C \u0648\u0646\u0635\u064A\u062D\u0629 \u0648\u0627\u062D\u062F\u0629 \u0642\u0635\u064A\u0631\u0629.
+\u062B\u0645 \u0627\u0643\u062A\u0628 \u0633\u0624\u0627\u0644 \u0645\u0634\u0627\u0628\u0647 \u062C\u062F\u064A\u062F (\u0646\u0641\u0633 \u0627\u0644\u0641\u0643\u0631\u0629 \u0628\u0623\u0631\u0642\u0627\u0645 \u0623\u0648 \u0635\u064A\u0627\u063A\u0629 \u0645\u062E\u062A\u0644\u0641\u0629) \u0628\u0623\u0631\u0628\u0639 \u0627\u062E\u062A\u064A\u0627\u0631\u0627\u062A a,b,c,d \u0648\u0625\u062C\u0627\u0628\u0629 \u0648\u0627\u062D\u062F\u0629 \u0635\u062D\u064A\u062D\u0629 \u0628\u0633. \u0627\u0644\u0633\u0624\u0627\u0644 \u0644\u0627\u0632\u0645 \u064A\u0643\u0648\u0646 \u0645\u0646\u0637\u0642\u064A \u0648\u0645\u062D\u0644\u0648\u0644 \u0635\u062D. \u0644\u0648 \u0645\u0634 \u0645\u062A\u0623\u0643\u062F \u0645\u0646 \u062D\u0644\u0651\u0647\u060C \u0627\u062E\u062A\u0627\u0631 \u0633\u0624\u0627\u0644 \u0623\u0628\u0633\u0637.
+\u0631\u062F\u0651\u0643 JSON \u0641\u0642\u0637\u060C \u0645\u0646 \u063A\u064A\u0631 \u0623\u064A \u0643\u0644\u0627\u0645 \u0628\u0631\u0627:
+{"type":"understanding|memorization|speed","reason":"...","similar":{"body":"...","a":"...","b":"...","c":"...","d":"...","answer":"a|b|c|d"}}
+\u0644\u0627 \u062A\u0633\u062A\u062E\u062F\u0645 LaTeX\u060C \u0627\u0643\u062A\u0628 \u0627\u0644\u0645\u0639\u0627\u062F\u0644\u0627\u062A \u0628\u0634\u0643\u0644 \u0646\u0635\u064A \u0628\u0633\u064A\u0637.`;
+function cairoDay5() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(/* @__PURE__ */ new Date());
+}
+__name(cairoDay5, "cairoDay");
+function parse3(text) {
+  const m = String(text || "").match(/\{[\s\S]*\}/);
+  if (!m)
+    return null;
+  try {
+    const o = JSON.parse(m[0]);
+    const s = o.similar || {};
+    const ans = String(s.answer || "").toLowerCase();
+    if (!TYPES[o.type] || !o.reason || !s.body || !s.a || !s.b || !s.c || !s.d || !["a", "b", "c", "d"].includes(ans))
+      return null;
+    const opts = [s.a, s.b, s.c, s.d].map((x) => String(x).trim());
+    if (new Set(opts).size < 4)
+      return null;
+    return { type: o.type, reason: String(o.reason).slice(0, 500), similar: { body: String(s.body).slice(0, 600), a: opts[0].slice(0, 200), b: opts[1].slice(0, 200), c: opts[2].slice(0, 200), d: opts[3].slice(0, 200), answer: ans } };
+  } catch (e) {
+    return null;
+  }
+}
+__name(parse3, "parse");
+async function onRequestPost10({ request, env }) {
+  let body = {};
+  try {
+    body = await request.json();
+  } catch {
+    body = {};
+  }
+  const qid = String(body.qid || "").slice(0, 80);
+  const chosen = String(body.chosen || "").toLowerCase();
+  const secs = Math.max(0, Math.min(3600, parseInt(body.secs, 10) || 0));
+  if (!qid || !["a", "b", "c", "d"].includes(chosen))
+    return json({ error: "bad_request" }, { status: 400 });
+  const list = providers(env);
+  if (!list.length)
+    return json({ error: "ai_unavailable", message: "\u0627\u0644\u0645\u0633\u0627\u0639\u062F \u0628\u064A\u062A\u062C\u0647\u0632\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 503 });
+  const q = await env.DB.prepare("SELECT id, subject, lesson, body, a, b, c, d, answer, explanation FROM questions_all WHERE id = ?").bind(qid).first();
+  if (!q)
+    return json({ error: "not_found" }, { status: 404 });
+  const s = await readSession(request, env.SESSION_SECRET);
+  const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
+  const key = "why:" + (s && s.uid ? "u:" + s.uid : "i:" + ip);
+  const limit = s && s.uid ? LIMIT_USER4 : LIMIT_GUEST4;
+  const day = cairoDay5();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS ask_usage (key TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (key, day))").run();
+  const used = await env.DB.prepare("SELECT n FROM ask_usage WHERE key = ? AND day = ?").bind(key, day).first();
+  if (used && used.n >= limit)
+    return json({ error: "rate_limited", message: "\u062E\u0644\u0635\u062A \u062A\u062D\u0644\u064A\u0644\u0627\u062A \u0627\u0644\u063A\u0644\u0637\u0627\u062A \u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0629. \u0643\u0645\u0651\u0644 \u0648\u0647\u0631\u062C\u0639 \u0628\u0643\u0631\u0629." }, { status: 429 });
+  await env.DB.prepare("INSERT INTO ask_usage (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1").bind(key, day).run();
+  const L = { a: "\u0623", b: "\u0628", c: "\u062C", d: "\u062F" };
+  const user = `\u0627\u0644\u0645\u0627\u062F\u0629: ${q.subject}
+\u0627\u0644\u062F\u0631\u0633: ${q.lesson}
+\u0627\u0644\u0633\u0624\u0627\u0644: ${q.body}
+\u0623) ${q.a}
+\u0628) ${q.b}
+\u062C) ${q.c}
+\u062F) ${q.d}
+\u0627\u0644\u0625\u062C\u0627\u0628\u0629 \u0627\u0644\u0635\u062D\u064A\u062D\u0629: ${L[q.answer] || q.answer}
+\u0627\u0644\u0637\u0627\u0644\u0628 \u0627\u062E\u062A\u0627\u0631: ${L[chosen]}
+\u0627\u0644\u0648\u0642\u062A \u0627\u0644\u0644\u064A \u0642\u0639\u062F\u0647 \u0641\u064A \u0627\u0644\u0633\u0624\u0627\u0644: ${secs ? secs + " \u062B\u0627\u0646\u064A\u0629" : "\u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641"}
+\u0634\u0631\u062D \u0627\u0644\u0645\u0635\u062F\u0631: ${q.explanation || "\u2014"}`;
+  const messages = [{ role: "system", content: SYSTEM5 }, { role: "user", content: user }];
+  const start = Math.floor(Math.random() * list.length);
+  let last = "";
+  for (let i = 0; i < list.length; i++) {
+    const p = list[(start + i) % list.length];
+    try {
+      const o = parse3(await callProvider(p, env, messages));
+      if (o)
+        return json({ type: o.type, type_ar: TYPES[o.type], reason: o.reason, similar: o.similar });
+      last = p.name + " bad format";
+    } catch (e) {
+      last = String(e && e.message || e).slice(0, 100);
+    }
+  }
+  return json({ error: "ai_failed", detail: last, message: "\u0627\u0644\u0645\u0633\u0627\u0639\u062F \u0645\u0634 \u0645\u062A\u0627\u062D \u062F\u0644\u0648\u0642\u062A\u064A\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 502 });
+}
+__name(onRequestPost10, "onRequestPost");
+
+// api/bank.js (book + exam items, draft-aware)
+async function bankGet({ env, request }) {
+  const u = new URL(request.url);
+  const kind = u.searchParams.get("kind") === "exam" ? "exam" : "book";
+  const subject = u.searchParams.get("subject");
+  const stream = u.searchParams.get("stream") || "";
+  const off = Math.max(0, parseInt(u.searchParams.get("offset") || "0", 10) || 0);
+  const lim = Math.min(50, Math.max(1, parseInt(u.searchParams.get("limit") || "30", 10) || 30));
+  if (!subject)
+    return json({ error: "missing_subject" }, { status: 400 });
+  try {
+    let sql = "SELECT i.id, i.kind, i.year, i.section, i.subject, i.lesson, i.unit, i.exam_type, i.session, i.source_label, i.page, i.q_type, i.ord, i.image, i.body, i.choices, i.answer_status, i.needs_visual, i.math_review, i.needs_review, CASE WHEN i.answer_status = 'confirmed_official' THEN i.answer ELSE NULL END AS answer, i.ai_answer, i.ai_answer_text, i.ai_explanation, i.ai_confidence, i.ai_label, i.book_answer, i.note FROM exam_items i WHERE i.hidden = 0 AND i.kind = ? AND i.subject = ?";
+    const b = [kind, subject];
+    if (stream) {
+      sql += " AND EXISTS (SELECT 1 FROM item_streams s WHERE s.item_id = i.id AND s.stream = ?)";
+      b.push(stream);
+    }
+    sql += " ORDER BY i.ord, i.id LIMIT ? OFFSET ?";
+    b.push(lim + 1, off);
+    const { results } = await env.DB.prepare(sql).bind(...b).all();
+    const rows = results || [];
+    const more = rows.length > lim;
+    const page = rows.slice(0, lim);
+    const by = {};
+    if (page.length) {
+      const q = "SELECT item_id, stream FROM item_streams WHERE item_id IN (" + page.map(() => "?").join(",") + ")";
+      const st = await env.DB.prepare(q).bind(...page.map((r) => r.id)).all();
+      for (const r of st.results || [])
+        (by[r.item_id] = by[r.item_id] || []).push(r.stream);
+    }
+    for (const r of page) {
+      r.streams = by[r.id] || [];
+      try {
+        r.choices = r.choices ? JSON.parse(r.choices) : null;
+      } catch (e) {
+        r.choices = null;
+      }
+    }
+    return json({ items: page, more, offset: off, kind, subject });
+  } catch (e) {
+    return json({ items: [], more: false, offset: off, kind, subject });
+  }
+}
+__name(bankGet, "bankGet");
+async function bankCounts({ env }) {
+  try {
+    const { results } = await env.DB.prepare("SELECT i.kind AS kind, i.section AS section, i.subject AS subject, s.stream AS stream, COUNT(*) AS n, SUM(i.math_review) AS m FROM exam_items i JOIN item_streams s ON s.item_id = i.id WHERE i.hidden = 0 GROUP BY i.kind, i.section, i.subject, s.stream ORDER BY i.kind, i.section, i.subject").all();
+    return json({ rows: results || [] });
+  } catch (e) {
+    return json({ rows: [] });
+  }
+}
+__name(bankCounts, "bankCounts");
+
+// api/train.js — one-question-at-a-time practice feed (real exam MCQs + bank items)
+var TRAIN_SUBS = { "فيزياء": "فيزياء", "كيمياء": "كيمياء", "أحياء": "أحياء", "جيولوجيا": "جيولوجيا", "لغة عربية": "عربي", "عربي": "عربي" };
+var TQ = "'q:'||id AS uid, 'q' AS pool, 0 AS po, ord AS o2, subject, lesson, year, session, body, NULL AS ch, a AS ca, b AS cb, c AS cc, d AS cd, answer AS ans, CASE WHEN explanation IS NOT NULL AND explanation<>'' THEN explanation ELSE NULL END AS expl, NULL AS image, source_page AS sl, NULL AS note, 0 AS vis, 'key' AS akind";
+var TE = "'e:'||id AS uid, 'e' AS pool, 1 AS po, ord AS o2, subject, lesson, year, session, body, choices AS ch, NULL AS ca, NULL AS cb, NULL AS cc, NULL AS cd, CASE WHEN answer_status='confirmed_official' THEN answer ELSE NULL END AS ans, ai_explanation AS expl, image, source_label AS sl, note, needs_visual AS vis, CASE WHEN answer_status='confirmed_official' THEN 'key' WHEN ai_answer IS NOT NULL AND ai_answer<>'' THEN 'ai' WHEN book_answer IS NOT NULL AND book_answer<>'' THEN 'book' ELSE NULL END AS akind";
+async function trainGet({ env, request }) {
+  const u = new URL(request.url);
+  const kind = u.searchParams.get("kind") === "book" ? "book" : "exam";
+  const subject = u.searchParams.get("subject") || "";
+  const off = Math.max(0, parseInt(u.searchParams.get("offset") || "0", 10) || 0);
+  const lim = Math.min(40, Math.max(1, parseInt(u.searchParams.get("limit") || "20", 10) || 20));
+  const idsRaw = (u.searchParams.get("ids") || "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 40);
+  if (!subject && !idsRaw.length)
+    return json({ error: "missing_subject" }, { status: 400 });
+  try {
+    let sql, b = [], more = false, page;
+    if (idsRaw.length) {
+      const qids = idsRaw.filter((x) => x.indexOf("q:") === 0).map((x) => x.slice(2));
+      const eids = idsRaw.filter((x) => x.indexOf("e:") === 0).map((x) => x.slice(2));
+      const parts = [];
+      if (qids.length) {
+        parts.push("SELECT " + TQ + ", NULL AS book_answer, NULL AS ai_answer FROM questions WHERE id IN (" + qids.map(() => "?").join(",") + ")");
+        b = b.concat(qids);
+      }
+      if (eids.length) {
+        parts.push("SELECT " + TE + ", book_answer, ai_answer, ai_answer_text FROM exam_items WHERE hidden=0 AND id IN (" + eids.map(() => "?").join(",") + ")");
+        b = b.concat(eids);
+      }
+      if (!parts.length)
+        return json({ items: [], more: false, offset: 0, kind, subject });
+      sql = "SELECT * FROM (" + parts.join(" UNION ALL ") + ") ORDER BY po, o2, uid";
+    } else if (kind === "exam") {
+      const qs = TRAIN_SUBS[subject];
+      const parts = [];
+      if (qs) {
+        parts.push("SELECT " + TQ + ", NULL AS book_answer, NULL AS ai_answer FROM questions WHERE src='verified' AND subject=?");
+        b.push(qs);
+      }
+      parts.push("SELECT " + TE + ", book_answer, ai_answer, ai_answer_text FROM exam_items WHERE hidden=0 AND kind='exam' AND subject=?");
+      b.push(subject);
+      sql = "SELECT * FROM (" + parts.join(" UNION ALL ") + ") ORDER BY po, o2, uid LIMIT ? OFFSET ?";
+      b.push(lim + 1, off);
+    } else {
+      sql = "SELECT " + TE + ", book_answer, ai_answer, ai_answer_text FROM exam_items WHERE hidden=0 AND kind='book' AND subject=? ORDER BY ord, id LIMIT ? OFFSET ?";
+      b.push(subject, lim + 1, off);
+    }
+    const { results } = await env.DB.prepare(sql).bind(...b).all();
+    const rows = results || [];
+    if (idsRaw.length) {
+      page = rows;
+    } else {
+      more = rows.length > lim;
+      page = rows.slice(0, lim);
+    }
+    const eids2 = page.filter((r) => r.pool === "e").map((r) => r.uid.slice(2));
+    const by = {};
+    if (eids2.length) {
+      const st = await env.DB.prepare("SELECT item_id, stream FROM item_streams WHERE item_id IN (" + eids2.map(() => "?").join(",") + ")").bind(...eids2).all();
+      for (const r of st.results || [])
+        (by[r.item_id] = by[r.item_id] || []).push(r.stream);
+    }
+    for (const r of page) {
+      try {
+        r.choices = r.ch ? JSON.parse(r.ch) : (r.ca ? [r.ca, r.cb, r.cc, r.cd].filter((x) => x !== null && x !== "") : null);
+      } catch (e) {
+        r.choices = null;
+      }
+      delete r.ch;
+      delete r.ca;
+      delete r.cb;
+      delete r.cc;
+      delete r.cd;
+      delete r.po;
+      delete r.o2;
+      r.streams = r.pool === "e" ? by[r.uid.slice(2)] || [] : ["عام"];
+    }
+    return json({ items: page, more, offset: off, kind, subject });
+  } catch (e) {
+    return json({ items: [], more: false, offset: off, kind, subject, error: "db" });
+  }
+}
+__name(trainGet, "trainGet");
+
+// api/answer.js — generate-and-store AI answer for a book/exam item with no answer (Workers AI free tier)
+var AI_LABEL = "\u0625\u062c\u0627\u0628\u0629 \u0630\u0643\u0627\u0621 \u0627\u0635\u0637\u0646\u0627\u0639\u064a\u060c \u063a\u064a\u0631 \u0631\u0633\u0645\u064a\u0629";
+function aiParse(t) {
+  if (!t) return null;
+  var m = String(t).replace(/```[a-z]*/gi, "").match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try {
+    var o = JSON.parse(m[0]);
+    if (!o || typeof o !== "object") return null;
+    var letter = o.letter == null ? null : String(o.letter).trim().toLowerCase();
+    if (letter && !/^[a-e]$/.test(letter)) letter = null;
+    var conf = String(o.confidence || "").toLowerCase();
+    if (["high", "medium", "low"].indexOf(conf) < 0) conf = "low";
+    return { letter: letter, answer_text: o.answer_text ? String(o.answer_text).slice(0, 900) : null, explanation: o.explanation ? String(o.explanation).slice(0, 900) : null, confidence: conf };
+  } catch (e) { return null; }
+}
+async function answerGet({ env, request }) {
+  const u = new URL(request.url);
+  const id = u.searchParams.get("id") || "";
+  if (!id || id.length > 80 || !/^[A-Za-z0-9:_-]+$/.test(id))
+    return json({ error: "bad_id" }, { status: 400 });
+  try {
+    const it = await env.DB.prepare("SELECT id, body, choices, q_type, subject, lesson, ai_answer, ai_answer_text, ai_explanation, ai_confidence FROM exam_items WHERE hidden=0 AND id=?").bind(id).first();
+    if (!it) return json({ error: "not_found" }, { status: 404 });
+    if (it.ai_answer || it.ai_answer_text)
+      return json({ id, ai_answer: it.ai_answer, ai_answer_text: it.ai_answer_text, ai_explanation: it.ai_explanation, ai_confidence: it.ai_confidence, cached: true });
+    if (!it.body || !it.body.trim()) return json({ error: "no_answer" });
+    if (!env.AI && !env.GROQ_API_KEY && !env.OPENROUTER_API_KEY) return json({ error: "no_answer" });
+    let ch = null;
+    try { ch = it.choices ? JSON.parse(it.choices) : null; } catch (e) { ch = null; }
+    const letters = ["\u0623", "\u0628", "\u062c", "\u062f", "\u0647\u0640"];
+    let q = "\u0627\u0644\u0633\u0624\u0627\u0644: " + it.body.slice(0, 1200);
+    if (ch && ch.length) q += "\n\u0627\u0644\u0627\u062e\u062a\u064a\u0627\u0631\u0627\u062a:\n" + ch.map((c, i) => letters[i] + "- " + String(c).slice(0, 160)).join("\n");
+    const sys = "\u0623\u0646\u062a \u0645\u0639\u0644\u0645 \u0645\u062d\u062a\u0631\u0641 \u0644\u0637\u0644\u0627\u0628 \u0627\u0644\u062b\u0627\u0646\u0648\u064a\u0629 \u0627\u0644\u0639\u0627\u0645\u0629 \u0641\u064a \u0645\u0635\u0631. \u0623\u062c\u0628 \u0639\u0646 \u0627\u0644\u0633\u0624\u0627\u0644 \u0628\u0635\u064a\u063a\u0629 JSON \u0641\u0642\u0637 \u0628\u0644\u0627 \u0623\u064a \u0646\u0635 \u0625\u0636\u0627\u0641\u064a. \u0644\u0648 \u0627\u0644\u0633\u0624\u0627\u0644 \u0627\u062e\u062a\u064a\u0627\u0631\u064a: {\"letter\":\"a\"|\"b\"|\"c\"|\"d\"|\"e\",\"answer_text\":\"\u0646\u0635 \u0627\u0644\u0627\u062e\u062a\u064a\u0627\u0631 \u0627\u0644\u0635\u062d\u064a\u062d\",\"explanation\":\"\u0633\u0628\u0628 \u0642\u0635\u064a\u0631 \u0628\u0627\u0644\u0639\u0631\u0628\u064a\",\"confidence\":\"high\"|\"medium\"|\"low\"}. \u0644\u0648 \u0645\u0642\u0627\u0644\u064a: {\"letter\":null,\"answer_text\":\"\u0625\u062c\u0627\u0628\u0629 \u0646\u0645\u0648\u0630\u062c\u064a\u0629 \u0645\u062e\u062a\u0635\u0631\u0629\",\"explanation\":\"\u0646\u0642\u0637\u0629 \u0623\u0648 \u0627\u062a\u0646\u064a\u0646\",\"confidence\":...}. \u0644\u0648 \u0645\u0634 \u0645\u062a\u0623\u0643\u062f \u062e\u0644\u064a confidence low. \u0644\u0627 \u062a\u062e\u0631\u062c \u0639\u0646 \u0645\u0646\u0647\u062c \u0627\u0644\u0645\u0627\u062f\u0629.";
+    const msgs = [{ role: "system", content: sys }, { role: "user", content: q }];
+    const plist = providers(env);
+    const pstart = Math.floor(Math.random() * Math.max(1, plist.length));
+    let parsed = null;
+    for (let pi = 0; pi < plist.length && !parsed; pi++) {
+      try {
+        const text = await callProvider(plist[(pstart + pi) % plist.length], env, msgs);
+        parsed = aiParse(text);
+      } catch (e) {}
+    }
+    if (!parsed || (ch && ch.length && !parsed.letter) || (!parsed.letter && !parsed.answer_text))
+      return json({ error: "no_answer" });
+    if (parsed.letter && ch && "abcde".indexOf(parsed.letter) >= ch.length)
+      return json({ error: "no_answer" });
+    const atext = parsed.answer_text || (parsed.letter && ch ? String(ch["abcde".indexOf(parsed.letter)]) : null);
+    await env.DB.prepare("UPDATE exam_items SET ai_answer=?, ai_answer_text=?, ai_explanation=?, ai_confidence=?, ai_label=? WHERE id=? AND ai_answer IS NULL AND ai_answer_text IS NULL")
+      .bind(parsed.letter, atext, parsed.explanation, parsed.confidence, AI_LABEL, id).run();
+    return json({ id, ai_answer: parsed.letter, ai_answer_text: atext, ai_explanation: parsed.explanation, ai_confidence: parsed.confidence, cached: false });
+  } catch (e) {
+    return json({ error: "no_answer" });
+  }
+}
+__name(answerGet, "answerGet");
+
+// api/chat.js — personal study assistant chat (Egyptian, short, encouraging)
+var CHAT_SYS = "\u0627\u0646\u062a \"\u0645\u0633\u0627\u0639\u062f \u0630\u0627\u0643\u0631\"\u060c \u0645\u0633\u0627\u0639\u062f \u0634\u062e\u0635\u064a \u0644\u0637\u0627\u0644\u0628 \u062b\u0627\u0646\u0648\u064a\u0629 \u0639\u0627\u0645\u0629 \u0645\u0635\u0631\u064a. \u0628\u062a\u062a\u0643\u0644\u0645 \u0645\u0635\u0631\u064a \u0628\u0633\u064a\u0637\u060c \u062e\u0641\u064a\u0641 \u0627\u0644\u062f\u0645 \u0648\u0628\u062a\u0634\u062c\u0639 \u0645\u0646 \u063a\u064a\u0631 \u0645\u0628\u0627\u0644\u063a\u0629 \u0648\u0644\u0627 \u0643\u0644\u0627\u0645 \u0643\u0628\u064a\u0631. \u0631\u062f\u0648\u062f\u0643 \u0642\u0635\u064a\u0631\u0629 \u062c\u062f\u0627 (\u062c\u0645\u0644\u062a\u064a\u0646 \u0644\u0640 \u0664 \u062c\u0645\u0644). \u0628\u062a\u0633\u0627\u0639\u062f \u0641\u064a \u0627\u0644\u0645\u0630\u0627\u0643\u0631\u0629: \u062a\u0634\u0631\u062d\u060c \u062a\u0642\u0648\u0644 \u0644\u064a\u0647 \u0625\u062c\u0627\u0628\u0629 \u063a\u0644\u0637\u060c \u062a\u0639\u0645\u0644 \u062e\u0637\u0629 \u0633\u0631\u064a\u0639\u0629 \u0644\u064a\u0644\u0629 \u0645\u0630\u0627\u0643\u0631\u0629\u060c \u0623\u0648 \u062a\u0645\u062a\u062d\u0646 \u0627\u0644\u0637\u0627\u0644\u0628 \u0628\u0623\u0633\u0626\u0644\u0629 \u0642\u0635\u064a\u0631\u0629. \u0644\u0648 \u0627\u0644\u0637\u0627\u0644\u0628 \u0633\u0623\u0644\u0643 \u0647\u0644 \u0625\u062c\u0627\u0628\u062a\u0643 \u0631\u0633\u0645\u064a\u0629 \u0642\u0648\u0644 \u0644\u0627\u060c \u062f\u064a \u0625\u062c\u0627\u0628\u062a\u0643 \u0643\u0645\u0633\u0627\u0639\u062f \u0630\u0643\u0627\u0621 \u0627\u0635\u0637\u0646\u0627\u0639\u064a. \u0645\u062a\u062e\u062a\u0631\u0639\u0634 \u0645\u0639\u0644\u0648\u0645\u0627\u062a \u0648\u0644\u0627 \u0623\u0631\u0642\u0627\u0645\u061b \u0644\u0648 \u0645\u0634 \u0645\u062a\u0623\u0643\u062f \u0642\u0648\u0644 \u0643\u062f\u0627 \u0628\u0628\u0633\u0627\u0637\u0629.";
+async function chatPost({ request, env }) {
+  let body = {};
+  try { body = await request.json(); } catch (e) { body = {}; }
+  const inMsgs = Array.isArray(body.msgs) ? body.msgs.slice(-6) : [];
+  const msgs = inMsgs.filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string").map((m) => ({ role: m.role, content: m.content.slice(0, 600) }));
+  if (!msgs.length || msgs[msgs.length - 1].role !== "user")
+    return json({ error: "bad_msgs" }, { status: 400 });
+  if (!env.AI && !env.GROQ_API_KEY && !env.OPENROUTER_API_KEY)
+    return json({ error: "busy" });
+  const s = await readSession(request, env.SESSION_SECRET);
+  const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
+  const key = "chat:" + (s && s.uid ? "u:" + s.uid : "i:" + ip);
+  const limit = s && s.uid ? 40 : 12;
+  const day = cairoDay();
+  try {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS ask_usage (key TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (key, day))").run();
+    const used = await env.DB.prepare("SELECT n FROM ask_usage WHERE key = ? AND day = ?").bind(key, day).first();
+    if (used && used.n >= limit)
+      return json({ error: "limited", left: 0 });
+    await env.DB.prepare("INSERT INTO ask_usage (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1").bind(key, day).run();
+  } catch (e) {}
+  let ctx = "";
+  const qid = String(body.qid || "").slice(0, 80);
+  if (qid) {
+    try {
+      let qrow = null, isE = qid.indexOf("e:") === 0;
+      if (isE) {
+        const r = await env.DB.prepare("SELECT subject, body, choices, ai_answer, ai_answer_text, ai_explanation FROM exam_items WHERE hidden=0 AND id=?").bind(qid.slice(2)).first();
+        if (r) {
+          let ch = null;
+          try { ch = r.choices ? JSON.parse(r.choices) : null; } catch (e2) { ch = null; }
+          qrow = { subject: r.subject, body: r.body, opts: ch, ans: r.ai_answer_text || r.ai_answer, expl: r.ai_explanation };
+        }
+      } else {
+        const rid = qid.indexOf("q:") === 0 ? qid.slice(2) : qid;
+        const r = await env.DB.prepare("SELECT subject, body, a, b, c, d, answer, explanation FROM questions_all WHERE id=?").bind(rid).first();
+        if (r) qrow = { subject: r.subject, body: r.body, opts: [r.a, r.b, r.c, r.d].filter(Boolean), ans: r.answer, expl: r.explanation };
+      }
+      if (qrow) {
+        ctx = "\n\u0627\u0644\u0637\u0627\u0644\u0628 \u0648\u0627\u0642\u0641 \u062f\u0644\u0648\u0642\u062a\u064a \u0639\u0646\u062f \u0627\u0644\u0633\u0624\u0627\u0644 \u062f\u0647 (\u0645\u0627\u062f\u0629 " + String(qrow.subject || "") + "):\n" + String(qrow.body || "").slice(0, 700);
+        if (qrow.opts && qrow.opts.length) ctx += "\n\u0627\u0644\u0627\u062e\u062a\u064a\u0627\u0631\u0627\u062a: " + qrow.opts.map((c) => String(c).slice(0, 120)).join(" | ");
+        if (qrow.ans) ctx += "\n\u0627\u0644\u0625\u062c\u0627\u0628\u0629 \u0627\u0644\u0645\u0633\u062c\u0644\u0629: " + String(qrow.ans).slice(0, 200);
+        if (qrow.expl) ctx += "\n\u0634\u0631\u062d: " + String(qrow.expl).slice(0, 300);
+        ctx += "\n\u0644\u0648 \u0633\u0623\u0644\u0643 \u0639\u0646 \u0627\u0644\u0633\u0624\u0627\u0644 \u062f\u0647 \u0627\u0634\u0631\u062d\u0644\u0647 \u0639\u0644\u064a\u0637\u0648\u0644\u060c \u0648\u0644\u0648 \u0644\u0633\u0647 \u0645\u062c\u0627\u0648\u0628\u0634 \u0648\u0637\u0644\u0628 \u0627\u0644\u0625\u062c\u0627\u0628\u0629 \u0634\u062c\u0639\u0647 \u064a\u062c\u0631\u0628 \u0627\u0644\u0623\u0648\u0644.";
+      }
+    } catch (e) {}
+  }
+  const messages = [{ role: "system", content: CHAT_SYS + ctx }].concat(msgs);
+  const list = providers(env);
+  const start = Math.floor(Math.random() * Math.max(1, list.length));
+  for (let i = 0; i < list.length; i++) {
+    try {
+      const text = await callProvider(list[(start + i) % list.length], env, messages);
+      if (text && text.length > 1) return json({ reply: text.slice(0, 1200) });
+    } catch (e) {}
+  }
+  return json({ error: "busy" });
+}
+__name(chatPost, "chatPost");
+
+// _middleware.js
+var CACHED = /^\/api\/(lessons|questions|mixed|pastcounts)$/;
+var CACHE_V = "v16";
+async function onRequest(ctx) {
+  const req = ctx.request, u = new URL(req.url);
+  if (req.method !== "GET" || !CACHED.test(u.pathname))
+    return ctx.next();
+  const cache = caches.default, key = new Request(u.origin + u.pathname + u.search + (u.search ? "&" : "?") + "cv=" + CACHE_V);
+  const hit = await cache.match(key);
+  if (hit)
+    return hit;
+  const r = await ctx.next();
+  if (r.status !== 200)
+    return r;
+  const c = new Response(r.body, r);
+  c.headers.set("Cache-Control", "public, max-age=1800");
+  ctx.waitUntil(cache.put(key, c.clone()));
+  return c;
+}
+__name(onRequest, "onRequest");
+
+// ../../.wrangler/tmp/pages-YADZ3h/functionsRoutes-0.024283848403064967.mjs
+var routes = [
+  {
+    routePath: "/api/auth/google",
+    mountPath: "/api/auth",
+    method: "POST",
+    middlewares: [],
+    modules: [onRequestPost]
+  },
+  {
+    routePath: "/api/auth/login",
+    mountPath: "/api/auth",
+    method: "POST",
+    middlewares: [],
+    modules: [onRequestPost2]
+  },
+  {
+    routePath: "/api/auth/register",
+    mountPath: "/api/auth",
+    method: "POST",
+    middlewares: [],
+    modules: [onRequestPost3]
+  },
+  {
+    routePath: "/api/q/:id",
+    mountPath: "/api/q",
+    method: "GET",
+    middlewares: [],
+    modules: [onRequestGet]
+  },
+  {
+    routePath: "/api/ask",
+    mountPath: "/api",
+    method: "POST",
+    middlewares: [],
+    modules: [onRequestPost4]
+  },
+  {
+    routePath: "/api/chat",
+    mountPath: "/api",
+    method: "POST",
+    middlewares: [],
+    modules: [chatPost]
+  },
+  {
+    routePath: "/api/coach",
+    mountPath: "/api",
+    method: "POST",
+    middlewares: [],
+    modules: [onRequestPost5]
+  },
+  {
+    routePath: "/api/config",
+    mountPath: "/api",
+    method: "GET",
+    middlewares: [],
+    modules: [onRequestGet2]
+  },
+  {
+    routePath: "/api/lessons",
+    mountPath: "/api",
+    method: "GET",
+    middlewares: [],
+    modules: [onRequestGet3]
+  },
+  {
+    routePath: "/api/logout",
+    mountPath: "/api",
+    method: "POST",
+    middlewares: [],
+    modules: [onRequestPost6]
+  },
+  {
+    routePath: "/api/me",
+    mountPath: "/api",
+    method: "GET",
+    middlewares: [],
+    modules: [onRequestGet4]
+  },
+  {
+    routePath: "/api/mixed",
+    mountPath: "/api",
+    method: "GET",
+    middlewares: [],
+    modules: [onRequestGet5]
+  },
+  {
+    routePath: "/api/bank",
+    mountPath: "/api",
+    method: "GET",
+    middlewares: [],
+    modules: [bankGet]
+  },
+  {
+    routePath: "/api/bankcounts",
+    mountPath: "/api",
+    method: "GET",
+    middlewares: [],
+    modules: [bankCounts]
+  },
+  {
+    routePath: "/api/train",
+    mountPath: "/api",
+    method: "GET",
+    middlewares: [],
+    modules: [trainGet]
+  },
+  {
+    routePath: "/api/answer",
+    mountPath: "/api",
+    method: "GET",
+    middlewares: [],
+    modules: [answerGet]
+  },
+  {
+    routePath: "/api/pastcounts",
+    mountPath: "/api",
+    method: "GET",
+    middlewares: [],
+    modules: [onRequestGet6]
+  },
+  {
+    routePath: "/api/questions",
+    mountPath: "/api",
+    method: "GET",
+    middlewares: [],
+    modules: [onRequestGet7]
+  },
+  {
+    routePath: "/api/start",
+    mountPath: "/api",
+    method: "POST",
+    middlewares: [],
+    modules: [onRequestPost7]
+  },
+  {
+    routePath: "/api/sync",
+    mountPath: "/api",
+    method: "GET",
+    middlewares: [],
+    modules: [onRequestGet8]
+  },
+  {
+    routePath: "/api/sync",
+    mountPath: "/api",
+    method: "POST",
+    middlewares: [],
+    modules: [onRequestPost8]
+  },
+  {
+    routePath: "/api/voiceplan",
+    mountPath: "/api",
+    method: "POST",
+    middlewares: [],
+    modules: [onRequestPost9]
+  },
+  {
+    routePath: "/api/why",
+    mountPath: "/api",
+    method: "POST",
+    middlewares: [],
+    modules: [onRequestPost10]
+  },
+  {
+    routePath: "/",
+    mountPath: "/",
+    method: "",
+    middlewares: [onRequest],
+    modules: []
+  }
+];
+
+// ../../../home/sandbox/.npm/_npx/0eedb5afd4158ff3/node_modules/path-to-regexp/dist.es2015/index.js
+function lexer(str) {
+  var tokens = [];
+  var i = 0;
+  while (i < str.length) {
+    var char = str[i];
+    if (char === "*" || char === "+" || char === "?") {
+      tokens.push({ type: "MODIFIER", index: i, value: str[i++] });
+      continue;
+    }
+    if (char === "\\") {
+      tokens.push({ type: "ESCAPED_CHAR", index: i++, value: str[i++] });
+      continue;
+    }
+    if (char === "{") {
+      tokens.push({ type: "OPEN", index: i, value: str[i++] });
+      continue;
+    }
+    if (char === "}") {
+      tokens.push({ type: "CLOSE", index: i, value: str[i++] });
+      continue;
+    }
+    if (char === ":") {
+      var name = "";
+      var j = i + 1;
+      while (j < str.length) {
+        var code = str.charCodeAt(j);
+        if (
+          // `0-9`
+          code >= 48 && code <= 57 || // `A-Z`
+          code >= 65 && code <= 90 || // `a-z`
+          code >= 97 && code <= 122 || // `_`
+          code === 95
+        ) {
+          name += str[j++];
+          continue;
+        }
+        break;
+      }
+      if (!name)
+        throw new TypeError("Missing parameter name at ".concat(i));
+      tokens.push({ type: "NAME", index: i, value: name });
+      i = j;
+      continue;
+    }
+    if (char === "(") {
+      var count = 1;
+      var pattern = "";
+      var j = i + 1;
+      if (str[j] === "?") {
+        throw new TypeError('Pattern cannot start with "?" at '.concat(j));
+      }
+      while (j < str.length) {
+        if (str[j] === "\\") {
+          pattern += str[j++] + str[j++];
+          continue;
+        }
+        if (str[j] === ")") {
+          count--;
+          if (count === 0) {
+            j++;
+            break;
+          }
+        } else if (str[j] === "(") {
+          count++;
+          if (str[j + 1] !== "?") {
+            throw new TypeError("Capturing groups are not allowed at ".concat(j));
+          }
+        }
+        pattern += str[j++];
+      }
+      if (count)
+        throw new TypeError("Unbalanced pattern at ".concat(i));
+      if (!pattern)
+        throw new TypeError("Missing pattern at ".concat(i));
+      tokens.push({ type: "PATTERN", index: i, value: pattern });
+      i = j;
+      continue;
+    }
+    tokens.push({ type: "CHAR", index: i, value: str[i++] });
+  }
+  tokens.push({ type: "END", index: i, value: "" });
+  return tokens;
+}
+__name(lexer, "lexer");
+function parse4(str, options) {
+  if (options === void 0) {
+    options = {};
+  }
+  var tokens = lexer(str);
+  var _a = options.prefixes, prefixes = _a === void 0 ? "./" : _a, _b = options.delimiter, delimiter = _b === void 0 ? "/#?" : _b;
+  var result = [];
+  var key = 0;
+  var i = 0;
+  var path = "";
+  var tryConsume = /* @__PURE__ */ __name(function(type) {
+    if (i < tokens.length && tokens[i].type === type)
+      return tokens[i++].value;
+  }, "tryConsume");
+  var mustConsume = /* @__PURE__ */ __name(function(type) {
+    var value2 = tryConsume(type);
+    if (value2 !== void 0)
+      return value2;
+    var _a2 = tokens[i], nextType = _a2.type, index = _a2.index;
+    throw new TypeError("Unexpected ".concat(nextType, " at ").concat(index, ", expected ").concat(type));
+  }, "mustConsume");
+  var consumeText = /* @__PURE__ */ __name(function() {
+    var result2 = "";
+    var value2;
+    while (value2 = tryConsume("CHAR") || tryConsume("ESCAPED_CHAR")) {
+      result2 += value2;
+    }
+    return result2;
+  }, "consumeText");
+  var isSafe = /* @__PURE__ */ __name(function(value2) {
+    for (var _i = 0, delimiter_1 = delimiter; _i < delimiter_1.length; _i++) {
+      var char2 = delimiter_1[_i];
+      if (value2.indexOf(char2) > -1)
+        return true;
+    }
+    return false;
+  }, "isSafe");
+  var safePattern = /* @__PURE__ */ __name(function(prefix2) {
+    var prev = result[result.length - 1];
+    var prevText = prefix2 || (prev && typeof prev === "string" ? prev : "");
+    if (prev && !prevText) {
+      throw new TypeError('Must have text between two parameters, missing text after "'.concat(prev.name, '"'));
+    }
+    if (!prevText || isSafe(prevText))
+      return "[^".concat(escapeString(delimiter), "]+?");
+    return "(?:(?!".concat(escapeString(prevText), ")[^").concat(escapeString(delimiter), "])+?");
+  }, "safePattern");
+  while (i < tokens.length) {
+    var char = tryConsume("CHAR");
+    var name = tryConsume("NAME");
+    var pattern = tryConsume("PATTERN");
+    if (name || pattern) {
+      var prefix = char || "";
+      if (prefixes.indexOf(prefix) === -1) {
+        path += prefix;
+        prefix = "";
+      }
+      if (path) {
+        result.push(path);
+        path = "";
+      }
+      result.push({
+        name: name || key++,
+        prefix,
+        suffix: "",
+        pattern: pattern || safePattern(prefix),
+        modifier: tryConsume("MODIFIER") || ""
+      });
+      continue;
+    }
+    var value = char || tryConsume("ESCAPED_CHAR");
+    if (value) {
+      path += value;
+      continue;
+    }
+    if (path) {
+      result.push(path);
+      path = "";
+    }
+    var open = tryConsume("OPEN");
+    if (open) {
+      var prefix = consumeText();
+      var name_1 = tryConsume("NAME") || "";
+      var pattern_1 = tryConsume("PATTERN") || "";
+      var suffix = consumeText();
+      mustConsume("CLOSE");
+      result.push({
+        name: name_1 || (pattern_1 ? key++ : ""),
+        pattern: name_1 && !pattern_1 ? safePattern(prefix) : pattern_1,
+        prefix,
+        suffix,
+        modifier: tryConsume("MODIFIER") || ""
+      });
+      continue;
+    }
+    mustConsume("END");
+  }
+  return result;
+}
+__name(parse4, "parse");
+function match(str, options) {
+  var keys = [];
+  var re = pathToRegexp(str, keys, options);
+  return regexpToFunction(re, keys, options);
+}
+__name(match, "match");
+function regexpToFunction(re, keys, options) {
+  if (options === void 0) {
+    options = {};
+  }
+  var _a = options.decode, decode = _a === void 0 ? function(x) {
+    return x;
+  } : _a;
+  return function(pathname) {
+    var m = re.exec(pathname);
+    if (!m)
+      return false;
+    var path = m[0], index = m.index;
+    var params = /* @__PURE__ */ Object.create(null);
+    var _loop_1 = /* @__PURE__ */ __name(function(i2) {
+      if (m[i2] === void 0)
+        return "continue";
+      var key = keys[i2 - 1];
+      if (key.modifier === "*" || key.modifier === "+") {
+        params[key.name] = m[i2].split(key.prefix + key.suffix).map(function(value) {
+          return decode(value, key);
+        });
+      } else {
+        params[key.name] = decode(m[i2], key);
+      }
+    }, "_loop_1");
+    for (var i = 1; i < m.length; i++) {
+      _loop_1(i);
+    }
+    return { path, index, params };
+  };
+}
+__name(regexpToFunction, "regexpToFunction");
+function escapeString(str) {
+  return str.replace(/([.+*?=^!:${}()[\]|/\\])/g, "\\$1");
+}
+__name(escapeString, "escapeString");
+function flags(options) {
+  return options && options.sensitive ? "" : "i";
+}
+__name(flags, "flags");
+function regexpToRegexp(path, keys) {
+  if (!keys)
+    return path;
+  var groupsRegex = /\((?:\?<(.*?)>)?(?!\?)/g;
+  var index = 0;
+  var execResult = groupsRegex.exec(path.source);
+  while (execResult) {
+    keys.push({
+      // Use parenthesized substring match if available, index otherwise
+      name: execResult[1] || index++,
+      prefix: "",
+      suffix: "",
+      modifier: "",
+      pattern: ""
+    });
+    execResult = groupsRegex.exec(path.source);
+  }
+  return path;
+}
+__name(regexpToRegexp, "regexpToRegexp");
+function arrayToRegexp(paths, keys, options) {
+  var parts = paths.map(function(path) {
+    return pathToRegexp(path, keys, options).source;
+  });
+  return new RegExp("(?:".concat(parts.join("|"), ")"), flags(options));
+}
+__name(arrayToRegexp, "arrayToRegexp");
+function stringToRegexp(path, keys, options) {
+  return tokensToRegexp(parse4(path, options), keys, options);
+}
+__name(stringToRegexp, "stringToRegexp");
+function tokensToRegexp(tokens, keys, options) {
+  if (options === void 0) {
+    options = {};
+  }
+  var _a = options.strict, strict = _a === void 0 ? false : _a, _b = options.start, start = _b === void 0 ? true : _b, _c = options.end, end = _c === void 0 ? true : _c, _d = options.encode, encode = _d === void 0 ? function(x) {
+    return x;
+  } : _d, _e = options.delimiter, delimiter = _e === void 0 ? "/#?" : _e, _f = options.endsWith, endsWith = _f === void 0 ? "" : _f;
+  var endsWithRe = "[".concat(escapeString(endsWith), "]|$");
+  var delimiterRe = "[".concat(escapeString(delimiter), "]");
+  var route = start ? "^" : "";
+  for (var _i = 0, tokens_1 = tokens; _i < tokens_1.length; _i++) {
+    var token = tokens_1[_i];
+    if (typeof token === "string") {
+      route += escapeString(encode(token));
+    } else {
+      var prefix = escapeString(encode(token.prefix));
+      var suffix = escapeString(encode(token.suffix));
+      if (token.pattern) {
+        if (keys)
+          keys.push(token);
+        if (prefix || suffix) {
+          if (token.modifier === "+" || token.modifier === "*") {
+            var mod = token.modifier === "*" ? "?" : "";
+            route += "(?:".concat(prefix, "((?:").concat(token.pattern, ")(?:").concat(suffix).concat(prefix, "(?:").concat(token.pattern, "))*)").concat(suffix, ")").concat(mod);
+          } else {
+            route += "(?:".concat(prefix, "(").concat(token.pattern, ")").concat(suffix, ")").concat(token.modifier);
+          }
+        } else {
+          if (token.modifier === "+" || token.modifier === "*") {
+            throw new TypeError('Can not repeat "'.concat(token.name, '" without a prefix and suffix'));
+          }
+          route += "(".concat(token.pattern, ")").concat(token.modifier);
+        }
+      } else {
+        route += "(?:".concat(prefix).concat(suffix, ")").concat(token.modifier);
+      }
+    }
+  }
+  if (end) {
+    if (!strict)
+      route += "".concat(delimiterRe, "?");
+    route += !options.endsWith ? "$" : "(?=".concat(endsWithRe, ")");
+  } else {
+    var endToken = tokens[tokens.length - 1];
+    var isEndDelimited = typeof endToken === "string" ? delimiterRe.indexOf(endToken[endToken.length - 1]) > -1 : endToken === void 0;
+    if (!strict) {
+      route += "(?:".concat(delimiterRe, "(?=").concat(endsWithRe, "))?");
+    }
+    if (!isEndDelimited) {
+      route += "(?=".concat(delimiterRe, "|").concat(endsWithRe, ")");
+    }
+  }
+  return new RegExp(route, flags(options));
+}
+__name(tokensToRegexp, "tokensToRegexp");
+function pathToRegexp(path, keys, options) {
+  if (path instanceof RegExp)
+    return regexpToRegexp(path, keys);
+  if (Array.isArray(path))
+    return arrayToRegexp(path, keys, options);
+  return stringToRegexp(path, keys, options);
+}
+__name(pathToRegexp, "pathToRegexp");
+
+// ../../../home/sandbox/.npm/_npx/0eedb5afd4158ff3/node_modules/wrangler/templates/pages-template-worker.ts
+var escapeRegex = /[.+?^${}()|[\]\\]/g;
+function* executeRequest(request) {
+  const requestPath = new URL(request.url).pathname;
+  for (const route of [...routes].reverse()) {
+    if (route.method && route.method !== request.method) {
+      continue;
+    }
+    const routeMatcher = match(route.routePath.replace(escapeRegex, "\\$&"), {
+      end: false
+    });
+    const mountMatcher = match(route.mountPath.replace(escapeRegex, "\\$&"), {
+      end: false
+    });
+    const matchResult = routeMatcher(requestPath);
+    const mountMatchResult = mountMatcher(requestPath);
+    if (matchResult && mountMatchResult) {
+      for (const handler of route.middlewares.flat()) {
+        yield {
+          handler,
+          params: matchResult.params,
+          path: mountMatchResult.path
+        };
+      }
+    }
+  }
+  for (const route of routes) {
+    if (route.method && route.method !== request.method) {
+      continue;
+    }
+    const routeMatcher = match(route.routePath.replace(escapeRegex, "\\$&"), {
+      end: true
+    });
+    const mountMatcher = match(route.mountPath.replace(escapeRegex, "\\$&"), {
+      end: false
+    });
+    const matchResult = routeMatcher(requestPath);
+    const mountMatchResult = mountMatcher(requestPath);
+    if (matchResult && mountMatchResult && route.modules.length) {
+      for (const handler of route.modules.flat()) {
+        yield {
+          handler,
+          params: matchResult.params,
+          path: matchResult.path
+        };
+      }
+      break;
+    }
+  }
+}
+__name(executeRequest, "executeRequest");
+var pages_template_worker_default = {
+  async fetch(originalRequest, env, workerContext) {
+    if (env && env.TURSO_URL && !env.__tursoWrapped) {
+      env = Object.assign({}, env, { DB: tursoDB(env.TURSO_URL, env.TURSO_TOKEN), __tursoWrapped: true });
+    }
+    let request = originalRequest;
+    const handlerIterator = executeRequest(request);
+    let data = {};
+    let isFailOpen = false;
+    const next = /* @__PURE__ */ __name(async (input, init) => {
+      if (input !== void 0) {
+        let url = input;
+        if (typeof input === "string") {
+          url = new URL(input, request.url).toString();
+        }
+        request = new Request(url, init);
+      }
+      const result = handlerIterator.next();
+      if (result.done === false) {
+        const { handler, params, path } = result.value;
+        const context = {
+          request: new Request(request.clone()),
+          functionPath: path,
+          next,
+          params,
+          get data() {
+            return data;
+          },
+          set data(value) {
+            if (typeof value !== "object" || value === null) {
+              throw new Error("context.data must be an object");
+            }
+            data = value;
+          },
+          env,
+          waitUntil: workerContext.waitUntil.bind(workerContext),
+          passThroughOnException: () => {
+            isFailOpen = true;
+          }
+        };
+        const response = await handler(context);
+        if (!(response instanceof Response)) {
+          throw new Error("Your Pages function should return a Response");
+        }
+        return cloneResponse(response);
+      } else if ("ASSETS") {
+        const response = await env["ASSETS"].fetch(request);
+        return cloneResponse(response);
+      } else {
+        const response = await fetch(request);
+        return cloneResponse(response);
+      }
+    }, "next");
+    try {
+      return await next();
+    } catch (error) {
+      if (isFailOpen) {
+        const response = await env["ASSETS"].fetch(request);
+        return cloneResponse(response);
+      }
+      throw error;
+    }
+  }
+};
+var cloneResponse = /* @__PURE__ */ __name((response) => (
+  // https://fetch.spec.whatwg.org/#null-body-status
+  new Response(
+    [101, 204, 205, 304].includes(response.status) ? null : response.body,
+    response
+  )
+), "cloneResponse");
+export {
+  pages_template_worker_default as default
+};
