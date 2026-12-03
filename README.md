@@ -2,12 +2,15 @@
 
 تطبيق ويب (PWA) مجاني لطلبة الثانوية العامة في مصر: أسئلة امتحانات سابقة حقيقية، وبنك أسئلة من كتب الوزارة بإجابات مولّدة بالذكاء الاصطناعي وموسومة كده، ومساعد مذاكرة بالمصري.
 
-- الموقع الرسمي: https://mahattat.pages.dev (مشروع Cloudflare Pages باسم `mahattat` + قاعدة D1 باسم `mahattat-db`)
-- نسخة المعاينة: https://zaker-eg.pages.dev (مشروع `zaker-eg` + قاعدة Turso)
-- تطبيق أندرويد: https://mahattat.pages.dev/zaker.apk
+- الموقع الرسمي: https://zaker-eg.pages.dev (مشروع Cloudflare Pages باسم `zaker-eg` + قاعدة Turso)
+- نسخة المعاينة: نفس مشروع Pages على فرع غير `main` (مثلًا `--branch subjfix` → `subjfix.zaker-eg.pages.dev`)
+- تطبيق أندرويد: https://zaker-eg.pages.dev/zaker.apk
+- نشر قديم لسه شغال بنسخة أقدم من الواجهة: https://mahattat.pages.dev (مشروع `mahattat` + D1)
 - المالك: يحيى رضا (GitHub: `yahia-dex`)
 
-المشروعان بينشروا نفس الشجرة دي. الـworker بيختار قاعدة البيانات من البيئة: لو `TURSO_URL` متسجّل بيشتغل على Turso عبر HTTP، غير كده بيستخدم D1 المربوطة.
+نفس الشجرة دي بتتشغّل على المشروعين. الـworker بيختار قاعدة البيانات من البيئة: لو `TURSO_URL` متسجّل بيشتغل على Turso عبر HTTP، غير كده بيستخدم D1 المربوطة.
+
+الإصدار الحالي: أصول `zk-94.css` / `zk-94.js`، `CACHE_V = v175`، `sw.js` فيه `var V = 'mh-1796309100'` (نشرة `9671de5b`).
 
 ## المستندات
 
@@ -17,6 +20,7 @@
 | [docs/data.md](docs/data.md) | نموذج بنك الأسئلة: كل عمود، معاني حالات الإجابة، صيغة JSON لاستيراد الإجابات، وسوم أزهر/عام |
 | [docs/ai.md](docs/ai.md) | سلسلة الموديلات، شكل الـprompt، الكاش في D1، حدود الطبقة المجانية |
 | [docs/operations.md](docs/operations.md) | النشر، الرجوع لنسخة قديمة، تدوير التوكن، المشاكل المعروفة |
+| [docs/update-2026-12-03.md](docs/update-2026-12-03.md) | تحديث 3 ديسمبر: صفحة المواد، تسجيل الدخول، إصلاح العربي في المعادلات، الدارك مود كزرار، الفيديو بالعرض |
 | [docs/README-en.md](docs/README-en.md) | ملاحظات المشروع الأصلية بالإنجليزي (مرجع تاريخي) |
 
 ## التشغيل محليًا
@@ -56,14 +60,15 @@ npx -y wrangler@3 pages deploy . --project-name=mahattat --branch=main --no-bund
 npx -y wrangler@3 pages deploy . --project-name=zaker-eg --branch=main --no-bundle --commit-dirty=true
 ```
 
-قبل كل نشرة: زوّد رقم `?v=` في `index.html` لو `zk.js` أو `zk.css` اتغيّروا، وزوّد `CACHE_V` في `_worker.js` لو بيانات الأسئلة اتغيّرت. التفاصيل والرجوع لنسخة قديمة في [docs/operations.md](docs/operations.md).
+قبل كل نشرة: اعمل نسخة أصول جديدة `zk-NN.js/css` برقم أعلى وعدّل `index.html` عليها (لأن `/zk-*` متعلّم `immutable` في `_headers`)، وزوّد `CACHE_V` في `_worker.js`، وزوّد `var V` في `sw.js`. التفاصيل والرجوع لنسخة قديمة في [docs/operations.md](docs/operations.md) و[docs/update-2026-12-03.md](docs/update-2026-12-03.md).
 
 ## خريطة الريبو
 
 ```
-index.html          هيكل التطبيق، بيحمّل zk.css و zk.js برقم نسخة
-zk.js               كل الواجهة: الراوتر، المواد، التدريب، الامتحان، بنك الأسئلة، المساعد
-zk.css              الستايل
+index.html          هيكل التطبيق، بيحمّل أصول الواجهة بالإصدار (zk-94.css / zk-94.js)
+zk-NN.js            كل الواجهة: الراوتر، المواد، التدريب، الامتحان، بنك الأسئلة، الشرح، المساعد، الثيم
+zk-NN.css           الستايل (نور ودارك)
+about.html          صفحة «عن المنصة»
 sw.js               service worker: كاش للملفات المنسوخة، والشبكة دايمًا لطلبات الذكاء الاصطناعي
 _worker.js          كل مسارات الـAPI والمصادقة وسلسلة موديلات الذكاء الاصطناعي وواجهة Turso
 _headers            هيدرز Cloudflare Pages
@@ -72,6 +77,7 @@ curriculum.json     شجرة المواد: فصل ← درس
 lessonmap.json      ربط السؤال بالدرس
 diffmap.json        ربط السؤال بالصعوبة (1/2/3)
 questions/ figures/ q2223v2/   أصول الأسئلة (صور الأشكال وكروبات الأسئلة)
+sharh.json + sharh/  فهرس فيديوهات الشرح (يوتيوب) وملفات الصفحات
 katex/ fonts/ logo/            KaTeX محلي، خطوط، شعارات
 manifest.webmanifest, icons    تثبيت PWA
 privacy.html        صفحة الخصوصية

@@ -347,14 +347,67 @@
     var se = sessLabel(q.session);
     return arNum(String(q.year || '')) + (se ? ' · ' + se : '');
   }
+  var PAPER_ALERTS = {
+    'phy-gen': {
+      label: 'تدريب فيزياء ٢٠٢٦ — مش امتحان وزارة',
+      note: 'دي أسئلة تدريب متجمعة، مش ورقة امتحان رسمية من الوزارة. الإجابات إجابة AI غير رسمية، وترتيب الخيارات مش متحقق منه على مسح رسمي.'
+    },
+    'chem-gen': {
+      label: 'تدريب كيمياء ٢٠٢٦ — مش امتحان وزارة',
+      note: 'دي أسئلة تدريب متجمعة، مش ورقة امتحان رسمية من الوزارة. الإجابات إجابة AI غير رسمية، وترتيب الخيارات مش متحقق منه على مسح رسمي.'
+    },
+    'apm2025-gm1': {
+      label: 'تدريبات رياضة تطبيقية ٢٠٢٥ — مصدر غير رسمي',
+      note: 'النص منقول من ملزمة مدرّس، مش ورقة امتحان الوزارة. الأسئلة مفيدة للتدريب بس، والمصدر غير رسمي.\nسؤالا ١٦ و١٨ غير موجودين في أي مصدر منشور للورقة — مكانهما فاضي في الملزمة.'
+    },
+    'apm2022-gm1': {
+      label: 'امتحان استاتيكا ٢٠٢٢ دور أول — نسخة معاد بناؤها (مصدر غير رسمي)',
+      note: 'الورقة نسخة معاد بناؤها (Print to PDF) من ملف على تعليمك أونلاين، مش سكان وزارة. الإجابة محددة بإطار أحمر في الملف — إجابة مدرّس غير رسمية.\n٦ أسئلة متوسمة «راجع صورة الصفحة»: ٦، ٧، ١٦، ١٨، ٢٠، ٢٤.'
+    },
+    'apm2022-gm2': {
+      label: 'امتحان ديناميكا ٢٠٢٢ دور أول — نسخة معاد بناؤها (مصدر غير رسمي)',
+      note: 'الورقة من تجميع مدرّس على منصة كتاتيب، مش سكان وزارة. الإجابة محددة بإطار أخضر في الملف — إجابة مدرّس غير رسمية.\n٦ أسئلة متوسمة «راجع صورة الصفحة»: ٥، ٧، ١٢، ١٤، ١٧، ٢٣. وسؤال ٢٦ سؤال إضافي متداول — عدد الأسئلة المتداول ٢٦ مش ٢٥.'
+    },
+    'apm2022r2-gm1': {
+      label: 'امتحان ٢٠٢٢ دور تاني — استاتيكا — نسخة الوزارة الرسمية (تنسيق دمج ضعاف البصر)',
+      note: 'النسخة العادية مش منشورة على موقع الوزارة، دي نسخة الدمج المكبّرة لنفس الامتحان.\nمفيش نموذج إجابة منشور مع الملف — كل الإجابات إجابة AI غير رسمية.'
+    },
+    'apm2022r2-gm2': {
+      label: 'امتحان ٢٠٢٢ دور تاني — ديناميكا — نسخة الوزارة الرسمية (تنسيق دمج ضعاف البصر)',
+      note: 'النسخة العادية مش منشورة على موقع الوزارة، دي نسخة الدمج المكبّرة لنفس الامتحان.\nمفيش نموذج إجابة منشور مع الملف — كل الإجابات إجابة AI غير رسمية.\n٣ أسئلة متوسمة «راجع صورة الصفحة»: ١، ٥، ٧. ومفيش صور أشكال مرفقة للورقة.'
+    }
+  };
   function paintOrigin(st, q) {
     var box = document.getElementById('q-origin');
     if (box) {
       if (q && q.year) {
         var nn = qNumOf(q);
         box.style.display = '';
-        box.innerHTML = '<span>🚉</span><span>جت في: امتحان ' + SUBJ + ' ' + examLabel(q) +
-          (nn ? ' — سؤال ' + arNum(nn) : '') + '</span>';
+        var lowc = /ثقة أقل/.test(q.explanation || '');
+        var unsure = /غير مؤكدة/.test(q.explanation || '');
+        var incomplete = /ناقص في الأصل/.test(q.explanation || '');
+        var _fg = [];
+        try { _fg = JSON.parse(q.figs || '[]'); } catch (e) { _fg = []; }
+        var noCrop = !_fg.length;
+        var pa = null, qid = String(q.id || '');
+        for (var pk in PAPER_ALERTS) { if (qid.indexOf(pk) === 0) { pa = PAPER_ALERTS[pk]; break; } }
+        var al = document.getElementById('q-alert');
+        if (!al && box.parentNode) {
+          al = document.createElement('div');
+          al.id = 'q-alert';
+          al.style.cssText = 'margin:10px 0;padding:11px 13px;border-radius:14px;background:#fff3d6;color:#6b3a00;font-weight:700;font-size:13px;line-height:1.7;border:1.5px solid #f0d9a8;white-space:pre-line';
+          box.parentNode.insertBefore(al, box);
+        }
+        if (al) { if (pa) { al.style.display = ''; al.textContent = '⚠️ ' + pa.note; } else { al.style.display = 'none'; } }
+        var _bLowc = lowc ? '<span style="display:inline-block;margin-inline-start:6px;background:#f7dca8;color:#7a3b00;border-radius:999px;padding:2px 10px;font-weight:700;font-size:12px">ثقة أقل</span>' : '';
+        var _bInc = incomplete ? '<span style="display:inline-block;margin-inline-start:6px;background:#f7dca8;color:#6b3a00;border-radius:999px;padding:2px 10px;font-weight:700;font-size:11.5px">السؤال ناقص في الأصل</span>' : '';
+        var _bInc2 = /غير مكتمل في المصدر/.test(q.explanation || '') ? '<span style="display:inline-block;margin-inline-start:6px;background:#f2c9c0;color:#7a2318;border-radius:999px;padding:2px 10px;font-weight:700;font-size:11.5px">سؤال غير مكتمل في المصدر</span>' : '';
+        var _bUns = unsure ? '<span style="display:inline-block;margin-inline-start:6px;background:#f2c9c0;color:#7a2318;border-radius:999px;padding:2px 10px;font-weight:700;font-size:11.5px">إجابة غير مؤكدة — راجع صورة الصفحة</span>' : '';
+        var _bNoCrop = noCrop ? '<span style="display:inline-block;margin-inline-start:6px;background:#eee5d6;color:#5a4a33;border-radius:999px;padding:2px 10px;font-weight:700;font-size:11.5px">النص مستخرج — راجع صورة الصفحة</span>' : '';
+        box.innerHTML = pa
+          ? '<span>🚉</span><span>' + pa.label + (nn ? ' — سؤال ' + arNum(nn) : '') + '</span>' + _bLowc + _bInc2 + _bUns
+          : '<span>🚉</span><span>جت في: امتحان ' + (q.subject || SUBJ) + ' ' + examLabel(q) +
+          (nn ? ' — سؤال ' + arNum(nn) : '') + '</span>' + _bLowc + _bInc + _bUns + _bNoCrop;
       } else {
         box.style.display = 'none';
       }
@@ -532,13 +585,22 @@
       try { figs = JSON.parse(q.figs || '[]'); } catch (e) { figs = []; }
       var figHtml = '';
       for (var fi = 0; fi < figs.length; fi++) {
-        figHtml += '<img class="q-fig" src="' + figs[fi] + '" alt="" loading="lazy">';
+        figHtml += '<img class="q-fig" src="' + figs[fi] + '" alt="" loading="lazy">' +
+          '<a class="q-pageopen" href="' + figs[fi] + '" target="_blank" rel="noopener">افتح صورة الصفحة</a>';
       }
       qt.innerHTML = (figHtml ? '<div class="q-figs">' + figHtml + '</div>' : '') + isoBidi(q.body || '');
     }
     var ch = document.getElementById('choices');
     ch.dataset.done = '';
     ch.innerHTML = '';
+    var hasOpts = BANK_KEYS.some(function (k) { return String(q[k] || '').trim() !== ''; });
+    if (!hasOpts) {
+      var rb = document.createElement('button');
+      rb.className = 'choice reveal';
+      rb.innerHTML = '<span class="ch-txt">شوف الإجابة</span>';
+      rb.onclick = function () { revealAnswer(q); };
+      ch.appendChild(rb);
+    } else
     BANK_KEYS.forEach(function (k, idx) {
       var b = document.createElement('button');
       b.className = 'choice';
@@ -548,7 +610,7 @@
       b.appendChild(punch);
       var ctxt = document.createElement('span');
       ctxt.className = 'ch-txt';
-      ctxt.innerHTML = isoBidi(q[k] || '');
+      ctxt.innerHTML = isoMath(isoNum(isoBidi(q[k] || '')));
       b.appendChild(ctxt);
       b.onclick = function () { bankAnswer(b, q, k === q.answer, idx); };
       ch.appendChild(b);
@@ -573,7 +635,7 @@
     nb.onclick = function (e) { e.preventDefault(); advanceBank(); };
     var sh = document.querySelector('#s-q .q-share');
     if (sh) sh.onclick = function () {
-      var link = location.origin + '/#/q?id=' + q.id;
+      var link = location.origin + '/old#/q?id=' + q.id;
       if (navigator.clipboard) navigator.clipboard.writeText(link);
       toast('لينك السؤال اتنسخ ✓ ابعته لأي حد');
     };
@@ -591,6 +653,16 @@
       if(i%2) return seg;
       return seg.replace(UNIT_RE,function(m){return '<span class="ltr">'+m+'</span>'});
     }).join('$');
+  }
+  function isoMath(html){
+    if(!html) return html;
+    return String(html).replace(/\$\$[\s\S]*?\$\$|\$[^$]*\$/g,function(m){return '<span class="ltr">'+m+'</span>'});
+  }
+  function isoNum(html){
+    if(!html) return html;
+    return String(html).replace(/(^|[\s>(])([-\u2212+]\s?\d+(?:[.,]\d+)?)(?=[\s<)\u0600-\u06FF]|$)/g, function(m,p,n){
+      return p + '<bdi dir="ltr" class="ltr">' + n.replace('-','\u2212') + '</bdi>';
+    });
   }
   function typeset(el) {
     if (!el || !window.renderMathInElement) return;
@@ -645,6 +717,34 @@
     nb.style.opacity = 1; nb.style.pointerEvents = 'auto';
     mahattatRecord({ qid: q.id, ok: ok, subject: 'فيزياء', lesson: bankState.lesson || q.lesson });
     if (ok) { bankState.score++; setTimeout(arriveNow, 700); }
+  }
+
+  function revealAnswer(q) {
+    var ch = document.getElementById('choices');
+    if (ch.dataset.done) return;
+    ch.dataset.done = '1';
+    var ex = document.getElementById('explain');
+    var p = ex.querySelector('p');
+    if (p) {
+      if (q.answer && q[q.answer]) { p.innerHTML = 'الإجابة: ' + isoMath(isoBidi(q[q.answer])); p.style.display = ''; }
+      else { p.innerHTML = ''; p.style.display = 'none'; }
+    }
+    var idea = ex.querySelector('.q-idea');
+    if (idea) {
+      var line = ideaLine(q.explanation);
+      if (line) { idea.innerHTML = '💡 <b>الإجابة النموذجية:</b> ' + line; idea.style.display = ''; }
+      else idea.style.display = 'none';
+    }
+    var trap = ex.querySelector('.trap-why');
+    if (trap) {
+      if (q.explanation) { trap.innerHTML = 'ليه؟ ' + q.explanation; trap.style.display = ''; }
+      else trap.style.display = 'none';
+    }
+    ex.classList.add('show');
+    typeset(ex);
+    try { ex.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+    var nb = document.getElementById('nextbtn');
+    nb.style.opacity = 1; nb.style.pointerEvents = 'auto';
   }
 
   function advanceBank() {

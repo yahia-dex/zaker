@@ -1,5 +1,5 @@
 // Cache worker: instant repeat loads. Versioned assets and fonts are cache-first; lessons/questions and pages revalidate in the background; accounts and AI calls always hit the network.
-var V = 'mh-1796046106';
+var V = 'mh-1796309100';
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== V; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); }));
@@ -30,7 +30,7 @@ self.addEventListener('fetch', function (e) {
     if (/(cdn\.jsdelivr\.net\/npm\/katex|\/katex\/)/.test(r.url)) e.respondWith(cacheFirst(r));
     return;
   }
-  if (u.pathname.indexOf('/fonts/') === 0 || /\.(png|woff2)$/.test(u.pathname) || (/\.js$/.test(u.pathname) && u.search.indexOf('v=') > -1)) return void e.respondWith(cacheFirst(r));
+  if (u.pathname.indexOf('/fonts/') === 0 || /\.(png|woff2)$/.test(u.pathname) || (/\.js$/.test(u.pathname) && (u.search.indexOf('v=') > -1 || /\/zk-\d+\./.test(u.pathname)))) return void e.respondWith(cacheFirst(r));
   if (u.pathname === '/api/lessons' || u.pathname === '/api/questions' || /\.json$/.test(u.pathname)) return void e.respondWith(swr(r));
   if (u.pathname.indexOf('/api/') === 0) return;
   if (r.mode === 'navigate' || /\.html$/.test(u.pathname) || u.pathname === '/') return void e.respondWith(netFirst(r));

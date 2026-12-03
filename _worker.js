@@ -306,7 +306,7 @@ async function onRequestGet({ params, env }) {
   const id = params.id;
   if (!id || !/^[a-z0-9_-]{3,80}$/i.test(id))
     return json({ error: "bad_id" }, { status: 400 });
-  const q = await env.DB.prepare("SELECT id, subject, lesson, year, session, body, a, b, c, d, answer, explanation, figs, source_page, COALESCE(src,'verified') AS src FROM questions_all WHERE id = ?").bind(id).first();
+  const q = await env.DB.prepare("SELECT id, subject, lesson, year, session, body, a, b, c, d, answer, explanation, figs, source_page, COALESCE(src,'verified') AS src, COALESCE(kind,'mcq') AS kind FROM questions_all WHERE id = ?").bind(id).first();
   if (!q)
     return json({ error: "not_found" }, { status: 404 });
   return json({ question: q });
@@ -387,7 +387,7 @@ async function onRequestPost4({ request, env }) {
   if (!env.AI && !env.GROQ_API_KEY && !env.OPENROUTER_API_KEY)
     return json({ error: "ai_unavailable", message: "\u0627\u0644\u0645\u0633\u0627\u0639\u062F \u0628\u064A\u062A\u062C\u0647\u0632\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 503 });
   const q = await env.DB.prepare(
-    "SELECT id, subject, lesson, year, session, body, a, b, c, d, answer, explanation FROM questions_all WHERE id = ?"
+    "SELECT id, subject, lesson, year, session, body, a, b, c, d, answer, explanation, COALESCE(kind,'mcq') AS kind FROM questions_all WHERE id = ?"
   ).bind(qid).first();
   if (!q)
     return json({ error: "not_found" }, { status: 404 });
@@ -575,6 +575,7 @@ var ORDER = ORDER_BY_SUBJECT["\u0641\u064A\u0632\u064A\u0627\u0621"];
 var SERVABLE = `
   hidden = 0 AND answer != ''
   AND length(trim(a)) > 0 AND length(trim(b)) > 0 AND length(trim(c)) > 0 AND length(trim(d)) > 0`;
+var SERVABLE_ALL = `hidden = 0 AND length(trim(body)) > 0`;
 function badQW(q) {
   const KEYSW = ["a", "b", "c", "d"];
   let lo = 0;
@@ -595,7 +596,7 @@ async function onRequestGet3({ env, request }) {
   const url = new URL(request.url);
   const subject = url.searchParams.get("subject") || "\u0641\u064a\u0632\u064a\u0627\u0621";
   const { results } = await env.DB.prepare(
-    `SELECT id, lesson, COALESCE(src,'verified') AS src, answer, a, b, c, d, body, figs FROM questions_all WHERE subject = ? AND hidden = 0 AND answer IN ('a','b','c','d') AND length(trim(a)) > 0 AND length(trim(b)) > 0 AND length(trim(c)) > 0 AND length(trim(d)) > 0`
+    `SELECT id, lesson, COALESCE(src,'verified') AS src FROM questions_all WHERE subject = ? AND ${SERVABLE_ALL}`
   ).bind(subject).all();
   const rows = results || [];
   const seen = {};
@@ -604,8 +605,6 @@ async function onRequestGet3({ env, request }) {
   for (const r of rows) {
     if (seen[r.id]) continue;
     seen[r.id] = 1;
-    if (badQW(r)) continue;
-    if (!r[r.answer]) continue;
     byLesson[r.lesson] = (byLesson[r.lesson] || 0) + 1;
     if (r.src === "ai") aiBy[r.lesson] = (aiBy[r.lesson] || 0) + 1;
     else if (r.src === "na") naBy[r.lesson] = (naBy[r.lesson] || 0) + 1;
@@ -698,8 +697,8 @@ async function onRequestGet7({ env, request }) {
   if (!lesson)
     return json({ error: "missing_lesson" }, { status: 400 });
   const { results } = await env.DB.prepare(
-    `SELECT id, lesson, year, session, body, a, b, c, d, answer, explanation, figs, source_page, COALESCE(src,'verified') AS src
-     FROM questions_all WHERE subject = ? AND lesson = ? AND ${SERVABLE} ORDER BY ord, id`
+    `SELECT id, lesson, year, session, body, a, b, c, d, answer, explanation, figs, source_page, COALESCE(src,'verified') AS src, COALESCE(kind,'mcq') AS kind
+     FROM questions_all WHERE subject = ? AND lesson = ? AND ${SERVABLE_ALL} ORDER BY ord, id`
   ).bind(subject, lesson).all();
   return json({ lesson, subject, questions: results || [] });
 }
@@ -1168,13 +1167,28 @@ async function bankCounts({ env }) {
 }
 __name(bankCounts, "bankCounts");
 
+// api/subjcounts.js - one request for every subject's question count (home covers)
+async function subjCounts({ env }) {
+  try {
+    const { results } = await env.DB.prepare(
+      "SELECT subject, CASE WHEN COALESCE(src,'verified') = 'ai' THEN 1 ELSE 0 END AS ai, COUNT(*) AS n FROM questions_all WHERE hidden = 0 AND length(trim(body)) > 0 GROUP BY subject, ai"
+    ).all();
+    return json({ rows: results || [] }, { headers: { "Cache-Control": "public, max-age=120" } });
+  } catch (e) {
+    return json({ rows: [] });
+  }
+}
+__name(subjCounts, "subjCounts");
+
 // api/train.js — one-question-at-a-time practice feed (real exam MCQs + bank items)
 var TRAIN_SUBS = { "فيزياء": "فيزياء", "كيمياء": "كيمياء", "أحياء": "أحياء", "جيولوجيا": "جيولوجيا", "لغة عربية": "عربي", "عربي": "عربي" };
 var TQ = "'q:'||id AS uid, 'q' AS pool, 0 AS po, ord AS o2, subject, lesson, year, session, body, NULL AS ch, a AS ca, b AS cb, c AS cc, d AS cd, answer AS ans, CASE WHEN explanation IS NOT NULL AND explanation<>'' THEN explanation ELSE NULL END AS expl, NULL AS image, source_page AS sl, NULL AS note, 0 AS vis, 'key' AS akind";
+var TQE = "'q:'||id AS uid, 'q' AS pool, 0 AS po, ord AS o2, subject, lesson, year, session, body, NULL AS ch, NULL AS ca, NULL AS cb, NULL AS cc, NULL AS cd, NULL AS ans, NULL AS expl, NULL AS image, source_page AS sl, NULL AS note, 0 AS vis, 'essay' AS akind";
 var TE = "'e:'||id AS uid, 'e' AS pool, 1 AS po, ord AS o2, subject, lesson, year, session, body, choices AS ch, NULL AS ca, NULL AS cb, NULL AS cc, NULL AS cd, CASE WHEN answer_status='confirmed_official' THEN answer ELSE NULL END AS ans, ai_explanation AS expl, image, source_label AS sl, note, needs_visual AS vis, CASE WHEN answer_status='confirmed_official' THEN 'key' WHEN ai_answer IS NOT NULL AND ai_answer<>'' THEN 'ai' WHEN book_answer IS NOT NULL AND book_answer<>'' THEN 'book' ELSE NULL END AS akind";
 async function trainGet({ env, request }) {
   const u = new URL(request.url);
-  const kind = u.searchParams.get("kind") === "book" ? "book" : "exam";
+  const kindRaw = u.searchParams.get("kind");
+  const kind = kindRaw === "book" ? "book" : kindRaw === "essay" ? "essay" : "exam";
   const subject = u.searchParams.get("subject") || "";
   const off = Math.max(0, parseInt(u.searchParams.get("offset") || "0", 10) || 0);
   const lim = Math.min(40, Math.max(1, parseInt(u.searchParams.get("limit") || "20", 10) || 20));
@@ -1188,7 +1202,7 @@ async function trainGet({ env, request }) {
       const eids = idsRaw.filter((x) => x.indexOf("e:") === 0).map((x) => x.slice(2));
       const parts = [];
       if (qids.length) {
-        parts.push("SELECT " + TQ + ", NULL AS book_answer, NULL AS ai_answer FROM questions WHERE id IN (" + qids.map(() => "?").join(",") + ")");
+        parts.push("SELECT " + TQ + ", NULL AS book_answer, NULL AS ai_answer, NULL AS ai_answer_text FROM questions WHERE id IN (" + qids.map(() => "?").join(",") + ")");
         b = b.concat(qids);
       }
       if (eids.length) {
@@ -1202,13 +1216,16 @@ async function trainGet({ env, request }) {
       const qs = TRAIN_SUBS[subject];
       const parts = [];
       if (qs) {
-        parts.push("SELECT " + TQ + ", NULL AS book_answer, NULL AS ai_answer FROM questions WHERE src='verified' AND subject=?");
+        parts.push("SELECT " + TQ + ", NULL AS book_answer, NULL AS ai_answer, NULL AS ai_answer_text FROM questions WHERE src IN ('verified','unv') AND subject=?");
         b.push(qs);
       }
       parts.push("SELECT " + TE + ", book_answer, ai_answer, ai_answer_text FROM exam_items WHERE hidden=0 AND kind='exam' AND subject=?");
       b.push(subject);
       sql = "SELECT * FROM (" + parts.join(" UNION ALL ") + ") ORDER BY po, o2, uid LIMIT ? OFFSET ?";
       b.push(lim + 1, off);
+    } else if (kind === "essay") {
+      sql = "SELECT " + TQE + " FROM questions_all WHERE COALESCE(kind,'mcq')='essay' AND hidden=0 AND subject=? ORDER BY ord, id LIMIT ? OFFSET ?";
+      b.push(subject, lim + 1, off);
     } else {
       sql = "SELECT " + TE + ", book_answer, ai_answer, ai_answer_text FROM exam_items WHERE hidden=0 AND kind='book' AND subject=? ORDER BY ord, id LIMIT ? OFFSET ?";
       b.push(subject, lim + 1, off);
@@ -1242,6 +1259,7 @@ async function trainGet({ env, request }) {
       delete r.po;
       delete r.o2;
       r.streams = r.pool === "e" ? by[r.uid.slice(2)] || [] : ["عام"];
+      if (r.akind === "essay") { r.text = r.body; r.model = null; r.answerKind = "ai_model"; }
     }
     return json({ items: page, more, offset: off, kind, subject });
   } catch (e) {
@@ -1310,9 +1328,19 @@ __name(answerGet, "answerGet");
 
 // api/chat.js — personal study assistant chat (Egyptian, short, encouraging)
 var CHAT_SYS = "\u0627\u0646\u062a \"\u0645\u0633\u0627\u0639\u062f \u0630\u0627\u0643\u0631\"\u060c \u0645\u0633\u0627\u0639\u062f \u0634\u062e\u0635\u064a \u0644\u0637\u0627\u0644\u0628 \u062b\u0627\u0646\u0648\u064a\u0629 \u0639\u0627\u0645\u0629 \u0645\u0635\u0631\u064a. \u0628\u062a\u062a\u0643\u0644\u0645 \u0645\u0635\u0631\u064a \u0628\u0633\u064a\u0637\u060c \u062e\u0641\u064a\u0641 \u0627\u0644\u062f\u0645 \u0648\u0628\u062a\u0634\u062c\u0639 \u0645\u0646 \u063a\u064a\u0631 \u0645\u0628\u0627\u0644\u063a\u0629 \u0648\u0644\u0627 \u0643\u0644\u0627\u0645 \u0643\u0628\u064a\u0631. \u0631\u062f\u0648\u062f\u0643 \u0642\u0635\u064a\u0631\u0629 \u062c\u062f\u0627 (\u062c\u0645\u0644\u062a\u064a\u0646 \u0644\u0640 \u0664 \u062c\u0645\u0644). \u0628\u062a\u0633\u0627\u0639\u062f \u0641\u064a \u0627\u0644\u0645\u0630\u0627\u0643\u0631\u0629: \u062a\u0634\u0631\u062d\u060c \u062a\u0642\u0648\u0644 \u0644\u064a\u0647 \u0625\u062c\u0627\u0628\u0629 \u063a\u0644\u0637\u060c \u062a\u0639\u0645\u0644 \u062e\u0637\u0629 \u0633\u0631\u064a\u0639\u0629 \u0644\u064a\u0644\u0629 \u0645\u0630\u0627\u0643\u0631\u0629\u060c \u0623\u0648 \u062a\u0645\u062a\u062d\u0646 \u0627\u0644\u0637\u0627\u0644\u0628 \u0628\u0623\u0633\u0626\u0644\u0629 \u0642\u0635\u064a\u0631\u0629. \u0644\u0648 \u0627\u0644\u0637\u0627\u0644\u0628 \u0633\u0623\u0644\u0643 \u0647\u0644 \u0625\u062c\u0627\u0628\u062a\u0643 \u0631\u0633\u0645\u064a\u0629 \u0642\u0648\u0644 \u0644\u0627\u060c \u062f\u064a \u0625\u062c\u0627\u0628\u062a\u0643 \u0643\u0645\u0633\u0627\u0639\u062f \u0630\u0643\u0627\u0621 \u0627\u0635\u0637\u0646\u0627\u0639\u064a. \u0645\u062a\u062e\u062a\u0631\u0639\u0634 \u0645\u0639\u0644\u0648\u0645\u0627\u062a \u0648\u0644\u0627 \u0623\u0631\u0642\u0627\u0645\u061b \u0644\u0648 \u0645\u0634 \u0645\u062a\u0623\u0643\u062f \u0642\u0648\u0644 \u0643\u062f\u0627 \u0628\u0628\u0633\u0627\u0637\u0629.";
+var MIND_SYS = "\u0627\u0646\u062a \u0645\u0633\u0627\u0639\u062f \u0630\u0627\u0643\u0631. \u0627\u0639\u0645\u0644 \u062e\u0631\u064a\u0637\u0629 \u0630\u0647\u0646\u064a\u0629 \u0645\u062e\u062a\u0635\u0631\u0629 \u0644\u0644\u062f\u0631\u0633 \u0623\u0648 \u0627\u0644\u0645\u0648\u0636\u0648\u0639. \u0627\u0631\u062f\u062f JSON \u0641\u0642\u0637 \u0628\u0627\u0644\u0634\u0643\u0644: {\"title\":\"\u0639\u0646\u0648\u0627\u0646 \u0642\u0635\u064a\u0631\",\"branches\":[{\"t\":\"\u0641\u0631\u0639\",\"subs\":[\"\u0646\u0642\u0637\u0629\",\"\u0646\u0642\u0637\u0629\"]}]} \u0628\u062d\u064a\u062b 3-5 \u0641\u0631\u0648\u0639 \u0648\u0643\u0644 \u0641\u0631\u0639 2-4 \u0646\u0642\u0627\u0637\u060c \u0643\u0644 \u0646\u0642\u0637\u0629 2-6 \u0643\u0644\u0645\u0627\u062a\u060c \u0628\u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u0627\u0644\u0645\u0635\u0631\u064a\u0629 \u0627\u0644\u0628\u0633\u064a\u0637\u0629 \u0648\u0645\u0646 \u0627\u0644\u0645\u0646\u0647\u062c. \u0645\u0641\u064a\u0634 \u0623\u064a \u0646\u0635 \u0628\u0631\u0627 JSON.";
+var SUMM_SYS = "\u0627\u0646\u062a \u0645\u0633\u0627\u0639\u062f \u0630\u0627\u0643\u0631. \u0627\u0639\u0645\u0644 \u0645\u0644\u062e\u0635 \u0645\u0630\u0627\u0643\u0631\u0629 \u0642\u0635\u064a\u0631 \u062c\u062f\u0627 \u0644\u0644\u062f\u0631\u0633 \u0623\u0648 \u0627\u0644\u0645\u0648\u0636\u0648\u0639\u060c \u0643\u0623\u0646\u0647 \u0645\u0643\u062a\u0648\u0628 \u0628\u0627\u0644\u0631\u0635\u0627\u0635 \u0639\u0644\u0649 \u0643\u0634\u0643\u0648\u0644. \u0627\u0631\u062f\u062f JSON \u0641\u0642\u0637: {\"title\":\"\u0639\u0646\u0648\u0627\u0646 \u0642\u0635\u064a\u0631\",\"points\":[\"\u0646\u0642\u0637\u0629\",\"\u0646\u0642\u0637\u0629\"]} \u0628\u062d\u064a\u0631 5-8 \u0646\u0642\u0627\u0637\u060c \u0643\u0644 \u0646\u0642\u0637\u0629 \u0633\u0637\u0631 \u0648\u0627\u062d\u062f \u0642\u0635\u064a\u0631 (\u062d\u062f\u0648\u062f 12 \u0643\u0644\u0645\u0629)\u060c \u0628\u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u0627\u0644\u0645\u0635\u0631\u064a\u0629\u060c \u0648\u0645\u0646 \u0627\u0644\u0645\u0646\u0647\u062c. \u0645\u0641\u064a\u0634 \u0623\u064a \u0646\u0635 \u0628\u0631\u0627 JSON.";
+function jslice(t) {
+  if (!t) return null;
+  const m = String(t).replace(/```[a-z]*/gi, "").match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try { return JSON.parse(m[0]); } catch (e) { return null; }
+}
 async function chatPost({ request, env }) {
   let body = {};
   try { body = await request.json(); } catch (e) { body = {}; }
+  const mode = body && (body.mode === "mindmap" || body.mode === "summary") ? body.mode : "chat";
+  const img = body && typeof body.image === "string" && /^data:image\/(png|jpe?g|webp);base64,/.test(body.image) && body.image.length < 1800000 ? body.image : null;
   const inMsgs = Array.isArray(body.msgs) ? body.msgs.slice(-6) : [];
   const msgs = inMsgs.filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string").map((m) => ({ role: m.role, content: m.content.slice(0, 600) }));
   if (!msgs.length || msgs[msgs.length - 1].role !== "user")
@@ -1357,13 +1385,53 @@ async function chatPost({ request, env }) {
       }
     } catch (e) {}
   }
-  const messages = [{ role: "system", content: CHAT_SYS + ctx }].concat(msgs);
+  const sysBase = mode === "mindmap" ? MIND_SYS : mode === "summary" ? SUMM_SYS : CHAT_SYS;
+  if (img && env.AI) {
+    try {
+      const b64 = img.split(",")[1];
+      const bin = atob(b64);
+      const bytes = new Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const lastUser = msgs.filter((m) => m.role === "user").slice(-1)[0];
+      const pr = (lastUser ? lastUser.content + "\n" : "") + "\u0627\u0634\u0631\u062d \u0627\u0644\u0635\u0648\u0631\u0629 \u062f\u064a \u0628\u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u0627\u0644\u0645\u0635\u0631\u064a\u0629 \u0627\u0644\u0628\u0633\u064a\u0637\u0629\u060c \u0648\u0644\u0648 \u0641\u064a\u0647\u0627 \u0633\u0624\u0627\u0644 \u0627\u0634\u0631\u062d \u0627\u0644\u062d\u0644 \u062e\u0637\u0648\u0629 \u0628\u062e\u0637\u0648\u0629. \u0645\u062a\u0632\u0648\u062f\u0634 \u0645\u0639\u0644\u0648\u0645\u0627\u062a \u0645\u0634 \u0645\u0648\u062c\u0648\u062f\u0629 \u0641\u064a \u0627\u0644\u0635\u0648\u0631\u0629.";
+      const tries = [
+        () => env.AI.run("@cf/meta/llama-4-scout-17b-16e-instruct", { messages: [{ role: "user", content: [{ type: "text", text: pr }, { type: "image_url", image_url: { url: img } }] }], max_tokens: 700 }),
+        () => env.AI.run("@cf/mistralai/mistral-small-3.1-24b-instruct", { messages: [{ role: "user", content: [{ type: "text", text: pr }, { type: "image_url", image_url: { url: img } }] }], max_tokens: 700 }),
+        () => env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", { image: bytes, prompt: pr, max_tokens: 700 }),
+      ];
+      for (const t of tries) {
+        try {
+          const vo = await t();
+          const vt = vo && (vo.response || vo.result || vo.description || (vo.choices && vo.choices[0] && vo.choices[0].message && vo.choices[0].message.content));
+          if (vt && String(vt).length > 4 && !/\u0645\u064a\u0646\u0641\u0639\u0634 \u0623\u0634\u0631\u062d \u0633\u0624\u0627\u0644 \u0644\u0648 \u0645\u0634 \u0645\u0648\u062c\u0648\u062f/.test(String(vt))) {
+            let out = String(vt).replace(/\n*#{1,6}\s*.{0,3}\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+            if (out.length > 1200) out = out.slice(0, 1200);
+            if (out.length > 4) return json({ reply: out });
+          }
+        } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  const messages = [{ role: "system", content: sysBase + (mode === "chat" ? ctx : (ctx ? "\n\u0633\u064a\u0627\u0642: " + ctx.slice(0, 500) : "")) }].concat(msgs);
   const list = providers(env);
   const start = Math.floor(Math.random() * Math.max(1, list.length));
   for (let i = 0; i < list.length; i++) {
     try {
       const text = await callProvider(list[(start + i) % list.length], env, messages);
-      if (text && text.length > 1) return json({ reply: text.slice(0, 1200) });
+      if (!text || text.length < 2) continue;
+      if (mode === "mindmap") {
+        const o = jslice(text);
+        if (o && o.title && Array.isArray(o.branches) && o.branches.length)
+          return json({ map: { title: String(o.title).slice(0, 80), branches: o.branches.slice(0, 6).map((b) => ({ t: String((b && b.t) || "").slice(0, 60), subs: (Array.isArray(b && b.subs) ? b.subs : []).slice(0, 5).map((x) => String(x).slice(0, 90)) })) } });
+        continue;
+      }
+      if (mode === "summary") {
+        const o = jslice(text);
+        if (o && Array.isArray(o.points) && o.points.length)
+          return json({ points: { title: String(o.title || "").slice(0, 80), points: o.points.slice(0, 10).map((x) => String(x).slice(0, 140)) } });
+        continue;
+      }
+      return json({ reply: text.slice(0, 1200) });
     } catch (e) {}
   }
   return json({ error: "busy" });
@@ -1371,8 +1439,8 @@ async function chatPost({ request, env }) {
 __name(chatPost, "chatPost");
 
 // _middleware.js
-var CACHED = /^\/api\/(lessons|questions|mixed|pastcounts)$/;
-var CACHE_V = "v16";
+var CACHED = /^\/api\/(lessons|questions|mixed|pastcounts|subjcounts)$/;
+var CACHE_V = "v175";
 async function onRequest(ctx) {
   const req = ctx.request, u = new URL(req.url);
   if (req.method !== "GET" || !CACHED.test(u.pathname))
@@ -1385,14 +1453,124 @@ async function onRequest(ctx) {
   if (r.status !== 200)
     return r;
   const c = new Response(r.body, r);
-  c.headers.set("Cache-Control", "public, max-age=1800");
+  c.headers.set("Cache-Control", "public, max-age=120");
   ctx.waitUntil(cache.put(key, c.clone()));
   return c;
 }
 __name(onRequest, "onRequest");
 
 // ../../.wrangler/tmp/pages-YADZ3h/functionsRoutes-0.024283848403064967.mjs
+
+// api/grade.js - approximate AI grading of an essay answer against the model answer
+var GRADE_SYS = "\u0627\u0646\u062a \u0645\u0635\u062d\u062d \u0641\u064a \u0627\u0644\u062b\u0627\u0646\u0648\u064a\u0629 \u0627\u0644\u0639\u0627\u0645\u0629 \u0627\u0644\u0645\u0635\u0631\u064a\u0629. \u0647\u062a\u0627\u062e\u062f \u0633\u0624\u0627\u0644 \u0645\u0642\u0627\u0644\u064a \u0648\u0627\u0644\u0625\u062c\u0627\u0628\u0629 \u0627\u0644\u0646\u0645\u0648\u0630\u062c\u064a\u0629 \u0648\u0625\u062c\u0627\u0628\u0629 \u0627\u0644\u0637\u0627\u0644\u0628\u060c \u0648\u062a\u0642\u064a\u0651\u0645 \u0625\u062c\u0627\u0628\u0629 \u0627\u0644\u0637\u0627\u0644\u0628 \u0645\u0646 \u0661\u0660. \u0635\u062d\u0651\u062d \u0628\u0627\u0644\u0645\u0639\u0646\u0649 \u0645\u0634 \u0628\u0627\u0644\u0644\u0641\u0637. \u0644\u0648 \u0627\u0644\u0637\u0627\u0644\u0628 \u062c\u0627\u0628 \u0627\u0644\u0646\u0642\u0637\u0629 \u0627\u0644\u0623\u0633\u0627\u0633\u064a\u0629 \u0628\u0623\u064a \u0635\u064a\u0627\u063a\u0629 \u0627\u0639\u062a\u0628\u0631\u0647\u0627 \u0635\u062d. \u0644\u0648 \u0646\u0627\u0642\u0635 \u062c\u0632\u0621 \u0627\u062e\u0635\u0645 \u062c\u0632\u0621 \u0628\u0633\u064a\u0637. \u0627\u0643\u062a\u0628 \u0628\u0627\u0644\u0639\u0627\u0645\u064a\u0629 \u0627\u0644\u0645\u0635\u0631\u064a\u0629 \u0627\u0644\u0628\u0633\u064a\u0637\u0629. \u0631\u062f JSON \u0641\u0642\u0637: {\"score\": \u0631\u0642\u0645 \u0645\u0646 0 \u0644\u0640 10, \"feedback\": \"\u062c\u0645\u0644\u062a\u064a\u0646 \u0628\u0627\u0644\u0643\u062a\u064a\u0631: \u0627\u0644\u0644\u064a \u0627\u0644\u0637\u0627\u0644\u0628 \u062c\u0627\u0628\u0647 \u0648\u0627\u0644\u0644\u064a \u0646\u0627\u0642\u0635\u0647\"}";
+async function onRequestPostGrade({ request, env }) {
+  let b = {};
+  try { b = await request.json(); } catch { b = {}; }
+  const id = String(b.id || "").slice(0, 90);
+  const ans = String(b.answer || "").slice(0, 2000).trim();
+  if (!id || ans.length < 2) return json({ error: "bad_request" }, { status: 400 });
+  const list = providers(env);
+  if (!list.length) return json({ error: "ai_unavailable", message: "\u0627\u0644\u062a\u0635\u062d\u064a\u062d \u0645\u0634 \u0645\u062a\u0627\u062d \u062f\u0644\u0648\u0642\u062a\u064a\u060c \u062c\u0631\u0651\u0628 \u0628\u0639\u062f \u0634\u0648\u064a\u0629." }, { status: 503 });
+  const q = await env.DB.prepare("SELECT id, body, explanation FROM questions_all WHERE id = ?").bind(id).first();
+  if (!q) return json({ error: "not_found" }, { status: 404 });
+  const model = String(q.explanation || "").trim();
+  if (!model) return json({ error: "no_model_answer", message: "\u0627\u0644\u0633\u0624\u0627\u0644 \u062f\u0647 \u0645\u0641\u064a\u0634 \u0644\u064a\u0647 \u0625\u062c\u0627\u0628\u0629 \u0646\u0645\u0648\u0630\u062c\u064a\u0629 \u0644\u0633\u0647." }, { status: 409 });
+  try {
+    const s = await readSession(request, env.SESSION_SECRET);
+    const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
+    const key = "grade:" + (s && s.uid ? "u:" + s.uid : "i:" + ip);
+    const limit = s && s.uid ? 40 : 15;
+    const day = cairoDay2();
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS ask_usage (key TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (key, day))").run();
+    const used = await env.DB.prepare("SELECT n FROM ask_usage WHERE key = ? AND day = ?").bind(key, day).first();
+    if (used && used.n >= limit) return json({ error: "rate_limited", message: "\u0643\u0641\u0627\u064a\u0629 \u062a\u0635\u062d\u064a\u062d \u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0629\u060c \u0643\u0645\u0651\u0644 \u0628\u0643\u0631\u0629." }, { status: 429 });
+    await env.DB.prepare("INSERT INTO ask_usage (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1").bind(key, day).run();
+  } catch (e) {}
+  const messages = [{ role: "system", content: GRADE_SYS }, { role: "user", content: "\u0627\u0644\u0633\u0624\u0627\u0644:\n" + String(q.body || "").slice(0, 800) + "\n\n\u0627\u0644\u0625\u062c\u0627\u0628\u0629 \u0627\u0644\u0646\u0645\u0648\u0630\u062c\u064a\u0629:\n" + model.slice(0, 1200) + "\n\n\u0625\u062c\u0627\u0628\u0629 \u0627\u0644\u0637\u0627\u0644\u0628:\n" + ans }];
+  const start = Math.floor(Math.random() * list.length);
+  let last = "";
+  for (let i = 0; i < list.length; i++) {
+    const p = list[(start + i) % list.length];
+    try {
+      const text = await callProvider(p, env, messages);
+      const m = String(text || "").replace(/```[a-z]*/gi, "").match(/\{[\s\S]*\}/);
+      if (!m) { last = "no_json"; continue; }
+      const o = JSON.parse(m[0]);
+      let sc = Number(o.score);
+      if (!isFinite(sc)) { last = "bad_score"; continue; }
+      sc = Math.max(0, Math.min(10, Math.round(sc * 10) / 10));
+      return json({ score: sc, feedback: String(o.feedback || "").slice(0, 600), model: model.slice(0, 1500), answerKind: "ai_model", label: "\u062a\u0635\u062d\u064a\u062d \u062a\u0642\u0631\u064a\u0628\u064a \u0628\u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064a\u060c \u0645\u0634 \u062f\u0631\u062c\u0629 \u0631\u0633\u0645\u064a\u0629" });
+    } catch (e) { last = String(e && e.message || e).slice(0, 100); }
+  }
+  return json({ error: "ai_failed", detail: last, message: "\u0627\u0644\u062a\u0635\u062d\u064a\u062d \u0645\u0634 \u0645\u062a\u0627\u062d \u062f\u0644\u0648\u0642\u062a\u064a\u060c \u062c\u0631\u0651\u0628 \u062a\u0627\u0646\u064a." }, { status: 502 });
+}
+__name(onRequestPostGrade, "onRequestPostGrade");
+
+
+// api/news.js - ministry announcements pipe (read public, write token-protected)
+async function newsGet({ env, request }) {
+  const url = new URL(request.url);
+  const limit = Math.min(100, Math.max(1, parseInt(url.searchParams.get("limit") || "40", 10) || 40));
+  try {
+    const { results } = await env.DB.prepare("SELECT id, title, summary, url, source, subject, stage, published_at FROM news WHERE hidden = 0 ORDER BY COALESCE(NULLIF(published_at,''), created_at) DESC LIMIT ?").bind(limit).all();
+    return json({ items: results || [] });
+  } catch (e) {
+    return json({ items: [] });
+  }
+}
+__name(newsGet, "newsGet");
+async function newsPost({ request, env }) {
+  const auth = request.headers.get("Authorization") || "";
+  const tok = auth.replace(/^Bearer\s+/i, "").trim();
+  let okTok = false;
+  if (tok && env.NEWS_TOKEN && tok === env.NEWS_TOKEN) okTok = true;
+  if (!okTok && tok) {
+    try {
+      const h = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(tok)))).map((b) => b.toString(16).padStart(2, "0")).join("");
+      const row = await env.DB.prepare("SELECT token_hash FROM news_tokens WHERE token_hash = ? AND revoked = 0").bind(h).first();
+      if (row) okTok = true;
+    } catch (e) {}
+  }
+  if (!okTok)
+    return json({ error: "unauthorized" }, { status: 401 });
+  let b = {};
+  try { b = await request.json(); } catch { b = {}; }
+  const title = String(b.title || "").trim().slice(0, 300);
+  const link = String(b.url || "").trim().slice(0, 800);
+  const summary = String(b.summary || "").trim().slice(0, 1200);
+  const source = String(b.source || "").trim().slice(0, 120);
+  const subject = String(b.subject || "").trim().slice(0, 60);
+  const stage = String(b.stage || "").trim().slice(0, 60);
+  const published_at = String(b.published_at || "").trim().slice(0, 40);
+  if (!title || !link) return json({ error: "title_and_url_required" }, { status: 400 });
+  if (!/^https?:\/\//i.test(link)) return json({ error: "url_must_be_http" }, { status: 400 });
+  const id = String(b.id || "").trim().slice(0, 80) || ("nw-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+  const created_at = new Date().toISOString();
+  try {
+    await env.DB.prepare("INSERT INTO news (id, title, summary, url, source, subject, stage, published_at, created_at, hidden) VALUES (?,?,?,?,?,?,?,?,?,0) ON CONFLICT(id) DO UPDATE SET title=excluded.title, summary=excluded.summary, url=excluded.url, source=excluded.source, subject=excluded.subject, stage=excluded.stage, published_at=excluded.published_at").bind(id, title, summary, link, source, subject, stage, published_at, created_at).run();
+    return json({ ok: true, id });
+  } catch (e) {
+    return json({ error: "db_error", detail: String(e).slice(0, 200) }, { status: 500 });
+  }
+}
+__name(newsPost, "newsPost");
+
 var routes = [
+  {
+    routePath: "/api/news",
+    mountPath: "/api",
+    method: "GET",
+    middlewares: [],
+    modules: [newsGet]
+  },
+  {
+    routePath: "/api/news",
+    mountPath: "/api",
+    method: "POST",
+    middlewares: [],
+    modules: [newsPost]
+  },
+
   {
     routePath: "/api/auth/google",
     mountPath: "/api/auth",
@@ -1443,6 +1621,13 @@ var routes = [
     modules: [onRequestPost5]
   },
   {
+    routePath: "/api/grade",
+    mountPath: "/api",
+    method: "POST",
+    middlewares: [],
+    modules: [onRequestPostGrade]
+  },
+  {
     routePath: "/api/config",
     mountPath: "/api",
     method: "GET",
@@ -1490,6 +1675,13 @@ var routes = [
     method: "GET",
     middlewares: [],
     modules: [bankCounts]
+  },
+  {
+    routePath: "/api/subjcounts",
+    mountPath: "/api",
+    method: "GET",
+    middlewares: [],
+    modules: [subjCounts]
   },
   {
     routePath: "/api/train",
