@@ -1,0 +1,17 @@
+# ذاكر (Zaker)
+
+> ذاكر منصة مجانية لطلاب الثانوية العامة في مصر. فيها أسئلة امتحانات الثانوية العامة الحقيقية من 2014 إلى 2026، مرتبة بالمادة ثم الدرس، مع الإجابة الصحيحة والشرح، وتصحيح المقالي بالذكاء الاصطناعي. بدون اشتراك.
+> Zaker is a free platform for Egyptian Thanaweya Amma (general secondary) students: real past-exam questions from 2014 to 2026, organized by subject and lesson, with the correct answer and an explanation. Free, works on mobile.
+
+Notes: answers that do not come from the Ministry of Education key are labeled as AI-generated. AI essay grading is approximate and unofficial. Exams from 2020 and 2021 are not included.
+
+## Pages
+- [Home](https://zaker-eg.pages.dev/): choose a subject, then a lesson, and solve past-exam questions
+- [About](https://zaker-eg.pages.dev/about): what Zaker is
+- [Zaker Azhari](https://zaker-azhari.pages.dev/): the separate version for Al-Azhar secondary students
+
+## Facts
+- Audience: Thanaweya Amma students in Egypt (Arabic)
+- Price: free
+- Exam years covered: 2014 to 2026 (not 2020, 2021)
+- Question types: multiple choice, true/false, matching, fill-in-the-blank, essay

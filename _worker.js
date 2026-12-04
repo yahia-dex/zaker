@@ -223,6 +223,21 @@ async function limited(db, key, max, windowSec) {
   return !!r && r.n > max;
 }
 __name(limited, "limited");
+async function overLimit(db, key, max, windowSec) {
+  const win = Math.floor(Date.now() / 1e3 / windowSec);
+  const r = await db.prepare("SELECT n FROM auth_rl WHERE k = ? AND win = ?").bind(key, win).first();
+  return !!r && r.n >= max;
+}
+__name(overLimit, "overLimit");
+async function rlHit(db, key, windowSec) {
+  const win = Math.floor(Date.now() / 1e3 / (windowSec || 900));
+  await db.prepare("INSERT INTO auth_rl (k, win, n) VALUES (?,?,1) ON CONFLICT(k, win) DO UPDATE SET n = n + 1").bind(key, win).run();
+}
+__name(rlHit, "rlHit");
+async function rlClear(db, key) {
+  await db.prepare("DELETE FROM auth_rl WHERE k = ?").bind(key).run();
+}
+__name(rlClear, "rlClear");
 var EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 
 // api/auth/login.js
@@ -240,13 +255,23 @@ async function onRequestPost2({ request, env }) {
   const db = env.DB;
   await ensureTables(db);
   const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
-  if (await limited(db, "lip:" + ip, 30, 600) || await limited(db, "lem:" + email, 10, 600)) {
+  if (await overLimit(db, "lip:" + ip, 60, 900) || await overLimit(db, "lem:" + email, 12, 900)) {
     return json({ error: "rate_limited", message: "\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0643\u062A\u064A\u0631\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629" }, { status: 429 });
   }
   const row = await db.prepare("SELECT user_id, salt, hash FROM creds WHERE email = ?").bind(email).first();
   const h = await hashPassword(password, row ? row.salt : "AAAAAAAAAAAAAAAAAAAAAA==");
-  if (!row || !safeEqual(h.hash, row.hash))
-    return json({ error: "bad_login", message: "\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u0623\u0648 \u0627\u0644\u0628\u0627\u0633\u0648\u0631\u062F \u063A\u0644\u0637" }, { status: 401 });
+  if (!row) {
+    await rlHit(db, "lem:" + email);
+    await rlHit(db, "lip:" + ip);
+    const g = await db.prepare("SELECT id FROM users WHERE lower(email) = ? AND google_sub IS NOT NULL").bind(email).first();
+    return json({ error: "no_account", message: g ? "الحساب ده متسجل بجوجل، ادخل بجوجل" : "مفيش حساب بالإيميل ده، اضغط «معييش حساب» وسجّل جديد" }, { status: 401 });
+  }
+  if (!safeEqual(h.hash, row.hash)) {
+    await rlHit(db, "lem:" + email);
+    await rlHit(db, "lip:" + ip);
+    return json({ error: "bad_login", message: "الباسورد غلط، جرّب تاني" }, { status: 401 });
+  }
+  await rlClear(db, "lem:" + email);
   const user = await db.prepare("SELECT id, name, email, avatar FROM users WHERE id = ?").bind(row.user_id).first();
   if (!user)
     return json({ error: "bad_login", message: "\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u0623\u0648 \u0627\u0644\u0628\u0627\u0633\u0648\u0631\u062F \u063A\u0644\u0637" }, { status: 401 });
@@ -273,7 +298,7 @@ async function onRequestPost3({ request, env }) {
   const db = env.DB;
   await ensureTables(db);
   const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
-  if (await limited(db, "reg:" + ip, 10, 3600))
+  if (await limited(db, "reg:" + ip, 30, 3600))
     return json({ error: "rate_limited", message: "\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0643\u062A\u064A\u0631\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629" }, { status: 429 });
   const exists = await db.prepare("SELECT 1 AS x FROM creds WHERE email = ?").bind(email).first();
   if (exists)
@@ -1440,7 +1465,7 @@ __name(chatPost, "chatPost");
 
 // _middleware.js
 var CACHED = /^\/api\/(lessons|questions|mixed|pastcounts|subjcounts)$/;
-var CACHE_V = "v175";
+var CACHE_V = "v201";
 async function onRequest(ctx) {
   const req = ctx.request, u = new URL(req.url);
   if (req.method !== "GET" || !CACHED.test(u.pathname))

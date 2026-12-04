@@ -32,8 +32,24 @@ ul.subs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));g
 ul.subs li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px}
 a{color:var(--teal)}
 a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:12px;background:var(--teal);color:#fff;text-decoration:none;font-weight:700;margin-top:8px}
-footer{margin-top:40px;border-top:1px solid var(--line);padding-top:16px;font-size:13px;color:var(--soft)}
-</style>
+footer{margin-top:44px;padding-top:18px;font-size:12.5px;letter-spacing:.35px;color:var(--soft);text-align:center;position:relative}
+footer::before{content:"";display:block;width:54px;height:1px;margin:0 auto 14px;background:linear-gradient(90deg,transparent,currentColor 50%,transparent);opacity:.55}
+footer a{color:var(--gold);text-decoration:none}
+footer .sig{position:relative;display:inline-block;padding:0 1px 2px;font-weight:700;font-size:13px;letter-spacing:.8px;color:var(--gold);text-shadow:0 1px 0 rgba(0,0,0,.18)}
+@supports ((-webkit-background-clip:text) or (background-clip:text)){
+  footer .sig{background:linear-gradient(180deg,#f7e6bb 0%,var(--gold) 52%,#8a6212 100%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 1px 0 rgba(0,0,0,.22))}
+}
+footer .sig::after{content:"";position:absolute;left:-2px;right:-2px;bottom:-1px;height:1.5px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--gold) 22%,var(--gold) 78%,transparent);opacity:.8;transform:scaleX(0);transform-origin:50% 50%}
+@keyframes cprSigIn{from{opacity:0;transform:translateY(3px);clip-path:inset(0 100% 0 0)}to{opacity:1;transform:none;clip-path:inset(0 0 0 0)}}
+@keyframes cprRule{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+footer.in::before{animation:cprRule .55s cubic-bezier(.22,.9,.24,1) both}
+footer.in .sig{animation:cprSigIn .85s cubic-bezier(.22,.9,.24,1) .08s both}
+footer.in .sig::after{animation:cprRule .6s cubic-bezier(.22,.9,.24,1) .62s both}
+@media (prefers-reduced-motion: reduce){
+  footer.in::before,footer.in .sig,footer.in .sig::after{animation:none}
+  footer .sig{opacity:1;transform:none;clip-path:none}
+  footer .sig::after{transform:scaleX(1)}
+}</style>
 </head>
 <body>
 <main>
@@ -66,7 +82,8 @@ footer{margin-top:40px;border-top:1px solid var(--line);padding-top:16px;font-si
   <p>افتح المنصة واختار مادتك: <a href="/">ذاكر</a>.</p>
   <a class="btn" href="/">افتح ذاكر</a>
 
-  <footer>© 2026 يحيى رضا · جميع الحقوق محفوظة · <a href="/privacy.html">الخصوصية</a></footer>
+  <footer><span class="cprk">© 2026</span> <span class="sig">يحيى رضا</span><span class="cprk"> · جميع الحقوق محفوظة · </span><a href="/privacy.html">الخصوصية</a></footer>
 </main>
+<script>(function(){var f=document.querySelector('footer');if(!f)return;if(!('IntersectionObserver'in window)){f.classList.add('in');return;}try{var io=new IntersectionObserver(function(es){for(var i=0;i<es.length;i++)if(es[i].isIntersecting){f.classList.add('in');io.disconnect();}},{threshold:.9});io.observe(f);}catch(e){f.classList.add('in');}})();</script>
 </body>
 </html>

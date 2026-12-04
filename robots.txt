@@ -3,4 +3,17 @@ Allow: /
 Disallow: /api/
 Disallow: /old
 
+User-agent: GPTBot
+Allow: /
+User-agent: OAI-SearchBot
+Allow: /
+User-agent: ClaudeBot
+Allow: /
+User-agent: Claude-SearchBot
+Allow: /
+User-agent: PerplexityBot
+Allow: /
+User-agent: Google-Extended
+Allow: /
+
 Sitemap: https://zaker-eg.pages.dev/sitemap.xml
