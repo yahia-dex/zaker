@@ -499,7 +499,7 @@
     if (!sameDevice) { S.q = {}; S.qAt = 0; S.resetAt = 0; S.pushAt = 0; S.pushUid = u.id; }
     S.owner = u.id;
     saveLocal();
-    return syncPush(true).then(function () { return syncPull(0); }).then(function (d) {
+    return syncPush(true).then(function () { return syncPull(S.qAt || 0); }).then(function (d) {
       if (d && d.resetAt && d.resetAt > (S.resetAt || 0)) { S.resetAt = d.resetAt; }
       saveLocal(); return d;
     });
@@ -526,7 +526,7 @@
         if (d.user.name) S.name = String(d.user.name).split(' ')[0];
         if (prev && prev !== d.user.id) { S.q = {}; S.qAt = 0; S.resetAt = 0; S.pushAt = 0; }
         S.owner = d.user.id; saveLocal();
-        return syncPull(0);
+        return syncPull(S.qAt || 0);
       }
       if (S.user) { S.user = null; saveLocal(); }
       return null;
