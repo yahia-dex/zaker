@@ -1816,8 +1816,8 @@ async function chatEnsure(db) {
 }
 var CHAT_ROOM = "c-room";
 var CHAT_ROOM_TITLE = "ساحة ذاكر";
-var CHAT_ROOM_WELCOME = "أهلاً بيك في ساحة ذاكر. المكان العام لكل طلبة المنصة: اسأل، جاوب، وشارك مذاكرة. اكتب «زيكا» في آخر رسالتك وهو يرد عليك.";
-var CHAT_ROOM_RULES = "قوانين الساحة: احترام متبادل، ممنوع السب، وممنوع أي كلام مش دراسي. لو حد ضايقك، بلّغ عن رسالته أو احظره.";
+var CHAT_ROOM_WELCOME = "أهلاً بيك في ساحة ذاكر. المكان العام لكل طلبة المنصة: اسأل، جاوب، وشارك مذاكرة. اكتب «زيكا» في آخر رسالتك وهو يرد عليك.\u200F";
+var CHAT_ROOM_RULES = "قوانين الساحة: احترام متبادل، ممنوع السب، وممنوع أي كلام مش دراسي. لو حد ضايقك، بلّغ عن رسالته أو احظره.\u200F";
 async function chatRoomBoot(db) {
   var now = chatNow();
   var ins = await db.prepare("INSERT OR IGNORE INTO chat_threads (id, kind, title, dm_key, created_by, created_at, last_at, last_text, last_user) VALUES (?, 'room', ?, '', 'system', ?, 0, '', '')").bind(CHAT_ROOM, CHAT_ROOM_TITLE, now).run();
@@ -1924,7 +1924,10 @@ function chatNorm(t) {
     .replace(/\u0649/g, "\u064A")
     .replace(/\u0629/g, "\u0647");
 }
-function chatOkText(t) { return !CHAT_BAD_RE.test(chatNorm(t)); }
+function chatOkText(t) {
+  var n = chatNorm(t).replace(/كلب حراسه|كلاب الحراسه|حمار وحشي|حماره وحشي/g, " ");
+  return !CHAT_BAD_RE.test(n);
+}
 var CHAT_IMG_RE = /^image\/(png|jpe?g|webp|gif)$/;
 var CHAT_FILE_RE = /^(application\/pdf|application\/zip|application\/x-zip-compressed|application\/msword|application\/vnd\.ms-powerpoint|application\/vnd\.ms-excel|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|presentationml\.presentation|spreadsheetml\.sheet)|text\/plain)$/;
 var CHAT_MAX_B64 = 2600000;
