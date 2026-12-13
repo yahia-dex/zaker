@@ -666,6 +666,16 @@
     return m[d.getMonth()] + ' ' + d.getFullYear();
   }
   function accIni() { return String((S.user && (S.user.name || S.user.email)) || '؟').trim().slice(0, 1); }
+  function avSrc() {
+    var u = (S.user && S.user.username) || '', v = (S.user && S.user.av) || 0;
+    if (!u || !v) return '';
+    return '/api/av?u=' + encodeURIComponent(u) + '&v=' + v;
+  }
+  function avHtml() {
+    var src = avSrc();
+    if (src) return '<img class="acc-avi" src="' + esc(src) + '" alt="">';
+    return esc(accIni());
+  }
   function accKpi(v, t) { return '<div class="acc-k"><b class="num">' + esc(v) + '</b><span>' + esc(t) + '</span></div>'; }
   function accRow(icon, label, id, cls, val) {
     return '<button class="acc-row" id="' + id + '"><span class="acc-ri">' + icon + '</span><span class="acc-rl">' + esc(label) + '</span>' +
@@ -694,7 +704,7 @@
     if (!S.user) return vAccountGuest();
     var h = head('حسابك', '#/me');
     h += '<div class="acc-me">' +
-      '<div class="acc-ava num" aria-hidden="true">' + esc(accIni()) + '</div>' +
+      '<button class="acc-ava num" id="acav" type="button" aria-label="صورة الحساب">' + avHtml() + '</button>' +
       '<div class="acc-id"><b>' + esc(S.user.name || 'من غير اسم') + '</b><span class="acc-un" id="unh" dir="ltr"' + (S.user.username ? '' : ' hidden') + '>' + (S.user.username ? '@' + esc(S.user.username) : '') + '</span><span class="acc-mail" dir="ltr">' + esc(S.user.email || '') + '</span><small id="jnd">' + (S.user.at ? 'معانا من ' + esc(monthYear(S.user.at)) : '') + '</small></div>' +
       '<button class="acc-edit" id="edn" aria-label="تغيير الاسم">' + AC_IC.pen + '</button></div>';
     h += '<div class="acc-kpis" id="kpis">' + accKpi('·', 'أسئلة محلولة') + accKpi('·', 'نسبة الصح') + accKpi('·', 'أيام متتالية') + accKpi('·', 'أيام مذاكرة') + '</div>';
@@ -730,6 +740,7 @@
       $('#kpis').innerHTML = accKpi(answered, 'أسئلة محلولة') + accKpi(answered ? acc + '٪' : '·', 'نسبة الصح') +
         accKpi(st ? st.streak : streak(), 'أيام متتالية') + accKpi(st ? st.daysStudied : Object.keys(S.days).length, 'أيام مذاكرة');
       if (d && d.user && d.user.created_at) { var j = $('#jnd'); if (j) j.textContent = 'معانا من ' + monthYear(d.user.created_at); }
+      if (d && d.user && typeof d.user.av === 'number') { S.user.av = d.user.av; saveLocal(); var av = $('#acav'); if (av) av.innerHTML = avHtml(); }
       if (d && typeof d.username === 'string') {
         S.user.username = d.username; saveLocal();
         var uh = $('#unh'), uv = $('#cunv');
@@ -755,6 +766,35 @@
       fill(d);
     }).catch(function () { accSyncLine(); });
 
+    $('#acav').onclick = function () {
+      var f = document.createElement('input');
+      f.type = 'file'; f.accept = 'image/*';
+      f.onchange = function () {
+        var file = f.files && f.files[0];
+        if (!file) return;
+        var fr = new FileReader();
+        fr.onload = function () {
+          var im = new Image();
+          im.onload = function () {
+            var c = document.createElement('canvas'), n = 256;
+            c.width = n; c.height = n;
+            var g = c.getContext('2d'), side = Math.min(im.width, im.height);
+            g.drawImage(im, (im.width - side) / 2, (im.height - side) / 2, side, side, 0, 0, n, n);
+            var d = c.toDataURL('image/webp', .86);
+            if (d.indexOf('data:image/webp') !== 0) d = c.toDataURL('image/jpeg', .88);
+            toast('بنحفظ الصورة…');
+            post('/api/av/set', { d: d }).then(function (r) {
+              if (r && r.ok) { S.user.av = r.ver || 1; saveLocal(); var av = $('#acav'); if (av) av.innerHTML = avHtml(); toast('اتحفظت'); }
+              else toast((r && r.message) || 'مش عارف أحفظ الصورة');
+            }).catch(function () { toast('النت قطع، جرّب تاني'); });
+          };
+          im.onerror = function () { toast('الصورة دي مش مقروءة'); };
+          im.src = String(fr.result || '');
+        };
+        fr.readAsDataURL(file);
+      };
+      f.click();
+    };
     $('#enm').onclick = $('#edn').onclick = function () {
       sheet('<h2>اسمك</h2><div class="sub">بيظهر على حسابك وعلى الرئيسية.</div><div class="fld"><input id="ni" value="' + esc(S.user.name || '') + '" maxlength="40" autocomplete="name"></div><div id="nmsg" class="amsg" role="alert"></div><button class="btn block" id="sv">حفظ</button>', function (el) {
         var inp = $('#ni', el); try { inp.focus(); } catch (e) {}

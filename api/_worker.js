@@ -795,6 +795,11 @@ async function meGet({ request, env }) {
     return json({ user: null }, { headers: { "Set-Cookie": clearCookie() } });
   await ensureProgress(db);
   const uname = await unameOf(db, user.id);
+  let avVer = 0;
+  try {
+    const avRow = await db.prepare("SELECT ver FROM chat_avatars WHERE user_id = ?").bind(user.id).first();
+    avVer = (avRow && avRow.ver) || 0;
+  } catch (e) { avVer = 0; }
   const [stat, bySub, days, mis, exams, flags] = await Promise.all([
     db.prepare("SELECT COUNT(*) AS n, SUM(ok) AS ok FROM qstate WHERE user_id = ?").bind(user.id).first(),
     db.prepare("SELECT subject, COUNT(*) AS n, SUM(ok) AS ok FROM qstate WHERE user_id = ? AND subject != '' GROUP BY subject ORDER BY n DESC LIMIT 40").bind(user.id).all(),
@@ -807,9 +812,11 @@ async function meGet({ request, env }) {
   const answered = (stat && stat.n) || 0;
   const correct = (stat && stat.ok) || 0;
   user.username = uname;
+  user.av = avVer;
   return json({
     user,
     username: uname,
+    av: avVer,
     stats: {
       answered,
       correct,
@@ -1673,7 +1680,7 @@ __name(chatPost, "chatPost");
 
 // _middleware.js
 var CACHED = /^\/api\/(lessons|questions|mixed|pastcounts|subjcounts)$/;
-var CACHE_V = "v214";
+var CACHE_V = "v215";
 async function onRequest(ctx) {
   const req = ctx.request, u = new URL(req.url);
   if (req.method !== "GET" || !CACHED.test(u.pathname))
@@ -1805,6 +1812,7 @@ var CHAT_DDL = [
   "CREATE TABLE IF NOT EXISTS chat_blocks (user_id TEXT NOT NULL, blocked TEXT NOT NULL, at INTEGER, PRIMARY KEY (user_id, blocked))",
   "CREATE TABLE IF NOT EXISTS chat_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id TEXT, msg_id INTEGER, reporter TEXT, target TEXT, reason TEXT, snapshot TEXT, created_at INTEGER, state TEXT DEFAULT 'open')",
   "CREATE TABLE IF NOT EXISTS chat_codes (user_id TEXT PRIMARY KEY, code TEXT UNIQUE)",
+  "CREATE TABLE IF NOT EXISTS chat_avatars (user_id TEXT PRIMARY KEY, mime TEXT NOT NULL, bytes BLOB NOT NULL, ver INTEGER NOT NULL, at INTEGER)",
   "CREATE TABLE IF NOT EXISTS chat_rl (k TEXT NOT NULL, win INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (k, win))",
   "CREATE TABLE IF NOT EXISTS unames (user_id TEXT PRIMARY KEY, uname TEXT NOT NULL, uname_lc TEXT NOT NULL UNIQUE, set_at INTEGER, changes INTEGER NOT NULL DEFAULT 0)",
   "CREATE INDEX IF NOT EXISTS idx_chat_msgs_thread ON chat_msgs(thread_id, id)",
@@ -1931,10 +1939,11 @@ function chatMsgOut(r) {
     k: r.kind || "text",
     at: r.created_at
   };
+  o.av = r.avver || 0;
   if (r.file_id) o.f = { id: r.file_id, name: r.fname || "", mime: r.fmime || "", size: r.fsize || 0 };
   return o;
 }
-var CHAT_SELECT = "SELECT m.id, m.thread_id, m.user_id, m.body, m.kind, m.file_id, m.created_at, u.name AS name, un.uname AS uname, f.name AS fname, f.mime AS fmime, f.size AS fsize FROM chat_msgs m LEFT JOIN users u ON u.id = m.user_id LEFT JOIN unames un ON un.user_id = m.user_id LEFT JOIN chat_files f ON f.id = m.file_id ";
+var CHAT_SELECT = "SELECT m.id, m.thread_id, m.user_id, m.body, m.kind, m.file_id, m.created_at, u.name AS name, un.uname AS uname, av.ver AS avver, f.name AS fname, f.mime AS fmime, f.size AS fsize FROM chat_msgs m LEFT JOIN users u ON u.id = m.user_id LEFT JOIN unames un ON un.user_id = m.user_id LEFT JOIN chat_avatars av ON av.user_id = m.user_id LEFT JOIN chat_files f ON f.id = m.file_id ";
 
 async function chatListGet({ request, env }) {
   await chatEnsure(env.DB);
@@ -1951,7 +1960,7 @@ async function chatListGet({ request, env }) {
   var unread = {};
   if (ids.length) {
     var qs = ids.map(function () { return "?"; }).join(",");
-    var mr = await db.prepare("SELECT cm.thread_id, cm.user_id, u.name, un.uname FROM chat_members cm LEFT JOIN users u ON u.id = cm.user_id LEFT JOIN unames un ON un.user_id = cm.user_id WHERE cm.thread_id IN (" + qs + ")").bind.apply(null, ids).all();
+    var mr = await db.prepare("SELECT cm.thread_id, cm.user_id, u.name, un.uname, av.ver AS av FROM chat_members cm LEFT JOIN users u ON u.id = cm.user_id LEFT JOIN unames un ON un.user_id = cm.user_id LEFT JOIN chat_avatars av ON av.user_id = cm.user_id WHERE cm.thread_id IN (" + qs + ")").bind.apply(null, ids).all();
     members = mr.results || [];
     var ur = await db.prepare("SELECT m.thread_id, COUNT(*) AS n FROM chat_msgs m JOIN chat_members cm ON cm.thread_id = m.thread_id AND cm.user_id = ? WHERE m.id > cm.last_read AND cm.thread_id IN (" + qs + ") GROUP BY m.thread_id").bind.apply(null, [me.id].concat(ids)).all();
     (ur.results || []).forEach(function (r) { unread[r.thread_id] = r.n; });
@@ -1964,14 +1973,14 @@ async function chatListGet({ request, env }) {
     })();
     return {
       id: r.id, kind: r.kind, title: title, role: r.role,
-      members: mem.map(function (m) { return { id: m.user_id, name: m.name || "طالب", h: m.uname || "" }; }),
+      members: mem.map(function (m) { return { id: m.user_id, name: m.name || "طالب", h: m.uname || "", av: m.av || 0 }; }),
       last: r.last_text || "", lastAt: r.last_at || 0, lastUser: r.last_user || "",
       unread: unread[r.id] || 0
     };
   });
   var blocks = await db.prepare("SELECT blocked FROM chat_blocks WHERE user_id = ?").bind(me.id).all();
   return json({
-    me: { id: me.id, name: me.name || "طالب", code: code, username: await unameOf(db, me.id) },
+    me: { id: me.id, name: me.name || "طالب", code: code, username: await unameOf(db, me.id), av: await avVerOf(db, me.id) },
     threads: out,
     blocked: (blocks.results || []).map(function (r) { return r.blocked; })
   });
@@ -2048,8 +2057,8 @@ async function chatMsgsGet({ request, env }) {
     rows = await db.prepare(CHAT_SELECT + "WHERE m.thread_id = ? AND m.id > ? ORDER BY m.id DESC LIMIT 40").bind(tid, after).all();
   }
   var list = (rows.results || []).map(chatMsgOut).reverse();
-  var mems = await db.prepare("SELECT cm.user_id, cm.role, u.name, un.uname FROM chat_members cm LEFT JOIN users u ON u.id = cm.user_id LEFT JOIN unames un ON un.user_id = cm.user_id WHERE cm.thread_id = ?").bind(tid).all();
-  return json({ thread: { id: tid, kind: th ? th.kind : "dm", title: th ? (th.title || "") : "", createdBy: th ? th.created_by : "", role: mem.role }, members: (mems.results || []).map(function (r) { return { id: r.user_id, name: r.name || "طالب", h: r.uname || "", role: r.role }; }), msgs: list, me: me.id, myName: await unameOf(db, me.id) });
+  var mems = await db.prepare("SELECT cm.user_id, cm.role, u.name, un.uname, av.ver AS av FROM chat_members cm LEFT JOIN users u ON u.id = cm.user_id LEFT JOIN unames un ON un.user_id = cm.user_id LEFT JOIN chat_avatars av ON av.user_id = cm.user_id WHERE cm.thread_id = ?").bind(tid).all();
+  return json({ thread: { id: tid, kind: th ? th.kind : "dm", title: th ? (th.title || "") : "", createdBy: th ? th.created_by : "", role: mem.role }, members: (mems.results || []).map(function (r) { return { id: r.user_id, name: r.name || "طالب", h: r.uname || "", role: r.role, av: r.av || 0 }; }), msgs: list, me: me.id, myName: await unameOf(db, me.id) });
 }
 
 async function chatSendPost({ request, env, waitUntil }) {
@@ -2382,6 +2391,69 @@ async function zikaGroupReply(env, db, tid, asker, text) {
   await db.prepare("UPDATE chat_members SET last_read = ? WHERE thread_id = ? AND user_id = ?").bind(mid, tid, asker.id).run();
 }
 
+
+
+/* ---------- profile pictures ---------- */
+var AV_MAX = 200 * 1024;
+var AV_TYPES = { "image/webp": 1, "image/jpeg": 1, "image/png": 1 };
+
+async function avVerOf(db, userId) {
+  try {
+    var r = await db.prepare("SELECT ver FROM chat_avatars WHERE user_id = ?").bind(userId).first();
+    return (r && r.ver) || 0;
+  } catch (e) { return 0; }
+}
+
+async function avSetPost({ request, env }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  if (!(await chatRate(env.DB, "av:" + me.id, 3600, 20))) return json({ error: "slow_down", message: "غيّرت الصورة كتير، جرّب بعد شويّة." }, { status: 429 });
+  var body = {};
+  try { body = await request.json(); } catch (e) { body = {}; }
+  var d = String(body.d || "");
+  var m = /^data:(image\/(?:webp|jpeg|png));base64,([A-Za-z0-9+/=]+)$/.exec(d);
+  if (!m) return json({ error: "bad_type", message: "الصورة لازم تكون WebP أو JPG أو PNG." }, { status: 400 });
+  if (!AV_TYPES[m[1]]) return json({ error: "bad_type", message: "نوع الصورة مش مدعوم." }, { status: 400 });
+  if (m[2].length > AV_MAX * 1.4) return json({ error: "too_big", message: "الصورة كبيرة، جرّب صورة أصغر." }, { status: 413 });
+  var bin;
+  try { bin = atob(m[2]); } catch (e) { return json({ error: "bad_image" }, { status: 400 }); }
+  var bytes = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  if (!bytes.length || bytes.length > AV_MAX) return json({ error: "too_big", message: "الصورة كبيرة، جرّب صورة أصغر." }, { status: 413 });
+  var ver = chatNow();
+  await env.DB.prepare("INSERT INTO chat_avatars (user_id, mime, bytes, ver, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET mime = excluded.mime, bytes = excluded.bytes, ver = excluded.ver, at = excluded.at")
+    .bind(me.id, m[1], bytes, ver, ver).run();
+  return json({ ok: true, ver: ver, size: bytes.length });
+}
+
+async function avDelPost({ request, env }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  await env.DB.prepare("DELETE FROM chat_avatars WHERE user_id = ?").bind(me.id).run();
+  return json({ ok: true });
+}
+
+async function avGet({ request, env }) {
+  await chatEnsure(env.DB);
+  var u = new URL(request.url);
+  var uname = String(u.searchParams.get("u") || "").replace(/^@/, "").trim().toLowerCase();
+  if (!uname) return new Response("", { status: 400 });
+  var r = await env.DB.prepare("SELECT a.mime, a.bytes, a.ver FROM unames n JOIN chat_avatars a ON a.user_id = n.user_id WHERE n.uname_lc = ?").bind(uname).first();
+  if (!r) return new Response("", { status: 404, headers: { "Cache-Control": "public, max-age=60", "X-Content-Type-Options": "nosniff" } });
+  var bytes = r.bytes instanceof ArrayBuffer ? new Uint8Array(r.bytes) : r.bytes;
+  return new Response(bytes, {
+    headers: {
+      "Content-Type": AV_TYPES[r.mime] ? r.mime : "image/webp",
+      "Content-Length": String((bytes && bytes.length) || 0),
+      "Cache-Control": "public, max-age=604800",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Cross-Origin-Resource-Policy": "same-origin"
+    }
+  });
+}
 
 async function unameSetPost({ request, env }) {
   await chatEnsure(env.DB);
@@ -2724,7 +2796,29 @@ var routes = [
     modules: [unameSetPost]
   },
   {
+    routePath: "/api/av",
+    mountPath: "/api",
+    method: "GET",
+    middlewares: [],
+    modules: [avGet]
+  },
+  {
+    routePath: "/api/av/set",
+    mountPath: "/api",
+    method: "POST",
+    middlewares: [],
+    modules: [avSetPost]
+  },
+  {
+    routePath: "/api/av/del",
+    mountPath: "/api",
+    method: "POST",
+    middlewares: [],
+    modules: [avDelPost]
+  },
+  {
     routePath: "/api/username/check",
+
     mountPath: "/api/username",
     method: "GET",
     middlewares: [],
