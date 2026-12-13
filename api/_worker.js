@@ -780,19 +780,25 @@ async function meGet({ request, env }) {
   if (!user)
     return json({ user: null }, { headers: { "Set-Cookie": clearCookie() } });
   await ensureProgress(db);
-  const [stat, bySub, days, mis, exams, flags] = await Promise.all([
+  await ensureUnames(db);
+  const [stat, bySub, days, mis, exams, flags, un] = await Promise.all([
     db.prepare("SELECT COUNT(*) AS n, SUM(ok) AS ok FROM qstate WHERE user_id = ?").bind(user.id).first(),
     db.prepare("SELECT subject, COUNT(*) AS n, SUM(ok) AS ok FROM qstate WHERE user_id = ? AND subject != '' GROUP BY subject ORDER BY n DESC LIMIT 40").bind(user.id).all(),
     db.prepare("SELECT day FROM streak_days WHERE user_id = ? ORDER BY day DESC LIMIT 400").bind(user.id).all(),
     db.prepare("SELECT COUNT(*) AS n FROM mistakes WHERE user_id = ? AND fixed = 0").bind(user.id).first(),
     db.prepare("SELECT subject, total, correct, seconds, ts FROM exams WHERE user_id = ? ORDER BY ts DESC LIMIT 8").bind(user.id).all(),
-    db.prepare("SELECT reset_at FROM pflags WHERE user_id = ?").bind(user.id).first()
+    db.prepare("SELECT reset_at FROM pflags WHERE user_id = ?").bind(user.id).first(),
+    db.prepare("SELECT uname, set_at FROM unames WHERE user_id = ?").bind(user.id).first()
   ]);
   const dayList = (days.results || []).map((r) => r.day);
   const answered = (stat && stat.n) || 0;
   const correct = (stat && stat.ok) || 0;
+  user.username = un ? un.uname : "";
   return json({
     user,
+    username: un ? un.uname : "",
+    unameSetAt: un ? un.set_at : 0,
+    unameLockDays: UNAME_LOCK_DAYS,
     stats: {
       answered,
       correct,
@@ -1656,7 +1662,7 @@ __name(chatPost, "chatPost");
 
 // _middleware.js
 var CACHED = /^\/api\/(lessons|questions|mixed|pastcounts|subjcounts)$/;
-var CACHE_V = "v230";
+var CACHE_V = "v232";
 async function onRequest(ctx) {
   const req = ctx.request, u = new URL(req.url);
   if (req.method !== "GET" || !CACHED.test(u.pathname))
@@ -1771,6 +1777,86 @@ async function newsPost({ request, env }) {
 }
 __name(newsPost, "newsPost");
 
+// api/username.js — the student's handle: unique, case-insensitive, 30-day change lock
+var UNAME_READY = false;
+async function ensureUnames(db) {
+  if (UNAME_READY)
+    return;
+  await db.batch([
+    db.prepare("CREATE TABLE IF NOT EXISTS unames (user_id TEXT PRIMARY KEY, uname TEXT NOT NULL, uname_lc TEXT NOT NULL, set_at INTEGER NOT NULL DEFAULT 0)"),
+    db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS unames_lc ON unames (uname_lc)")
+  ]);
+  UNAME_READY = true;
+}
+__name(ensureUnames, "ensureUnames");
+var UNAME_RESERVED = new Set(["zaker", "zika", "admin", "administrator", "support", "help", "helpdesk", "teacher", "moderator", "official", "root", "system", "instinct", "owner", "staff", "security", "team", "info", "contact", "api", "www", "mail", "null", "undefined", "user", "test", "mod", "zaker_eg", "zakereg"]);
+var UNAME_LOCK_DAYS = 30;
+function unameProblem(raw) {
+  const u = String(raw == null ? "" : raw).trim();
+  if (u.length < 3 || u.length > 20)
+    return "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0644\u0627\u0632\u0645 \u0645\u0646 \u0663 \u0644\u0640 \u0662\u0660 \u062d\u0631\u0641";
+  if (!/^[A-Za-z]/.test(u))
+    return "\u0644\u0627\u0632\u0645 \u064a\u0628\u062f\u0623 \u0628\u062d\u0631\u0641";
+  if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(u))
+    return "\u0645\u0633\u0645\u0648\u062d \u062d\u0631\u0648\u0641 \u0625\u0646\u062c\u0644\u064a\u0632\u064a \u0648\u0623\u0631\u0642\u0627\u0645 \u0648 _ \u0628\u0633";
+  if (UNAME_RESERVED.has(u.toLowerCase()))
+    return "\u0627\u0644\u0627\u0633\u0645 \u062f\u0647 \u0645\u062d\u062c\u0648\u0632\u060c \u0627\u062e\u062a\u0627\u0631 \u063a\u064a\u0631\u0647";
+  return "";
+}
+__name(unameProblem, "unameProblem");
+async function unameCheckGet({ request, env }) {
+  const url = new URL(request.url);
+  const u = String(url.searchParams.get("u") || "").trim();
+  const bad = unameProblem(u);
+  if (bad)
+    return json({ ok: true, available: false, reason: bad });
+  const db = env.DB;
+  await ensureUnames(db);
+  const row = await db.prepare("SELECT user_id FROM unames WHERE uname_lc = ?").bind(u.toLowerCase()).first();
+  if (row)
+    return json({ ok: true, available: false, reason: "\u0627\u0644\u0627\u0633\u0645 \u062f\u0647 \u0645\u0623\u062e\u0648\u0630\u060c \u062c\u0631\u0651\u0628 \u063a\u064a\u0631\u0647" });
+  return json({ ok: true, available: true, reason: "" });
+}
+__name(unameCheckGet, "unameCheckGet");
+async function unamePost({ request, env }) {
+  const s = await readSession(request, env.SESSION_SECRET);
+  if (!s)
+    return json({ error: "unauthorized", message: "\u0627\u062f\u062e\u0644 \u0627\u0644\u062d\u0633\u0627\u0628 \u0627\u0644\u0623\u0648\u0644" }, { status: 401 });
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "bad_json" }, { status: 400 });
+  }
+  const raw = String(body.username || "").trim();
+  const bad = unameProblem(raw);
+  if (bad)
+    return json({ error: "bad_username", message: bad }, { status: 400 });
+  const uname = raw.toLowerCase();
+  const db = env.DB;
+  await ensureUnames(db);
+  const now = Math.floor(Date.now() / 1e3);
+  const mine = await db.prepare("SELECT uname, set_at FROM unames WHERE user_id = ?").bind(s.uid).first();
+  if (mine && mine.uname === uname)
+    return json({ ok: true, username: uname });
+  if (mine) {
+    const free = (mine.set_at || 0) + UNAME_LOCK_DAYS * 86400;
+    if (now < free) {
+      const left = Math.max(1, Math.ceil((free - now) / 86400));
+      return json({ error: "uname_locked", message: "\u0645\u0645\u0643\u0646 \u062a\u063a\u064a\u0651\u0631 \u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0645\u0631\u0651\u0629 \u0643\u0644 \u0663\u0660 \u064a\u0648\u0645\u060c \u0641\u0627\u0636\u0644 " + left + " \u064a\u0648\u0645." }, { status: 429 });
+    }
+  }
+  const taken = await db.prepare("SELECT user_id FROM unames WHERE uname_lc = ?").bind(uname).first();
+  if (taken && taken.user_id !== s.uid)
+    return json({ error: "taken", message: "\u0627\u0644\u0627\u0633\u0645 \u062f\u0647 \u0645\u0623\u062e\u0648\u0630\u060c \u062c\u0631\u0651\u0628 \u063a\u064a\u0631\u0647" }, { status: 409 });
+  if (taken && taken.user_id === s.uid)
+    await db.prepare("UPDATE unames SET set_at = ? WHERE user_id = ?").bind(now, s.uid).run();
+  else
+    await db.prepare("INSERT INTO unames (user_id, uname, uname_lc, set_at) VALUES (?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET uname = excluded.uname, uname_lc = excluded.uname_lc, set_at = excluded.set_at").bind(s.uid, uname, uname, now).run();
+  return json({ ok: true, username: uname });
+}
+__name(unamePost, "unamePost");
+
 var routes = [
   {
     routePath: "/api/news",
@@ -1787,6 +1873,20 @@ var routes = [
     modules: [newsPost]
   },
 
+  {
+    routePath: "/api/username/check",
+    mountPath: "/api/username",
+    method: "GET",
+    middlewares: [],
+    modules: [unameCheckGet]
+  },
+  {
+    routePath: "/api/chat/username",
+    mountPath: "/api/chat",
+    method: "POST",
+    middlewares: [],
+    modules: [unamePost]
+  },
   {
     routePath: "/api/auth/google",
     mountPath: "/api/auth",

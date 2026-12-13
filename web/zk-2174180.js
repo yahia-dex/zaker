@@ -667,9 +667,22 @@
   }
   function accIni() { return String((S.user && (S.user.name || S.user.email)) || '؟').trim().slice(0, 1); }
   function accKpi(v, t) { return '<div class="acc-k"><b class="num">' + esc(v) + '</b><span>' + esc(t) + '</span></div>'; }
-  function accRow(icon, label, id, cls) {
-    return '<button class="acc-row" id="' + id + '"><span class="acc-ri">' + icon + '</span><span class="acc-rl">' + esc(label) + '</span><span class="acc-rc">' + IC.back + '</span></button>';
+  function accRow(icon, label, id, cls, val) {
+    return '<button class="acc-row" id="' + id + '"><span class="acc-ri">' + icon + '</span><span class="acc-rl">' + esc(label) + '</span>' +
+      '<span class="acc-rv num" id="' + id + 'v" dir="ltr"' + (val ? '' : ' hidden') + '>' + esc(val || '') + '</span><span class="acc-rc">' + IC.back + '</span></button>';
   }
+  function unBad(v) {
+    if (!v) return 'اختار اسم مستخدم';
+    if (v.length < 3 || v.length > 20) return 'اسم المستخدم لازم من ٣ لـ ٢٠ حرف';
+    if (!/^[A-Za-z]/.test(v)) return 'لازم يبدأ بحرف';
+    if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(v)) return 'مسموح حروف إنجليزي وأرقام و _ بس';
+    if (/^(zaker|zika|admin|administrator|support|help|helpdesk|teacher|moderator|official|root|system|instinct|owner|staff|security|team|info|contact|api|www|mail|null|undefined|user|test|mod|zaker_eg|zakereg)$/i.test(v)) return 'الاسم ده محجوز، اختار غيره';
+    return '';
+  }
+  function unCheck(v) {
+    return fetch('/api/username/check?u=' + encodeURIComponent(v)).then(function (r) { return r.json(); }).catch(function () { return null; });
+  }
+  function unSet(v) { return post('/api/chat/username', { username: v }); }
   function accSyncLine() {
     var el = $('#sy'); if (!el) return;
     if (S.syncErr) el.innerHTML = '<span class="acc-dot bad"></span><span>التزامن واقف دلوقتي. أول ما النت يرجع هيكمّل لوحده.</span><button id="sry" type="button">جرّب</button>';
@@ -682,7 +695,7 @@
     var h = head('حسابك', '#/me');
     h += '<div class="acc-me">' +
       '<div class="acc-ava num" aria-hidden="true">' + esc(accIni()) + '</div>' +
-      '<div class="acc-id"><b>' + esc(S.user.name || 'من غير اسم') + '</b><span class="acc-mail" dir="ltr">' + esc(S.user.email || '') + '</span><small id="jnd">' + (S.user.at ? 'معانا من ' + esc(monthYear(S.user.at)) : '') + '</small></div>' +
+      '<div class="acc-id"><b>' + esc(S.user.name || 'من غير اسم') + '</b><span class="acc-un" id="unh" dir="ltr"' + (S.user.username ? '' : ' hidden') + '>' + (S.user.username ? '@' + esc(S.user.username) : '') + '</span><span class="acc-mail" dir="ltr">' + esc(S.user.email || '') + '</span><small id="jnd">' + (S.user.at ? 'معانا من ' + esc(monthYear(S.user.at)) : '') + '</small></div>' +
       '<button class="acc-edit" id="edn" aria-label="تغيير الاسم">' + AC_IC.pen + '</button></div>';
     h += '<div class="acc-kpis" id="kpis">' + accKpi('·', 'أسئلة محلولة') + accKpi('·', 'نسبة الصح') + accKpi('·', 'أيام متتالية') + accKpi('·', 'أيام مذاكرة') + '</div>';
     h += '<div class="acc-sync" id="sy"><span class="acc-dot"></span><span>تقدمك محفوظ على حسابك.</span></div>';
@@ -690,6 +703,7 @@
     h += '<div class="sec"><h3>امتحاناتك</h3></div><div class="acc-list" id="ex"><div class="acc-wait">بنجيب امتحاناتك…</div></div>';
     h += '<div class="sec"><h3>إعدادات</h3></div><div class="acc-acts">' +
       accRow(AC_IC.pen, 'تغيير الاسم', 'enm') +
+      accRow(AC_IC.pen, 'اسم المستخدم', 'cun', '', S.user.username ? '@' + S.user.username : 'اختار') +
       accRow(AC_IC.lock, 'تغيير الباسورد', 'cpw') +
       accRow(IC.moon, 'الوضع الليلي', 'cth') +
       accRow(AC_IC.eraser, 'مسح تقدمي من الحساب', 'crs') +
@@ -716,6 +730,12 @@
       $('#kpis').innerHTML = accKpi(answered, 'أسئلة محلولة') + accKpi(answered ? acc + '٪' : '·', 'نسبة الصح') +
         accKpi(st ? st.streak : streak(), 'أيام متتالية') + accKpi(st ? st.daysStudied : Object.keys(S.days).length, 'أيام مذاكرة');
       if (d && d.user && d.user.created_at) { var j = $('#jnd'); if (j) j.textContent = 'معانا من ' + monthYear(d.user.created_at); }
+      if (d && typeof d.username === 'string') {
+        S.user.username = d.username; saveLocal();
+        var uh = $('#unh'), uv = $('#cunv');
+        if (uh) { uh.textContent = d.username ? '@' + d.username : ''; uh.hidden = !d.username; }
+        if (uv) { uv.textContent = d.username ? '@' + d.username : 'اختار'; uv.hidden = false; }
+      }
       var subs = (d && d.subjects && d.subjects.length) ? d.subjects : loc.subjects, sb = $('#sb');
       if (!subs.length) sb.innerHTML = '<div class="acc-wait">أول ما تحل أسئلة، تقدمك يظهر هنا.</div>';
       else sb.innerHTML = subs.map(function (r) {
@@ -747,6 +767,54 @@
             if (d && d.ok) { S.user.name = n; S.name = n.split(' ')[0]; saveLocal(); closeSheet(); toast('اتحفظ'); vAccount(); }
             else { b.disabled = false; b.textContent = 'حفظ'; $('#nmsg', el).textContent = (d && d.message) || 'مش عارف أحفظ دلوقتي'; }
           }).catch(function () { b.disabled = false; b.textContent = 'حفظ'; $('#nmsg', el).textContent = 'النت قطع، جرّب تاني'; });
+        };
+      });
+    };
+    $('#cun').onclick = function () {
+      var cur = S.user.username || '';
+      sheet('<h2>اسم المستخدم</h2><div class="sub">الناس هتشوفك بيه على زاكر، وتقدر تغيّره مرة كل ٣٠ يوم.</div>' +
+        '<div class="fld un-fld"><i class="g2-at" aria-hidden="true">@</i><input id="ui" dir="ltr" maxlength="20" autocapitalize="none" spellcheck="false" autocomplete="username" value="' + esc(cur) + '" aria-label="اسم المستخدم"></div>' +
+        '<em class="un-st" id="ust" aria-live="polite"></em>' +
+        '<div id="umsg" class="amsg" role="alert"></div>' +
+        '<button class="btn gold block" id="uok">احفظ</button>', function (el) {
+        var inp = $('#ui', el), st = $('#ust', el), msg = $('#umsg', el), b = $('#uok', el), t = 0, okv = '';
+        try { inp.focus(); } catch (e) {}
+        function show(kind, text) { st.className = 'un-st' + (kind ? ' ' + kind : ''); st.textContent = text || ''; }
+        function probe() {
+          clearTimeout(t);
+          var v = inp.value.trim();
+          okv = '';
+          if (!v) { show('', ''); return; }
+          var bad = unBad(v);
+          if (bad) { show('bad', bad); return; }
+          if (v.toLowerCase() === cur.toLowerCase()) { okv = v.toLowerCase(); show('', 'ده اسمك الحالي'); return; }
+          show('', 'بنتأكد…');
+          t = setTimeout(function () {
+            unCheck(v).then(function (d) {
+              if (inp.value.trim() !== v) return;
+              if (d && d.available) { okv = v.toLowerCase(); show('ok', 'متاح'); }
+              else { okv = ''; show('bad', (d && d.reason) || 'الاسم مش متاح'); }
+            });
+          }, 450);
+        }
+        inp.oninput = function () { msg.textContent = ''; probe(); };
+        inp.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); b.click(); } };
+        probe();
+        b.onclick = function () {
+          var v = inp.value.trim(), bad = unBad(v);
+          if (bad) { show('bad', bad); return; }
+          if (!okv && v.toLowerCase() !== cur.toLowerCase()) { msg.textContent = 'استنى نتأكد من الاسم'; probe(); return; }
+          b.disabled = true; b.innerHTML = '<span class="sp"></span>ثواني...';
+          unSet(v).then(function (d) {
+            if (d && d.ok) {
+              S.user.username = d.username || v.toLowerCase(); saveLocal();
+              closeSheet(); toast('اتحفظ اسم المستخدم'); vAccount(); return;
+            }
+            b.disabled = false; b.textContent = 'احفظ';
+            var m = (d && d.message) || 'مش عارف أحفظ الاسم دلوقتي';
+            if (d && d.error === 'uname_locked') { msg.textContent = m; show('', ''); }
+            else { msg.textContent = m; }
+          }).catch(function () { b.disabled = false; b.textContent = 'احفظ'; msg.textContent = 'النت قطع، جرّب تاني'; });
         };
       });
     };
@@ -832,6 +900,7 @@
       '<div class="g2-form" id="gform">' +
       '<div class="g2-f g2-nm' + (up ? ' on' : '') + '" id="nmw"><span>الاسم الكامل</span><input id="nm" type="text" maxlength="40" autocomplete="name" aria-label="الاسم الكامل" tabindex="' + (up ? '0' : '-1') + '"></div>' +
       '<div class="g2-f"><span>البريد الإلكتروني</span><input id="em" type="email" dir="ltr" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" aria-label="البريد الإلكتروني"></div>' +
+      '<div class="g2-unw' + (up ? ' on' : '') + '" id="unw"><div class="g2-f g2-un"><span>اسم المستخدم</span><input id="un" type="text" dir="ltr" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" aria-label="اسم المستخدم" tabindex="' + (up ? '0' : '-1') + '"><i class="g2-at" aria-hidden="true">@</i></div><em class="g2-unk" id="unk" aria-live="polite"></em></div>' +
       '<div class="g2-pwgrp">' +
       '<div class="g2-f pw"><span>كلمة المرور</span><input id="pw" type="password" dir="ltr" autocomplete="' + (up ? 'new-password' : 'current-password') + '" aria-label="كلمة المرور"><button type="button" class="g2-eye" id="eye" aria-label="إظهار كلمة المرور">' + AUTH_EYE + '</button></div>' +
       '<div class="g2-hint" id="ph"' + (up ? '' : ' hidden') + '>٨ حروف على الأقل</div>' +
@@ -845,7 +914,9 @@
     root = root || document;
     var mode = mode0 || 'in', BUSY = 0, swapT = 0;
     var em = $('#em', root), pw = $('#pw', root), nm = $('#nm', root), msg = $('#amsg', root), goB = $('#go', root),
-      eye = $('#eye', root), hint = $('#ph', root), nmw = $('#nmw', root), sw = $('#sw', root), form = $('#gform', root), tit = $('#gtit', root);
+      eye = $('#eye', root), hint = $('#ph', root), nmw = $('#nmw', root), sw = $('#sw', root), form = $('#gform', root), tit = $('#gtit', root),
+      un = $('#un', root), unk = $('#unk', root), unw = $('#unw', root);
+    var NEWUSER = null, UNOK = '', UNDT = 0;
     if (!em || !goB) return;
     function fld(el) { return el && el.closest ? el.closest('.g2-f') : null; }
     function clearErr() {
@@ -863,6 +934,7 @@
       if (tit) tit.textContent = up ? 'إنشاء حساب' : 'دخول';
       if (sw) sw.textContent = up ? 'عندي حساب بالفعل' : 'معييش حساب، اعمل حساب جديد';
       if (nmw) { nmw.classList.toggle('on', up); if (nm) nm.tabIndex = up ? 0 : -1; }
+      if (unw) { unw.classList.toggle('on', up); if (un) un.tabIndex = up ? 0 : -1; }
       if (hint) hint.hidden = !up;
       if (goB) goB.textContent = up ? 'سجّل وابدأ' : 'ادخل';
       if (pw) pw.setAttribute('autocomplete', up ? 'new-password' : 'current-password');
@@ -882,6 +954,29 @@
     }
     apply(mode);
     if (sw) sw.onclick = function () { setMode(mode === 'up' ? 'in' : 'up', 1); };
+    function unShow(kind, text) {
+      if (!unk) return;
+      unk.className = 'g2-unk' + (kind ? ' ' + kind : '');
+      unk.textContent = text || '';
+    }
+    function unProbe() {
+      clearTimeout(UNDT);
+      UNOK = '';
+      if (!un) return;
+      var v = un.value.trim();
+      if (!v) { unShow('', ''); return; }
+      var bad = unBad(v);
+      if (bad) { unShow('bad', bad); return; }
+      unShow('', 'بنتأكد…');
+      UNDT = setTimeout(function () {
+        unCheck(v).then(function (d) {
+          if (!un || un.value.trim() !== v) return;
+          if (d && d.available) { UNOK = v.toLowerCase(); unShow('ok', 'متاح'); }
+          else { UNOK = ''; unShow('bad', (d && d.reason) || 'الاسم مش متاح'); }
+        });
+      }, 450);
+    }
+    if (un) un.oninput = function () { var f = fld(un); if (f) f.classList.remove('bad'); if (msg && msg.textContent) msg.textContent = ''; unProbe(); };
     [em, pw, nm].forEach(function (i) {
       if (!i) return;
       i.oninput = function () { var f = fld(i); if (f) f.classList.remove('bad'); if (msg && msg.textContent) msg.textContent = ''; };
@@ -894,19 +989,44 @@
     goB.onclick = function () {
       if (BUSY) return;
       clearErr();
-      var e = em.value.trim().toLowerCase(), p = pw.value, n = nm ? nm.value.trim() : '';
+      var e = em.value.trim().toLowerCase(), p = pw.value, n = nm ? nm.value.trim() : '', uv = un ? un.value.trim() : '';
+      if (NEWUSER) {
+        var ub2 = unBad(uv);
+        if (ub2) { err(ub2, un); return; }
+        BUSY = 1; goB.disabled = true; goB.innerHTML = '<span class="sp"></span>ثواني...';
+        unSet(uv).then(function (r) {
+          BUSY = 0; goB.disabled = false; goB.textContent = 'سجّل وابدأ';
+          if (r && r.ok) { var u0 = NEWUSER; NEWUSER = null; onUser(u0); return; }
+          err((r && r.message) || 'مش عارف أحفظ اسم المستخدم', un);
+        }).catch(function () { BUSY = 0; goB.disabled = false; goB.textContent = 'سجّل وابدأ'; err('النت قطع، جرّب تاني'); });
+        return;
+      }
+      if (mode === 'up') {
+        var ub0 = unBad(uv);
+        if (ub0) { err(ub0, un); return; }
+        if (!UNOK || UNOK !== uv.toLowerCase()) { unProbe(); err('استنى نتأكد من اسم المستخدم', un); return; }
+      }
       if (!e) { err('اكتب البريد الإلكتروني', em); return; }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) { err('البريد الإلكتروني ده مش مظبوط', em); return; }
       if (!p) { err('اكتب كلمة المرور', pw); return; }
       if (mode === 'up' && p.length < 8) { err('كلمة المرور لازم ٨ حروف على الأقل', pw); return; }
       BUSY = 1; goB.disabled = true; goB.classList.add('busy');
       var was = goB.textContent; goB.innerHTML = '<span class="sp"></span>ثواني...';
-      em.disabled = pw.disabled = true; if (nm) nm.disabled = true;
+      em.disabled = pw.disabled = true; if (nm) nm.disabled = true; if (un) un.disabled = true;
       function done() {
         BUSY = 0; goB.disabled = false; goB.classList.remove('busy'); goB.textContent = was;
-        em.disabled = pw.disabled = false; if (nm) nm.disabled = false;
+        em.disabled = pw.disabled = false; if (nm) nm.disabled = false; if (un) un.disabled = false;
       }
       post('/api/auth/' + (mode === 'up' ? 'register' : 'login'), { email: e, password: p, name: mode === 'up' ? n : undefined }).then(function (d) {
+        if (d && d.user && mode === 'up') {
+          unSet(uv).then(function (r) {
+            done();
+            if (r && r.ok) { onUser(d.user); return; }
+            NEWUSER = d.user;
+            err((r && r.message) || 'مش عارف أحفظ اسم المستخدم', un);
+          }).catch(function () { done(); onUser(d.user); });
+          return;
+        }
         if (d && d.user) { done(); onUser(d.user); return; }
         done();
         var m = (d && d.message) || '';
