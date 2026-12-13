@@ -140,3 +140,17 @@
 .cz-sheet .cancel{width:100%;margin-top:8px;height:44px;color:var(--soft);font-weight:600}
 .cz-sheet .danger{color:var(--pen)}
 .cz-sheet .err{color:var(--pen);font-size:var(--t-xs,12.5px);margin-top:10px;min-height:16px}
+
+/* ---------- زيكا character ---------- */
+.zkav{display:block;border-radius:50%;flex:none;background:var(--paper)}
+.cz-zika .zkav{width:42px;height:42px}
+.zkh{width:34px;height:34px;margin-inline-end:2px}
+.cz-airow{display:flex;align-items:flex-start;gap:7px;max-width:94%;align-self:flex-start}
+.cz-airow .zkav{width:26px;height:26px;margin-top:2px}
+.cz-airow .cz-msg{max-width:none}
+.cz-tag{font-style:normal;font-size:10px;font-weight:600;color:#8a6212;background:color-mix(in srgb,var(--gold) 16%,transparent);
+  border-radius:6px;padding:1px 5px;margin-inline-start:4px;vertical-align:1px}
+.cz-hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:6px 12px 14px}
+.cz-hero img{width:132px;height:auto;filter:drop-shadow(0 6px 10px rgba(28,27,25,.10))}
+.cz-hero b{font-family:"Reem Kufi",Plex,sans-serif;font-size:var(--t-h2,18px);color:var(--ink)}
+.cz-hero span{font-size:var(--t-sm,14px);color:var(--soft);line-height:1.85;max-width:330px}
