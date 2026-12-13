@@ -17,6 +17,8 @@
     more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>'
   };
 
+  var ZK_BADGE = '/zika/badge-128.webp';
+  var ZK_POSE = '/zika/pose-192.webp';
   var S = {
     me: null, code: '', username: '', threads: [], unread: {}, blocked: [],
     cur: '', msgs: [], lastId: 0, members: [], thread: null,
@@ -128,13 +130,13 @@
     }).join('');
     l.innerHTML = (!S.username ? '<button class="cz-zika" id="czmust" style="border-color:var(--gold)"><span class="emb">' + IC.chat + '</span>' +
       '<span class="t"><b>اختار اسم المستخدم</b><span>محتاجه قبل ما تبعت لحد أو تعمل مجموعة</span></span></button>' : '') +
-      '<button class="cz-zika" id="czzika"><span class="emb">' + IC.chat + '</span>' +
+      '<button class="cz-zika" id="czzika"><img class="zkav" src="' + ZK_BADGE + '" alt="زيكا" width="42" height="42">' +
       '<span class="t"><b>زيكا</b><span>مساعدك في المنهج · اسأل عن أي درس أو سؤال</span></span></button>' +
       '<div class="cz-acts"><button id="czgrp">' + IC.group + 'مجموعة جديدة</button><button id="czadd">' + IC.chat + 'أضف زميل</button></div>' +
       '<div class="cz-code"><span class="grow"><span class="k">' + (S.username ? 'اسم المستخدم بتاعك · صحابك بيضيفوك بيه' : 'لسه مفيش اسم مستخدم') + '</span><br><b id="czcode"' + (S.username ? ' dir="ltr"' : '') + '>' + (S.username ? '@' + esc(S.username) : 'اختار اسمك') + '</b></span>' +
       '<button class="cz-copy" id="czcopy">' + (S.username ? 'غيّر' : 'اختار') + '</button></div>' +
       (S.threads.length ? '<ul class="cz-list">' + rows + '</ul>' :
-        '<div class="cz-empty"><b>مفيش محادثات لسه</b>ابدأ بمجموعة، أو ابعت اسم المستخدم بتاعك لصاحبك وهو يضيفك.</div>');
+        '<div class="cz-empty"><div class="cz-emptyart"><img src="' + ZK_POSE + '" alt="" width="118"></div><b>مفيش محادثات لسه</b>ابدأ بمجموعة، أو ابعت اسم المستخدم بتاعك لصاحبك وهو يضيفك.</div>');
     if ($('#czmust')) $('#czmust').onclick = function () { sheetUname(); };
     $('#czzika').onclick = function () { location.hash = '#/chat/zika'; };
     $('#czgrp').onclick = function () { if (!S.username) return sheetUname(); sheetGroup(); };
@@ -308,7 +310,8 @@
   function openThread(id) {
     S.cur = id; S.msgs = []; S.members = []; S.thread = null;
     mount('<div class="cz-top"><button class="cz-back" id="czback" aria-label="رجوع">' + IC.back + '</button>' +
-      '<h1 id="czttl">…</h1><button class="cz-ico" id="czmenu" aria-label="خيارات">' + IC.more + '</button></div>' +
+      '<span style="flex:1;min-width:0"><h1 id="czttl">…</h1><span class="cz-sub" id="cztsub"></span></span>' +
+      '<button class="cz-ico" id="czmenu" aria-label="خيارات">' + IC.more + '</button></div>' +
       '<div class="cz-thread" id="czthread"><div class="cz-empty">بنفتح المحادثة…</div></div>' +
       '<form class="cz-form" id="czform"><div class="in"><button type="button" class="at" id="czimg" aria-label="صورة">' + IC.img + '</button>' +
       '<button type="button" class="at" id="czfile" aria-label="ملف">' + IC.file + '</button>' +
@@ -342,6 +345,8 @@
       var other = S.members.filter(function (m) { return m.id !== S.me.id; })[0] || {};
       var title = S.thread ? (S.thread.kind === 'group' ? S.thread.title : (other.h ? '@' + other.h : other.name)) : '';
       ttl.textContent = showAt(title) || 'محادثة';
+      var sub = document.getElementById('cztsub');
+      if (sub) sub.textContent = S.thread && S.thread.kind === 'group' ? S.members.length + ' أعضاء' : '';
     }
     if (!S.msgs.length) {
       t.innerHTML = '<div class="cz-empty"><b>' + esc(S.thread && S.thread.kind === 'group' ? 'المجموعة جاهزة' : 'ابعت أول رسالة') + '</b>' +
@@ -353,10 +358,15 @@
     var lastDay = '';
     S.msgs.forEach(function (m) {
       var d = dayOf(m.at);
-      if (d !== lastDay) { html += '<div class="cz-day">' + esc(d) + '</div>'; lastDay = d; }
+      if (d !== lastDay) { html += '<div class="cz-day"><span>' + esc(d) + '</span></div>'; lastDay = d; }
+      if (m.k === 'sys') { html += '<div class="cz-sys">' + esc(m.b) + '</div>'; return; }
       html += bubble(m, me);
     });
     t.innerHTML = html;
+    $$('img[data-fade]', t).forEach(function (im) {
+      if (im.complete) im.classList.add('in');
+      else im.addEventListener('load', function () { im.classList.add('in'); }, { once: true });
+    });
     $$('.cz-bub[data-mid]', t).forEach(function (b) {
       b.onclick = function () {
         var m = S.msgs.filter(function (x) { return String(x.id) === b.dataset.mid; })[0];
@@ -381,20 +391,24 @@
       .replace(/\*([^*\n]{1,40})\*/g, '$1')
       .replace(/^\s*#{1,6}\s*/gm, '')
       .replace(/\\\(|\\\)|\\\[|\\\]/g, '')
-      .replace(/`/g, '')
-      .replace(/([0-9]+(?:[.,][0-9]+)?)\s*([A-Za-z\u03a9\u00b5\u00b0][A-Za-z\u03a9\u00b5\u00b0\/\u00b7\u00b2\u00b30-9]*)/g, '\u2066$1 $2\u2067');
+      .replace(/`/g, '');
   }
   function bubble(m, me) {
     var mine = m.u === me;
-    var cls = 'cz-msg' + (mine ? ' me' : '') + (m.k === 'ai' ? ' ai' : '');
+    var cls = 'cz-msg' + (mine ? ' me' : '') + (m.k === 'ai' ? ' ai' : '') + (m.tmp ? ' tmp' : '');
     var body = '';
     if (m.f) {
-      if (m.k === 'image') body += '<img src="/api/chat/file?id=' + encodeURIComponent(m.f.id) + '" alt="' + esc(m.f.name || 'صورة') + '" loading="lazy">';
+      if (m.k === 'image') body += '<img src="' + (m.local || ('/api/chat/file?id=' + encodeURIComponent(m.f.id))) + '" alt="' + esc(m.f.name || 'صورة') + '" loading="lazy" data-fade="1">';
       else body += '<a class="cz-f" href="/api/chat/file?id=' + encodeURIComponent(m.f.id) + '" target="_blank" rel="noopener" download="' + esc(m.f.name || 'file') + '">' + IC.file +
         '<span><b>' + esc(m.f.name || 'ملف') + '</b><span>' + esc(sizeOf(m.f.size)) + '</span></span></a>';
     }
     if (m.b) body += (body ? '<div style="height:6px"></div>' : '') + esc(m.k === 'ai' ? plain(m.b) : m.b);
-    var label = m.k === 'ai' ? 'زيكا · ذكاء اصطناعي' : (m.h ? '@' + m.h : m.n);
+    if (m.k === 'ai') {
+      return '<div class="cz-airow"><img class="zkav" src="' + ZK_BADGE + '" alt="" width="26" height="26">' +
+        '<div class="cz-msg ai"><span class="who">زيكا <i class="cz-tag">ذكاء اصطناعي</i></span>' +
+        '<div class="cz-bub">' + body + '</div><span class="tm">' + esc(timeOf(m.at)) + '</span></div></div>';
+    }
+    var label = m.h ? '@' + m.h : m.n;
     var who = (!mine && S.thread && S.thread.kind === 'group') ? '<span class="who"' + (m.h ? ' dir="ltr"' : '') + '>' + esc(label) + '</span>' : '';
     return '<div class="' + cls + '">' + who + '<div class="cz-bub" data-mid="' + m.id + '">' + body + '</div><span class="tm">' + esc(timeOf(m.at)) + '</span></div>';
   }
@@ -531,7 +545,8 @@
     S.cur = '';
     zikaLoad();
     mount('<div class="cz-top"><button class="cz-back" id="czback" aria-label="رجوع">' + IC.back + '</button>' +
-      '<h1>زيكا</h1><span class="cz-sub">مساعد المنهج</span></div>' +
+      '<img class="zkav zkh" src="' + ZK_BADGE + '" alt="" width="34" height="34">' +
+      '<span style="flex:1;min-width:0"><h1 id="czttl">زيكا</h1><span class="cz-sub">ذكاء اصطناعي</span></span></div>' +
       '<div class="cz-zikabody" id="czzbody"></div>' +
       '<form class="cz-form" id="czzform"><div class="in"><textarea id="czzin" rows="1" placeholder="اسأل زيكا…"></textarea>' +
       '<button type="submit" class="send" id="czzsend" aria-label="ابعت">' + IC.send + '</button></div></form>');
@@ -542,22 +557,40 @@
     $('#czzform').onsubmit = function (e) { e.preventDefault(); zikaSend(); };
     drawZika(true);
   }
+  var ZK_FIRST = ['اشرحلي درس صعب', 'امتحني ٣ أسئلة', 'اعمللي خطة الليلة', 'ليه إجابتي غلط؟'];
+  var ZK_NEXT = [['امتحني على ده', 'اشرح أبسط', 'مثال تاني'], ['خطوة أولى أصغر', 'أشهر غلطة في الدرس ده', 'امتحني ٣ أسئلة'], ['اشرح بمثال من الحياة', 'قارنلي بينهم', 'خطة مراجعة سريعة']];
   function drawZika(scroll) {
     var b = $('#czzbody'); if (!b) return;
-    var html = '<div class="cz-chips">' + ['اشرحلي درس صعب', 'امتحني ٣ أسئلة', 'اعمللي خطة الليلة', 'ليه إجابتي غلط؟'].map(function (t, i) {
+    var turns = S.zika.filter(function (m) { return m.role === 'assistant'; }).length;
+    var chips = turns <= 1 ? ZK_FIRST : ZK_NEXT[Math.min(ZK_NEXT.length - 1, turns - 2)];
+    var html = '<div class="cz-chips">' + chips.map(function (t, i) {
       return '<button data-chip="' + i + '">' + t + '</button>';
     }).join('') + '</div>';
+    var onlyIntro = S.zika.length <= 1;
+    if (onlyIntro) {
+      html += '<div class="cz-hero"><img src="' + ZK_POSE + '" alt="زيكا" width="132" height="158">' +
+        '<b>أنا زيكا</b><span>مساعدك في ذاكر. بشرحلك الدرس، بحل معاك السؤال اللي قدامك، وبعمللك خطة مذاكرة صغيرة. مش إجابة رسمية من الوزارة.</span></div>';
+    }
     S.zika.forEach(function (m) {
       var mine = m.role === 'user';
-      html += '<div class="cz-msg ' + (mine ? 'me' : 'ai') + '">' + (mine ? '' : '<span class="who">زيكا · ذكاء اصطناعي</span>') +
-        '<div class="cz-bub">' + esc(mine ? m.content : plain(m.content)) + '</div></div>';
+      if (mine) {
+        html += '<div class="cz-msg me"><div class="cz-bub">' + esc(m.content) + '</div></div>';
+      } else {
+        html += '<div class="cz-airow"><img class="zkav" src="' + ZK_BADGE + '" alt="" width="26" height="26">' +
+          '<div class="cz-msg ai"><span class="who">زيكا <i class="cz-tag">ذكاء اصطناعي</i></span>' +
+          '<div class="cz-bub">' + esc(plain(m.content)) + '</div></div></div>';
+      }
     });
-    if (S.zikaBusy) html += '<div class="cz-think">زيكا بيفكر…</div>';
+    if (S.zikaBusy) html += '<div class="cz-airow"><img class="zkav" src="' + ZK_BADGE + '" alt="" width="26" height="26"><div class="cz-think">زيكا بيفكر…</div></div>';
     b.innerHTML = html;
+    var firstMap = ['اشرحلي الدرس اللي أنا واقف عنده بطريقة بسيطة', 'امتحني ٣ أسئلة قصيرة على اللي ذاكرته', 'اعمللي خطة مذاكرة لليلة النهاردة', 'اشرحلي أشهر غلطة في الدرس ده وإزاي أتجنبها'];
+    var nextMap = [['امتحني على اللي شرحته دلوقتي ب٣ أسئلة', 'اشرحه أبسط من كده، كأني أول مرة أسمع عنه', 'هاتلي مثال تاني مختلف'],
+      ['قول لي أصغر خطوة أبدأ بيها دلوقتي', 'إيه أشهر غلطة الطلبة بتغلطها في الدرس ده؟', 'امتحني ٣ أسئلة على اللي فوق'],
+      ['اشرح بمثال من الحياة اليومية', 'قارنلي بينهم في جدول صغير', 'اعمللي خطة مراجعة سريعة للدرس ده']];
     $$('[data-chip]', b).forEach(function (btn) {
       btn.onclick = function () {
-        var map = ['اشرحلي الدرس اللي أنا واقف عنده بطريقة بسيطة', 'امتحني ٣ أسئلة قصيرة على اللي ذاكرته', 'اعمللي خطة مذاكرة لليلة النهاردة', 'اشرحلي أشهر غلطة في الدرس ده وإزاي أتجنبها'];
-        var ta = $('#czzin'); ta.value = map[+btn.dataset.chip]; zikaSend();
+        var t = turns <= 1 ? firstMap[+btn.dataset.chip] : nextMap[Math.min(nextMap.length - 1, turns - 2)][+btn.dataset.chip];
+        var ta = $('#czzin'); ta.value = t || chips[+btn.dataset.chip]; zikaSend();
       };
     });
     if (scroll) setTimeout(function () { window.scrollTo(0, document.body.scrollHeight); }, 30);

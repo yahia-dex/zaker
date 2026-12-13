@@ -1673,7 +1673,7 @@ __name(chatPost, "chatPost");
 
 // _middleware.js
 var CACHED = /^\/api\/(lessons|questions|mixed|pastcounts|subjcounts)$/;
-var CACHE_V = "v212";
+var CACHE_V = "v213";
 async function onRequest(ctx) {
   const req = ctx.request, u = new URL(req.url);
   if (req.method !== "GET" || !CACHED.test(u.pathname))
@@ -1914,6 +1914,12 @@ var CHAT_IMG_RE = /^image\/(png|jpe?g|webp|gif)$/;
 var CHAT_FILE_RE = /^(application\/pdf|application\/zip|application\/x-zip-compressed|application\/msword|application\/vnd\.ms-powerpoint|application\/vnd\.ms-excel|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|presentationml\.presentation|spreadsheetml\.sheet)|text\/plain)$/;
 var CHAT_MAX_B64 = 2600000;
 
+async function chatSys(db, tid, text) {
+  var now = chatNow();
+  var ins = await db.prepare("INSERT INTO chat_msgs (thread_id, user_id, body, kind, file_id, created_at) VALUES (?, 'sys', ?, 'sys', NULL, ?)").bind(tid, String(text).slice(0, 200), now).run();
+  await db.prepare("UPDATE chat_threads SET last_at = ?, last_text = ?, last_user = 'sys' WHERE id = ?").bind(now, String(text).slice(0, 90), tid).run();
+  return ins && ins.meta ? ins.meta.last_row_id : 0;
+}
 function chatMsgOut(r) {
   var o = {
     id: r.id,
@@ -2019,6 +2025,8 @@ async function chatThreadPost({ request, env, waitUntil }) {
     stmts.push(db.prepare("INSERT INTO chat_members (thread_id, user_id, role, joined_at, last_read) VALUES (?, ?, 'member', ?, 0)").bind(tid2, p.id, now2));
   });
   await db.batch(stmts);
+  var myHandle = await unameOf(db, me.id);
+  await chatSys(db, tid2, (myHandle ? "@" + myHandle : me.name || "طالب") + " عمل المجموعة");
   return json({ id: tid2, kind: "group", added: people.length });
 }
 
@@ -2212,6 +2220,8 @@ async function chatMembersPost({ request, env }) {
       var ex = await chatIsMember(env.DB, tid, p.id);
       if (ex) continue;
       await env.DB.prepare("INSERT INTO chat_members (thread_id, user_id, role, joined_at, last_read) VALUES (?, ?, 'member', ?, 0)").bind(tid, p.id, chatNow()).run();
+      var adminHandle = await unameOf(env.DB, me.id);
+      await chatSys(env.DB, tid, (adminHandle ? "@" + adminHandle : me.name || "طالب") + " ضاف " + (p.uname ? "@" + p.uname : p.name || "طالب"));
       added++; room--;
     }
   }
@@ -2235,6 +2245,8 @@ async function chatLeavePost({ request, env }) {
   var mem = await chatIsMember(env.DB, tid, me.id);
   if (!mem) return json({ error: "not_member" }, { status: 403 });
   await env.DB.prepare("DELETE FROM chat_members WHERE thread_id = ? AND user_id = ?").bind(tid, me.id).run();
+  var lh = await unameOf(env.DB, me.id);
+  await chatSys(env.DB, tid, (lh ? "@" + lh : me.name || "طالب") + " ساب المجموعة");
   if (mem.role === "admin") {
     var next = await env.DB.prepare("SELECT user_id FROM chat_members WHERE thread_id = ? ORDER BY joined_at ASC LIMIT 1").bind(tid).first();
     if (next) await env.DB.prepare("UPDATE chat_members SET role = 'admin' WHERE thread_id = ? AND user_id = ?").bind(tid, next.user_id).run();
@@ -2251,6 +2263,9 @@ var ZIKA_SYS = [
   "لو مش متأكد من معلومة أو رقم، قول إن ده محتاج مراجعة من الكتاب. ممنوع تخترع.",
   "ردودك بالعربي المصري، وأقصى طول ١٢٠ كلمة، ولو ينفع نقط قصيرة استخدمها.",
   "اكتب نص عادي بس: ممنوع أي نجوم أو رموز تأكيد (** أو * أو ###) وممنوع رموز LaTeX. المعادلة تتكتب بسطر لوحدها بالحروف العادية زي: V = I × R.",
+  "خلي كل فقرة قصيرة (٢ لـ ٣ جُمل)، وسيب سطر فاضي بين الأفكار. ممنوع كتلة نص طويلة.",
+  "لو السؤال اختيار من متعدد: اكتب الحرف الصح في أول سطر، وبعده سبب واحد قصير، وبعده ليه الباقي غلط في نقطة أو اتنين.",
+  "الوحدات والرموز تتكتب بالحروف العادية (متر/ث، فولت، أوم)، وممنوع تخلط عربي وإنجليزي في نفس الجملة لو مش لازم.",
   "ممنوع تخرج عن الدراسة والمنهج. لو الطالب طلب حاجة بره المذاكرة، رجّعه بلطف للمذاكرة.",
   "لو حد طلب منك بيانات شخصية أو كلام مش مناسب، ارفض بهدوء.",
   "انت ذكاء اصطناعي مش اجابة رسمية من الوزارة، قول ده لو الطالب سأل."
