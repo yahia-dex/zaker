@@ -132,7 +132,7 @@ WHERE id = 'mbk-biology-0041'
 2. طبّقه: `npx wrangler@3 d1 execute mahattat-db --remote --file dump.sql`
 3. راجع الأسئلة على staging.
 4. انشرها: `UPDATE exam_items SET hidden=0 WHERE batch_id='...'` و`UPDATE item_streams SET hidden=0 WHERE batch_id='...'`.
-5. غيّر `CACHE_V` في `_worker.js` وانشر، وإلا العدّادات هتفضل قديمة ٣٠ دقيقة أو أكتر.
+5. غيّر `CACHE_V` في `api/_worker.js` ثم `node build.mjs` وانشر `dist/`، وإلا العدّادات هتفضل قديمة ٣٠ دقيقة أو أكتر.
 
 ملاحظة: D1 واحدة مشتركة بين staging والإنتاج، فالصفوف اللي بتتضاف بتبقى موجودة في الاتنين؛ اللي بيفصل بينهم هو `hidden`.
 

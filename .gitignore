@@ -6,3 +6,6 @@
 node_modules/
 *.log
 .DS_Store
+
+# مخرجات البناء (بيتبني بـ node build.mjs، مش بيتكمّت)
+dist/

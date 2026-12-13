@@ -2,28 +2,32 @@
 
 ## النشر
 
-المشروعان بياخدوا نفس الشجرة:
+المشروعان بياخدوا نفس الشجرة، والنشر بيتم من `dist/` بعد البناء:
 
 ```bash
 export CLOUDFLARE_API_TOKEN=...     # Pages:Edit + D1:Edit
 export CLOUDFLARE_ACCOUNT_ID=...
 
-npx -y wrangler@3 pages deploy . --project-name=mahattat --branch=main --no-bundle --commit-dirty=true
-npx -y wrangler@3 pages deploy . --project-name=zaker-eg --branch=main --no-bundle --commit-dirty=true
+node build.mjs                      # يبني dist/ من web/ + api/_worker.js
+npx -y wrangler@3 pages deploy dist --project-name=mahattat --branch=main --no-bundle --commit-dirty=true
+npx -y wrangler@3 pages deploy dist --project-name=zaker-eg --branch=main --no-bundle --commit-dirty=true
 ```
 
+- `build.mjs` بياخد `web/` كجذر لـ`dist/` وحاطط `api/_worker.js` في `dist/_worker.js`. Cloudflare Pages محتاجة الملفين في نفس المجلد: الموقع من غير worker بيطلّع `/api/*` كلها 404.
 - `--no-bundle` مقصودة: `_worker.js` متبني بالفعل، ولو سيبت wrangler يبني تاني ممكن يفصل الـfunctions.
-- **ما تنشرش مجلد `web` لوحده** بالطريقة القديمة: النتيجة تطلع موقع static من غير API، وكل حاجة تبوظ.
+- **ما تنشرش جذر الريبو ولا `web/` لوحدهم:** الجذر مالوش `index.html`، و`web/` مالهاش `_worker.js`. الرفع دايمًا من `dist/` بعد `node build.mjs`.
+- `dist/` مش بيتكمّت، وبيتبني من الأول كل مرة (`build.mjs` بيمسحه قبل ما يبني).
 - راجع بعد النشر: افتح `/api/config` (لازم يرجّع JSON)، وصفحة الرئيسية، وبنك الأسئلة.
 
 ### قبل كل نشرة
 
-1. لو `zk.js` أو `zk.css` اتغيّروا: زوّد الرقم في `index.html` (`zk.css?v=N` و`zk.js?v=N`). من غير كده الـservice worker هيفضل يخدم النسخة القديمة للزوار.
-2. لو بيانات الأسئلة اتغيّرت: زوّد `CACHE_V` في `_worker.js` (مثال `v16` ← `v17`). من غير كده `/api/lessons` و`/api/questions` هيفضلوا يرجّعوا أعداد قديمة لحد ٣٠ دقيقة.
-3. سجّل معرّف النشرة الحالية قبل النشر، للرجوع:
+1. لو الواجهة اتغيّرت: سمّي ملفات الأصول باسم جديد (`web/zk-<رقم-أعلى>.js` و`zk-<رقم-أعلى>.css`) وعدّل `web/index.html` عليها. الأسماء الحالية: `zk-112.css` و`zk-2174116.css` و`zk-2174123.js`. مفيش `?v=` خلاص، والأصول متعلّمة `immutable` في `_headers` فمفيش طريقة تانية تخلّي المتصفح يشوف النسخة الجديدة.
+2. لو بيانات الأسئلة اتغيّرت: زوّد `CACHE_V` في `api/_worker.js` (دلوقتي `v203`). من غير كده `/api/lessons` و`/api/questions` هيفضلوا يرجّعوا أعداد قديمة لحد ٣٠ دقيقة.
+3. لو ملفات الأصول نفسها اتغيّرت: زوّد `var V` في `web/sw.js` (دلوقتي `mh-1796360500`) عشان الـservice worker يمسح الكاش القديم.
+4. سجّل معرّف النشرة الحالية قبل النشر، للرجوع:
 
 ```bash
-npx -y wrangler@3 pages deployment list --project-name=mahattat
+npx -y wrangler@3 pages deployment list --project-name=zaker-eg
 ```
 
 ## الرجوع لنسخة قديمة (Rollback)
@@ -34,7 +38,8 @@ npx -y wrangler@3 pages deployment list --project-name=mahattat
 
 ```bash
 git checkout <commit>
-npx -y wrangler@3 pages deploy . --project-name=mahattat --branch=main --no-bundle --commit-dirty=true
+node build.mjs
+npx -y wrangler@3 pages deploy dist --project-name=zaker-eg --branch=main --no-bundle --commit-dirty=true
 git checkout main
 ```
 
@@ -78,7 +83,7 @@ npx -y wrangler@3 pages secret put TURSO_TOKEN --project-name=zaker-eg
 | المشكلة | السبب | الحل |
 |---|---|---|
 | أعداد الأسئلة على الرئيسية قديمة | كاش `/api/*` لمدة ٣٠ دقيقة | غيّر `CACHE_V` وانشر |
-| تعديل `zk.js` مش باين للزوار | رقم `?v=` ما اتغيّرش والـservice worker مخزّن النسخة القديمة | زوّد الرقم في `index.html` وانشر |
+| تعديل الواجهة مش باين للزوار | اسم الأصل `zk-*` ما اتغيّرش، والأصول `immutable` في `_headers` | سمّي ملف جديد برقم أعلى وعدّل `index.html`، وزوّد `var V` في `sw.js` |
 | درس مش ظاهر في التدريب | اسم الدرس في القاعدة مش مطابق حرفيًا لقائمة `curriculum.json` | صحّح الاسم في `exam_items.lesson` |
 | مادة بترجّع قائمة فاضية | اسم المادة لازم بالعربي زي ما الواجهة بتنادي عليه (`subject=الأحياء` مش `biology`) | استخدم الاسم العربي بالظبط |
 | السؤال بيظهر من غير صورة | مسار `image` غلط أو الصورة مش مرفوعة | راجع `figures/` و`q2223v2/` |
@@ -89,7 +94,7 @@ npx -y wrangler@3 pages secret put TURSO_TOKEN --project-name=zaker-eg
 
 ## نقاط مفتوحة (حالة المشروع)
 
-- `lessonmap.json` و`diffmap.json` على staging مش متولّدين من آخر دفعات أسئلة.
+- `lessonmap.json` و`lessonmap2.json` على staging مش متولّدين من آخر دفعات أسئلة (`diffmap.json` اتشال، الموقع الحي مش بيخدمه).
 - مجلد `questions/` فاضي في الريبو (كروبات قديمة)؛ الصور الفعلية في `figures/` و`q2223v2/`.
 - مراجعة الدفعات العربية قبل النشر، وإعادة كتابة الأسئلة القديمة المولّدة لمستوى الامتحان.
 - أسئلة كتب الوزارة بالإنجليزي اتعملت بـOCR، والعربي بالقراءة البصرية: بعض الصور والأرقام محتاجة مراجعة (`math_review=1`).
