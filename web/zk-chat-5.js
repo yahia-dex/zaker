@@ -98,9 +98,14 @@
     $('#cznew').onclick = sheetNew;
     loadList().then(function () { startPoll(); });
   }
+  var listTries = 0;
   function loadList() {
     return getJSON('/api/chat/list').then(function (d) {
-      if (!d || d.error === 'unauthorized') { needLogin(); return; }
+      if (!d || d.error === 'unauthorized') {
+        if (listTries++ < 2) return new Promise(function (r) { setTimeout(r, 1200); }).then(loadList);
+        needLogin(); return;
+      }
+      listTries = 0;
       S.me = d.me; S.code = d.me.code; S.threads = d.threads || []; S.unread = {}; S.blocked = d.blocked || [];
       S.threads.forEach(function (t) { if (t.unread) S.unread[t.id] = t.unread; });
       if (!S.cur) drawList();

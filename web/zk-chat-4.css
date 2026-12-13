@@ -10,7 +10,7 @@
   padding:calc(8px + env(safe-area-inset-top)) var(--gutter,18px) 8px;background:color-mix(in srgb,var(--paper) 94%,transparent);
   backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
 @supports not (backdrop-filter:blur(4px)){.cz-top{background:var(--paper)}}
-.cz-top h1{font-family:"Reem Kufi",Plex,sans-serif;font-size:var(--t-h1,22px);font-weight:700;margin:0;padding-block:3px;line-height:1.5;flex:1;min-width:0;
+.cz-top h1{font-family:"Reem Kufi",Plex,sans-serif;font-size:var(--t-h1,22px);font-weight:700;margin:0;padding-block:2px;line-height:1.95;flex:1;min-width:0;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cz-top .cz-sub{font-size:var(--t-2xs,11.5px);color:var(--soft);font-weight:500}
 .cz-back{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:var(--r-pill,999px);
