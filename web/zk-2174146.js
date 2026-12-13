@@ -943,15 +943,15 @@
     document.documentElement.classList.toggle('g2-nomotion', reduce);
     g2MotionWatch();
     render('<div class="gate2">' +
-      '<div class="g2-bg g2-bg-teal" aria-hidden="true"></div>' +
       '<div class="g2-breathe" aria-hidden="true"></div>' +
+      '<div class="g2-inner">' +
       '<div class="g2-top">' +
       '<span class="g2-word">ذاكر</span>' +
       '<h1 class="g2-h">ذاكر من الامتحانات نفسها</h1>' +
       '<p class="g2-sub"><b id="g2num">11930</b> سؤال حقيقي بالسنة والدرس</p>' +
       '</div>' +
-      '<div class="g2-sheet">' +
-      '<div class="g2-bg g2-bg-paper" aria-hidden="true"></div>' + authMarkup('up') +
+      '<div class="g2-sheet">' + authMarkup('up') +
+      '</div>' +
       '<button class="g2-skip" id="gs" type="button">كمّل كضيف، من غير حساب</button>' +
       '<div class="g2-legal">بالمتابعة أنت موافق على <a href="/privacy.html">سياسة الخصوصية</a></div>' +
       '</div></div>', { noNav: true });
