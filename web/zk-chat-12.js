@@ -199,7 +199,7 @@
     var rows = S.threads.map(function (t) {
       var un = S.unread[t.id] || 0;
       var o = avOther(t);
-      var av = t.kind === 'group' ? avBox('', 0, t.title, 'grp') : avBox(o.h || '', o.av || 0, o.h || o.name || t.title, '');
+      var av = t.kind === 'room' ? avBox('', 0, 'ساحة', 'room') : t.kind === 'group' ? avBox('', 0, t.title, 'grp') : avBox(o.h || '', o.av || 0, o.h || o.name || t.title, '');
       return '<li><button class="cz-row" data-th="' + esc(t.id) + '">' + av +
         '<span class="m"><b>' + esc(showAt(t.title)) + '</b><span>' + esc(plain(t.last) || 'لسه مفيش رسايل') + '</span></span>' +
         '<span class="r">' + (t.lastAt ? '<time>' + esc(timeOf(t.lastAt)) + '</time>' : '') +
@@ -342,15 +342,16 @@
     var t = S.thread || {};
     var isAdmin = (S.members.filter(function (m) { return m.id === S.me.id; })[0] || {}).role === 'admin';
     var other = (S.members.filter(function (m) { return m.id !== S.me.id; })[0] || {});
-    var html = '<h2>' + esc(t.kind === 'group' ? 'إدارة المجموعة' : 'المحادثة') + '</h2><div class="sub">' +
-      esc(t.kind === 'group' ? 'انت الأدمن، تقدر تضيف ناس أو تسيب المجموعة.' : 'تقدر تحظر الطالب لو الكلام مش مناسب.') + '</div>';
+    var html = '<h2>' + esc(t.kind === 'group' ? 'إدارة المجموعة' : t.kind === 'room' ? 'ساحة ذاكر' : 'المحادثة') + '</h2><div class="sub">' +
+      esc(t.kind === 'group' ? 'انت الأدمن، تقدر تضيف ناس أو تسيب المجموعة.' : t.kind === 'room' ? 'ساحة عامة لكل طلبة ذاكر، مفتوحة على طول ومش ممكن حد يسيبها. بلّغ عن أي رسالة مش مناسبة.' : 'تقدر تحظر الطالب لو الكلام مش مناسب.') + '</div>';
     if (t.kind === 'group') html += '<div class="cz-mlist">' + S.members.map(function (m) {
       return '<div class="r">' + avBox(m.h || '', m.av || 0, m.h || m.name, 'sm') + '<b' + (m.h ? ' dir="ltr"' : '') + '>' + esc(m.h ? '@' + m.h : m.name) + '</b>' +
         (m.role === 'admin' ? '<i>أدمن</i>' : '') + '</div>';
     }).join('') + '</div>';
     if (t.kind === 'group' && isAdmin) html += '<button class="go" id="addm">أضف أعضاء</button>';
     if (t.kind === 'dm' && other.id) html += '<button class="go danger" id="blk" style="background:var(--card);color:var(--pen);border:1px solid var(--line)">احظر ' + esc(other.name || 'الطالب') + '</button>';
-    html += '<button class="go danger" id="leave" style="background:var(--card);color:var(--pen);border:1px solid var(--line)">' + (t.kind === 'group' ? 'اسيب المجموعة' : 'امسح المحادثة من عندي') + '</button><button class="cancel">إغلاق</button>';
+    if (t.kind !== 'room') html += '<button class="go danger" id="leave" style="background:var(--card);color:var(--pen);border:1px solid var(--line)">' + (t.kind === 'group' ? 'اسيب المجموعة' : 'امسح المحادثة من عندي') + '</button>';
+    html += '<button class="cancel">إغلاق</button>';
     sheet(html, function (w, close) {
       if ($('#addm', w)) $('#addm', w).onclick = function () {
         close();
@@ -432,10 +433,10 @@
     var ttl = $('#czttl');
     if (ttl) {
       var other = S.members.filter(function (m) { return m.id !== S.me.id; })[0] || {};
-      var title = S.thread ? (S.thread.kind === 'group' ? S.thread.title : (other.h ? '@' + other.h : other.name)) : '';
+      var title = S.thread ? (S.thread.kind === 'room' ? S.thread.title : S.thread.kind === 'group' ? S.thread.title : (other.h ? '@' + other.h : other.name)) : '';
       ttl.textContent = showAt(title) || 'محادثة';
       var sub = document.getElementById('cztsub');
-      if (sub) sub.textContent = S.thread && S.thread.kind === 'group' ? S.members.length + ' أعضاء' : '';
+      if (sub) sub.textContent = S.thread && S.thread.kind === 'room' ? 'ساحة عامة · الكل هنا' : S.thread && S.thread.kind === 'group' ? S.members.length + ' أعضاء' : '';
       var hav = document.getElementById('czhav');
       if (hav) {
         if (S.thread && S.thread.kind === 'group') hav.innerHTML = avBox('', 0, S.thread.title, 'grp');
@@ -503,7 +504,7 @@
         '<div class="cz-bub">' + body + '</div><span class="tm">' + esc(timeOf(m.at)) + '</span></div></div>';
     }
     var label = m.h ? '@' + m.h : m.n;
-    var who = (!mine && S.thread && S.thread.kind === 'group') ? '<span class="who"' + (m.h ? ' dir="ltr"' : '') + '>' + avBox(m.h || '', m.av || 0, m.h || m.n || label, 'xs') + esc(label) + '</span>' : '';
+    var who = (!mine && S.thread && (S.thread.kind === 'group' || S.thread.kind === 'room')) ? '<span class="who"' + (m.h ? ' dir="ltr"' : '') + '>' + avBox(m.h || '', m.av || 0, m.h || m.n || label, 'xs') + esc(label) + '</span>' : '';
     return '<div class="' + cls + '">' + who + '<div class="cz-bub" data-mid="' + m.id + '">' + body + '</div><span class="tm">' + esc(timeOf(m.at)) + '</span></div>';
   }
   function markRead() {

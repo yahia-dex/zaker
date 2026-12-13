@@ -1822,6 +1822,22 @@ async function chatEnsure(db) {
   if (CHAT_READY) return;
   await db.batch(CHAT_DDL.map(function (s) { return db.prepare(s); }));
   CHAT_READY = true;
+  await chatRoomBoot(db);
+}
+var CHAT_ROOM = "c-room";
+var CHAT_ROOM_TITLE = "ساحة ذاكر";
+var CHAT_ROOM_WELCOME = "أهلاً بيك في ساحة ذاكر. المكان العام لكل طلبة المنصة: اسأل، جاوب، وشارك مذاكرة. اكتب «زيكا» في آخر رسالتك وهو يرد عليك.\u200F";
+var CHAT_ROOM_RULES = "قوانين الساحة: احترام متبادل، ممنوع السب، وممنوع أي كلام مش دراسي. لو حد ضايقك، بلّغ عن رسالته أو احظره.\u200F";
+async function chatRoomBoot(db) {
+  var now = chatNow();
+  var ins = await db.prepare("INSERT OR IGNORE INTO chat_threads (id, kind, title, dm_key, created_by, created_at, last_at, last_text, last_user) VALUES (?, 'room', ?, '', 'system', ?, 0, '', '')").bind(CHAT_ROOM, CHAT_ROOM_TITLE, now).run();
+  if (!(ins && ins.meta && ins.meta.changes)) return;
+  await db.prepare("INSERT INTO chat_msgs (thread_id, user_id, body, kind, file_id, created_at) VALUES (?, 'zika', ?, 'ai', NULL, ?)").bind(CHAT_ROOM, CHAT_ROOM_WELCOME, now).run();
+  await chatSys(db, CHAT_ROOM, CHAT_ROOM_RULES);
+}
+async function chatRoomJoin(db, uid) {
+  var mx = await db.prepare("SELECT COALESCE(MAX(id),0) AS m FROM chat_msgs WHERE thread_id = ?").bind(CHAT_ROOM).first();
+  await db.prepare("INSERT OR IGNORE INTO chat_members (thread_id, user_id, role, joined_at, last_read) VALUES (?, ?, 'member', ?, ?)").bind(CHAT_ROOM, uid, chatNow(), mx ? mx.m : 0).run();
 }
 function chatId() {
   return "c-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1898,6 +1914,7 @@ async function chatUserByCode(db, code) {
   return await db.prepare("SELECT id, name FROM users WHERE id = ?").bind(row.user_id).first();
 }
 async function chatIsMember(db, threadId, uid) {
+  if (threadId === CHAT_ROOM) { await chatRoomJoin(db, uid); return { role: "member" }; }
   var r = await db.prepare("SELECT role FROM chat_members WHERE thread_id = ? AND user_id = ?").bind(threadId, uid).first();
   return r || null;
 }
@@ -1917,7 +1934,10 @@ function chatNorm(t) {
     .replace(/\u0649/g, "\u064A")
     .replace(/\u0629/g, "\u0647");
 }
-function chatOkText(t) { return !CHAT_BAD_RE.test(chatNorm(t)); }
+function chatOkText(t) {
+  var n = chatNorm(t).replace(/كلب حراسه|كلاب الحراسه|حمار وحشي|حماره وحشي/g, " ");
+  return !CHAT_BAD_RE.test(n);
+}
 var CHAT_IMG_RE = /^image\/(png|jpe?g|webp|gif)$/;
 var CHAT_FILE_RE = /^(application\/pdf|application\/zip|application\/x-zip-compressed|application\/msword|application\/vnd\.ms-powerpoint|application\/vnd\.ms-excel|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|presentationml\.presentation|spreadsheetml\.sheet)|text\/plain)$/;
 var CHAT_MAX_B64 = 2600000;
@@ -1951,9 +1971,10 @@ async function chatListGet({ request, env }) {
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB;
   var code = await chatMyCode(db, me);
+  await chatRoomJoin(db, me.id);
   var th = await db.prepare(
-    "SELECT t.id, t.kind, t.title, t.last_at, t.last_text, t.last_user, t.created_by, cm.role, cm.last_read FROM chat_threads t JOIN chat_members cm ON cm.thread_id = t.id WHERE cm.user_id = ? ORDER BY t.last_at DESC LIMIT 60"
-  ).bind(me.id).all();
+    "SELECT t.id, t.kind, t.title, t.last_at, t.last_text, t.last_user, t.created_by, cm.role, cm.last_read FROM chat_threads t JOIN chat_members cm ON cm.thread_id = t.id WHERE cm.user_id = ? ORDER BY CASE WHEN t.id = ? THEN 0 ELSE 1 END, t.last_at DESC LIMIT 60"
+  ).bind(me.id, CHAT_ROOM).all();
   var rows = th.results || [];
   var ids = rows.map(function (r) { return r.id; });
   var members = [];
@@ -1967,7 +1988,7 @@ async function chatListGet({ request, env }) {
   }
   var out = rows.map(function (r) {
     var mem = members.filter(function (m) { return m.thread_id === r.id; });
-    var title = r.kind === "group" ? (r.title || "مجموعة") : (function () {
+    var title = r.kind === "room" ? (r.title || CHAT_ROOM_TITLE) : r.kind === "group" ? (r.title || "مجموعة") : (function () {
       var o = mem.filter(function (m) { return m.user_id !== me.id; })[0];
       return o ? (o.uname ? "@" + o.uname : (o.name || "طالب")) : "محادثة";
     })();
@@ -2079,9 +2100,10 @@ async function chatSendPost({ request, env, waitUntil }) {
       if (blk0) return json({ error: "blocked", message: "مش ممكن تبعت في المحادثة دي." }, { status: 403 });
     }
   }
+  if (tid === CHAT_ROOM && !(await chatRate(db, "rm:" + me.id, 60, 15))) return json({ error: "slow_down", message: "الساحة بتمشي بسرعة. استنى دقيقة وابعت تاني." }, { status: 429 });
   if (!(await chatRate(db, "m:" + me.id, 60, 30))) return json({ error: "slow_down", message: "بتبعت بسرعة. استنى شوية." }, { status: 429 });
   if (!(await chatRate(db, "d:" + me.id, 86400, 500))) return json({ error: "slow_down", message: "وصلت لحد الرسايل النهاردة." }, { status: 429 });
-  var text = String(body.body || "").trim().slice(0, 1200);
+  var text = String(body.body || "").trim().slice(0, tid === CHAT_ROOM ? 600 : 1200);
   var file = body.file && typeof body.file === "object" ? body.file : null;
   if (!text && !file) return json({ error: "empty" }, { status: 400 });
   if (text && !chatOkText(text)) return json({ error: "bad_words", message: "الرسالة فيها كلام مش مسموح في ذاكر." }, { status: 400 });
@@ -2109,7 +2131,7 @@ async function chatSendPost({ request, env, waitUntil }) {
   await db.prepare("UPDATE chat_threads SET last_at = ?, last_text = ?, last_user = ? WHERE id = ?").bind(now, preview, me.name || "", tid).run();
   await db.prepare("UPDATE chat_members SET last_read = ? WHERE thread_id = ? AND user_id = ?").bind(mid, tid, me.id).run();
   var th = await db.prepare("SELECT kind, title FROM chat_threads WHERE id = ?").bind(tid).first();
-  if (text && th && th.kind === "group" && /(^|[\s،,])(زيكا|ذكي|@zika)([\s،,؟.!]|$)/i.test(text)) {
+  if (text && th && (th.kind === "group" || th.kind === "room") && /(^|[\s،,])(زيكا|ذكي|@zika)([\s،,؟.!]|$)/i.test(text)) {
     var asker = { id: me.id, name: me.name || "طالب" };
     waitUntil(zikaGroupReply(env, db, tid, asker, text).catch(function () {}));
   }
@@ -2251,6 +2273,7 @@ async function chatLeavePost({ request, env }) {
   var body = {};
   try { body = await request.json(); } catch (e) { body = {}; }
   var tid = String(body.thread || "");
+  if (tid === CHAT_ROOM) return json({ error: "room_locked", message: "ساحة ذاكر مفتوحة للكل، مش ممكن حد يسيبها." }, { status: 400 });
   var mem = await chatIsMember(env.DB, tid, me.id);
   if (!mem) return json({ error: "not_member" }, { status: 403 });
   await env.DB.prepare("DELETE FROM chat_members WHERE thread_id = ? AND user_id = ?").bind(tid, me.id).run();

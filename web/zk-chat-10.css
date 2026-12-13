@@ -15,9 +15,9 @@
   border-bottom:1px solid color-mix(in srgb,var(--line) 75%,transparent)}
 @supports not (backdrop-filter:blur(4px)){.cz-top{background:var(--paper)}}
 .cz-top h1{font-family:"Reem Kufi",Plex,sans-serif;font-size:var(--t-h1,22px);font-weight:700;margin:0;
-  padding-block:2px;line-height:1.55;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  padding-block:2px;line-height:1.8;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cz-top>span{display:flex;flex-direction:column;justify-content:center;flex:1;min-width:0}
-.cz-top>span h1{flex:none;line-height:1.62;padding-block:0}
+.cz-top>span h1{flex:none;line-height:1.72;padding-block:1px}
 .cz-top .cz-sub{font-size:var(--t-2xs,11.5px);color:var(--soft);font-weight:500;white-space:nowrap}
 .cz-top .cz-sub:empty{display:none}
 .cz-back,.cz-ico{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:var(--r-pill,999px);
@@ -116,7 +116,7 @@
 .cz-day:before,.cz-day:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--line) 90%,transparent),transparent)}
 .cz-day span{font-size:var(--t-2xs,11.5px);color:var(--soft);white-space:nowrap;padding:2px 10px;border-radius:var(--r-pill,999px);
   background:color-mix(in srgb,var(--paper) 70%,transparent);border:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
-.cz-sys{align-self:center;text-align:center;font-size:var(--t-2xs,11.5px);color:var(--soft);background:color-mix(in srgb,var(--paper) 78%,transparent);
+.cz-sys{align-self:center;text-align:center;font-size:13px;line-height:1.85;color:var(--soft);background:color-mix(in srgb,var(--paper) 78%,transparent);
   border:1px solid color-mix(in srgb,var(--line) 55%,transparent);border-radius:var(--r-pill,999px);padding:3px 12px;max-width:88%}
 
 .cz-msg{max-width:80%;display:flex;flex-direction:column;gap:4px;animation:czIn 190ms var(--ease,ease) both;align-self:flex-end}
@@ -261,6 +261,8 @@
   font-size:15px;color:#fff;letter-spacing:.02em;background:hsl(var(--h,180) 36% 42%);border-color:transparent;
   text-shadow:0 1px 1px rgba(0,0,0,.12)}
 .cz-avt.grp{background:hsl(193 34% 38%)}
+.cz-avt.room{background:linear-gradient(150deg,#1E5F55,#123C36);color:#F3E3BF}
+.cz-av.room{color:#F3E3BF;background:linear-gradient(150deg,#1E5F55,#123C36)}
 .cz-avt.xs{width:17px;height:17px;font-size:8.5px;display:inline-flex;margin-inline-end:5px;vertical-align:-3px}
 .cz-avt.sm{width:28px;height:28px;font-size:11px}
 .cz-avt.big{width:88px;height:88px;font-size:30px;margin:0 auto 4px}
