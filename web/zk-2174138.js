@@ -826,57 +826,77 @@
   var AUTH_EYE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2.5 12s3.6-6.5 9.5-6.5S21.5 12 21.5 12 17.9 18.5 12 18.5 2.5 12 2.5 12z"></path><circle cx="12" cy="12" r="2.7"></circle></svg>';
   function authMarkup(mode) {
     var up = mode === 'up';
-    return '<div class="gt-seg" id="gtseg"><i class="gt-ink" aria-hidden="true"></i>' +
-      '<button type="button" data-m="in" class="' + (up ? '' : 'on') + '">دخول</button>' +
-      '<button type="button" data-m="up" class="' + (up ? 'on' : '') + '">حساب جديد</button></div>' +
-      '<div id="gbtn" class="gwrap"><div class="gnote">بنحمّل زر جوجل…</div></div>' +
-      '<div class="or" id="ordiv"><span>أو بالإيميل</span></div>' +
-      '<div class="gt-form">' +
-      '<div class="fld gt-nm' + (up ? ' on' : '') + '" id="nmw"><input id="nm" placeholder="اسمك" maxlength="40" autocomplete="name" tabindex="' + (up ? '0' : '-1') + '"></div>' +
-      '<div class="fld"><input id="em" type="email" inputmode="email" dir="ltr" placeholder="الإيميل" autocomplete="email" autocapitalize="none" spellcheck="false"></div>' +
-      '<div class="fld pw"><input id="pw" type="password" dir="ltr" placeholder="الباسورد" autocomplete="' + (up ? 'new-password' : 'current-password') + '"><button type="button" class="eye" id="eye" aria-label="إظهار الباسورد">' + AUTH_EYE + '</button></div>' +
-      '<div class="hint" id="ph"' + (up ? '' : ' hidden') + '>٨ حروف على الأقل</div>' +
-      '<div id="amsg" class="amsg" role="alert"></div>' +
-      '<button class="btn gold block gt-go" id="go" type="button">' + (up ? 'اعمل حسابي' : 'ادخل') + '</button>' +
-      '</div>';
+    return '<div class="g2-title" id="gtit">' + (up ? 'إنشاء حساب' : 'دخول') + '</div>' +
+      '<div id="gbtn" class="g2-google"><span class="gnote">بنحمّل زر جوجل…</span></div>' +
+      '<div class="g2-or" id="ordiv"><span>أو</span></div>' +
+      '<div class="g2-form" id="gform">' +
+      '<div class="g2-f g2-nm' + (up ? ' on' : '') + '" id="nmw"><span>الاسم الكامل</span><input id="nm" type="text" maxlength="40" autocomplete="name" aria-label="الاسم الكامل" tabindex="' + (up ? '0' : '-1') + '"></div>' +
+      '<div class="g2-f"><span>البريد الإلكتروني</span><input id="em" type="email" dir="ltr" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" aria-label="البريد الإلكتروني"></div>' +
+      '<div class="g2-f pw"><span>كلمة المرور</span><input id="pw" type="password" dir="ltr" autocomplete="' + (up ? 'new-password' : 'current-password') + '" aria-label="كلمة المرور"><button type="button" class="g2-eye" id="eye" aria-label="إظهار كلمة المرور">' + AUTH_EYE + '</button></div>' +
+      '<div class="g2-hint" id="ph"' + (up ? '' : ' hidden') + '>٨ حروف على الأقل</div>' +
+      '<div id="amsg" class="g2-msg" role="alert"></div>' +
+      '<button class="g2-go" id="go" type="button">' + (up ? 'سجّل وابدأ' : 'ادخل') + '</button>' +
+      '</div>' +
+      '<button class="g2-switch" id="sw" type="button">' + (up ? 'عندي حساب بالفعل' : 'معييش حساب، اعمل حساب جديد') + '</button>';
   }
   function bindAuth(root, mode0, onUser) {
     root = root || document;
-    var mode = mode0 || 'in', BUSY = 0;
+    var mode = mode0 || 'in', BUSY = 0, swapT = 0;
     var em = $('#em', root), pw = $('#pw', root), nm = $('#nm', root), msg = $('#amsg', root), goB = $('#go', root),
-      eye = $('#eye', root), hint = $('#ph', root), nmw = $('#nmw', root), seg = $('#gtseg', root);
+      eye = $('#eye', root), hint = $('#ph', root), nmw = $('#nmw', root), sw = $('#sw', root), form = $('#gform', root), tit = $('#gtit', root);
     if (!em || !goB) return;
-    function clearErr() { if (msg) msg.textContent = ''; [em, pw, nm].forEach(function (i) { if (i) i.classList.remove('bad'); }); }
-    function err(t, el) { if (msg) msg.textContent = t; if (el) el.classList.add('bad'); if (el && el.focus) try { el.focus(); } catch (e) {} }
-    function setMode(m, focus) {
-      mode = m; var up = m === 'up';
-      if (seg) { $$('button', seg).forEach(function (b) { b.classList.toggle('on', b.dataset.m === m); }); seg.classList.toggle('up', up); }
+    function fld(el) { return el && el.closest ? el.closest('.g2-f') : null; }
+    function clearErr() {
+      if (msg) msg.textContent = '';
+      [em, pw, nm].forEach(function (i) { var f = fld(i); if (f) f.classList.remove('bad'); });
+    }
+    function err(t, el) {
+      if (msg) msg.textContent = t;
+      var f = fld(el); if (f) f.classList.add('bad');
+      if (el && el.focus) { try { el.focus(); } catch (e) {} }
+    }
+    function apply(m) {
+      mode = m;
+      var up = m === 'up';
+      if (tit) tit.textContent = up ? 'إنشاء حساب' : 'دخول';
+      if (sw) sw.textContent = up ? 'عندي حساب بالفعل' : 'معييش حساب، اعمل حساب جديد';
       if (nmw) { nmw.classList.toggle('on', up); if (nm) nm.tabIndex = up ? 0 : -1; }
       if (hint) hint.hidden = !up;
-      if (goB) goB.textContent = up ? 'اعمل حسابي' : 'ادخل';
+      if (goB) goB.textContent = up ? 'سجّل وابدأ' : 'ادخل';
       if (pw) pw.setAttribute('autocomplete', up ? 'new-password' : 'current-password');
       clearErr();
-      if (up && nm && focus) setTimeout(function () { try { nm.focus(); } catch (e) {} }, 220);
     }
-    if (seg) $$('button', seg).forEach(function (b) { b.onclick = function () { setMode(b.dataset.m, 1); }; });
-    setMode(mode, 0);
+    function setMode(m, focus) {
+      if (m === mode) { if (focus && nm && m === 'up') { try { nm.focus(); } catch (e) {} } return; }
+      clearTimeout(swapT);
+      if (form) form.classList.add('swap');
+      if (tit) tit.style.opacity = '.25';
+      swapT = setTimeout(function () {
+        apply(m);
+        if (form) form.classList.remove('swap');
+        if (tit) tit.style.opacity = '';
+        if (m === 'up' && nm && focus) setTimeout(function () { try { nm.focus(); } catch (e) {} }, 190);
+      }, 150);
+    }
+    apply(mode);
+    if (sw) sw.onclick = function () { setMode(mode === 'up' ? 'in' : 'up', 1); };
     [em, pw, nm].forEach(function (i) {
       if (!i) return;
-      i.oninput = function () { i.classList.remove('bad'); if (msg && msg.textContent) msg.textContent = ''; };
+      i.oninput = function () { var f = fld(i); if (f) f.classList.remove('bad'); if (msg && msg.textContent) msg.textContent = ''; };
       i.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); goB.click(); } };
     });
     if (eye) eye.onclick = function () {
       var sh = pw.type === 'password'; pw.type = sh ? 'text' : 'password';
-      eye.classList.toggle('on', sh); eye.setAttribute('aria-label', sh ? 'إخفاء الباسورد' : 'إظهار الباسورد');
+      eye.classList.toggle('on', sh); eye.setAttribute('aria-label', sh ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور');
     };
     goB.onclick = function () {
       if (BUSY) return;
       clearErr();
       var e = em.value.trim().toLowerCase(), p = pw.value, n = nm ? nm.value.trim() : '';
-      if (!e) { err('اكتب الإيميل', em); return; }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) { err('الإيميل ده مش مظبوط', em); return; }
-      if (!p) { err('اكتب الباسورد', pw); return; }
-      if (mode === 'up' && p.length < 8) { err('الباسورد لازم يبقى ٨ حروف على الأقل', pw); return; }
+      if (!e) { err('اكتب البريد الإلكتروني', em); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) { err('البريد الإلكتروني ده مش مظبوط', em); return; }
+      if (!p) { err('اكتب كلمة المرور', pw); return; }
+      if (mode === 'up' && p.length < 8) { err('كلمة المرور لازم ٨ حروف على الأقل', pw); return; }
       BUSY = 1; goB.disabled = true; goB.classList.add('busy');
       var was = goB.textContent; goB.innerHTML = '<span class="sp"></span>ثواني...';
       em.disabled = pw.disabled = true; if (nm) nm.disabled = true;
@@ -890,26 +910,23 @@
         var m = (d && d.message) || '';
         if (/باسورد|password/i.test(m)) err(m, pw);
         else if (/ايميل|إيميل|email|مسجل|مستخدم/i.test(m)) err(m, em);
-        else err(m || 'الإيميل أو الباسورد غلط', em);
+        else err(m || 'البريد الإلكتروني أو كلمة المرور غلط', em);
       }).catch(function () { done(); err('النت قطع، جرّب تاني'); });
     };
   }
+
   function vWelcome() {
     var wv = /; wv\)|\bwv\b/.test(navigator.userAgent) || /ZakerApp/i.test(navigator.userAgent);
-    render('<div class="gate">' +
-      '<div class="gt-hero">' +
-      '<img class="gt-mark" src="/logo/emblem-300.webp" width="72" height="72" alt="" decoding="async">' +
-      '<h1 class="gt-t">ذاكر من اللي جه فعلاً في الامتحان</h1>' +
-      '<p class="gt-s">أسئلة الثانوية العامة الحقيقية، مرتبة بالمادة والدرس. حسابك بيحفظ تقدمك، تفتح من أي موبايل تكمّل من نفس المكان.</p>' +
+    render('<div class="gate2">' +
+      '<div class="g2-top">' +
+      '<span class="g2-word">ذاكر</span>' +
+      '<h1 class="g2-h">ذاكر من الامتحانات نفسها</h1>' +
+      '<p class="g2-sub"><b>11930</b> سؤال حقيقي بالسنة والدرس</p>' +
       '</div>' +
-      '<div class="gt-card">' + authMarkup('up') + '</div>' +
-      '<button class="gt-skip" id="gs" type="button">كمّل كضيف، من غير حساب</button>' +
-      '<div class="gt-get">' +
-      '<a class="gt-apk" href="/zaker.apk" download="zaker.apk">تنزيل التطبيق (أندرويد)</a>' +
-      (wv ? '' : iosBtn()) +
-      '</div>' +
-      '<div class="legal gt-legal">بالمتابعة أنت موافق على <a href="/privacy.html">سياسة الخصوصية</a></div>' +
-      '</div>', { noNav: true });
+      '<div class="g2-sheet">' + authMarkup('up') +
+      '<button class="g2-skip" id="gs" type="button">كمّل كضيف، من غير حساب</button>' +
+      '<div class="g2-legal">بالمتابعة أنت موافق على <a href="/privacy.html">سياسة الخصوصية</a></div>' +
+      '</div></div>', { noNav: true });
     bindAuth(app, 'up', function (u) {
       afterAuth(u).then(function () { toast('أهلاً ' + (u.name || '')); go('#/'); route(); });
     });
@@ -917,6 +934,7 @@
     var gs = $('#gs');
     if (gs) gs.onclick = function () { S.seen = 1; S.guest = 1; S.owner = S.owner || ''; saveLocal(); go('#/'); route(); };
   }
+
   /* ---------- B: tracks, streak chip, subject progress ---------- */
   var TRACKS = [
     { id: 'sci', n: 'علمي علوم', d: 'فيزياء، كيمياء، أحياء، جيولوجيا' },
