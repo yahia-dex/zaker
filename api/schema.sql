@@ -129,3 +129,15 @@ CREATE INDEX idx_answers_user ON answers(user_id, ts);
 CREATE INDEX idx_questions_subject ON questions(subject, lesson);
 
 CREATE VIEW questions_all AS SELECT * FROM questions UNION ALL SELECT * FROM questions_x;
+
+-- chat + زيكا (14 Dec 2026): student to student chat, groups, files, assistant
+CREATE TABLE IF NOT EXISTS chat_threads (id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT, dm_key TEXT, created_by TEXT, created_at INTEGER, last_at INTEGER DEFAULT 0, last_text TEXT DEFAULT '', last_user TEXT DEFAULT '');
+CREATE TABLE IF NOT EXISTS chat_members (thread_id TEXT NOT NULL, user_id TEXT NOT NULL, role TEXT DEFAULT 'member', joined_at INTEGER, last_read INTEGER DEFAULT 0, PRIMARY KEY (thread_id, user_id));
+CREATE TABLE IF NOT EXISTS chat_msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id TEXT NOT NULL, user_id TEXT NOT NULL, body TEXT, kind TEXT DEFAULT 'text', file_id TEXT, created_at INTEGER);
+CREATE TABLE IF NOT EXISTS chat_files (id TEXT PRIMARY KEY, thread_id TEXT, user_id TEXT, name TEXT, mime TEXT, size INTEGER, data BLOB, created_at INTEGER);
+CREATE TABLE IF NOT EXISTS chat_blocks (user_id TEXT NOT NULL, blocked TEXT NOT NULL, at INTEGER, PRIMARY KEY (user_id, blocked));
+CREATE TABLE IF NOT EXISTS chat_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id TEXT, msg_id INTEGER, reporter TEXT, target TEXT, reason TEXT, snapshot TEXT, created_at INTEGER, state TEXT DEFAULT 'open');
+CREATE TABLE IF NOT EXISTS chat_codes (user_id TEXT PRIMARY KEY, code TEXT UNIQUE);
+CREATE TABLE IF NOT EXISTS chat_rl (k TEXT NOT NULL, win INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (k, win));
+CREATE INDEX IF NOT EXISTS idx_chat_msgs_thread ON chat_msgs(thread_id, id);
+CREATE INDEX IF NOT EXISTS idx_chat_members_user ON chat_members(user_id);

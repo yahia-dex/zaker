@@ -2347,7 +2347,7 @@
   function chatFab() {
     if ($('#chatfab')) return;
     var b = document.createElement('button');
-    b.id = 'chatfab'; b.className = 'chatfab'; b.textContent = 'المساعد';
+    b.id = 'chatfab'; b.className = 'chatfab'; b.textContent = 'زيكا';
     b.onclick = chatToggle;
     document.body.appendChild(b);
   }
@@ -2355,7 +2355,7 @@
     if (chatEl()) return;
     var d = document.createElement('div');
     d.id = 'chatp'; d.className = 'chatp'; d.hidden = true;
-    d.innerHTML = '<div class="chh"><b>مساعد ذاكر</b><span>ذكاء اصطناعي · مش مصدر رسمي</span><button id="chx">' + IC.close + '</button></div><div class="chm" id="chm"></div><div class="chc" id="chc"></div><div class="chin"><button id="chimg" class="chimgb" aria-label="صورة">📷</button><input id="chin" type="text" maxlength="300" placeholder="اسأل أي حاجة في المذاكرة…"><button class="btn sm" id="chsend">ابعت</button><input id="chfile" type="file" accept="image/*" hidden></div>';
+    d.innerHTML = '<div class="chh"><b>زيكا</b><span>ذكاء اصطناعي · مش مصدر رسمي</span><button id="chx">' + IC.close + '</button></div><div class="chm" id="chm"></div><div class="chc" id="chc"></div><div class="chin"><button id="chimg" class="chimgb" aria-label="صورة">📷</button><input id="chin" type="text" maxlength="300" placeholder="اسأل أي حاجة في المذاكرة…"><button class="btn sm" id="chsend">ابعت</button><input id="chfile" type="file" accept="image/*" hidden></div>';
     document.body.appendChild(d);
     $('#chx').onclick = chatToggle;
     $('#chimg').onclick = function () { var f = $('#chfile'); if (f) f.click(); };
@@ -2368,7 +2368,7 @@
     CHAT.open = !CHAT.open;
     var p = chatEl(); p.hidden = !CHAT.open;
     if (CHAT.open && !CHAT.msgs.length) {
-      CHAT.msgs.push({ role: 'assistant', content: 'أنا معاك في المذاكرة. اسألني عن السؤال اللي قدامك، أو قول لي تعملي خطة الليلة، أو خلّيني أمتحنك.' });
+      CHAT.msgs.push({ role: 'assistant', content: 'أنا زيكا، مساعدك في ذاكر. اسألني عن السؤال اللي قدامك، أو قول لي تعملي خطة الليلة، أو خلّيني أمتحنك.' });
     }
     chatDraw();
     if (CHAT.open) { var i = $('#chin'); if (i) i.focus(); }
@@ -2776,7 +2776,7 @@
   }
   window.addEventListener('hashchange', route);
   (function () { var h = location.hash || ''; var m = h.match(/^#\/q\b/); if (m && /[#&?]id=/.test(h)) { location.replace('/old' + h); return; } })();
-  navEl.innerHTML = '<div><a href="#/" data-t="home">' + IC.home + 'الرئيسية</a><a href="#/subjects" data-t="subjects">' + IC.books + 'المواد</a><a href="#/sharh" data-t="sharh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>شرح</a><a href="#/tools" data-t="tools">' + IC.grid + 'أدوات</a><a href="#/me" data-t="me">' + IC.chart + 'تقدّمي</a></div>';
+  navEl.innerHTML = '<div><a href="#/" data-t="home">' + IC.home + 'الرئيسية</a><a href="#/subjects" data-t="subjects">' + IC.books + 'المواد</a><a href="#/sharh" data-t="sharh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>شرح</a><a href="#/chat" data-t="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12.5c0 3.6-3.6 6.5-8 6.5a9.6 9.6 0 0 1-2.6-.35L5 20.5l1-3.1A6.6 6.6 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z"/></svg>الشات</a><a href="#/tools" data-t="tools">' + IC.grid + 'أدوات</a><a href="#/me" data-t="me">' + IC.chart + 'تقدّمي</a></div>';
   try { themeApply(); } catch (e) {}
   window.__zk = { S: S, go: go };
   boot();
