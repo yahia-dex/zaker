@@ -17,7 +17,7 @@
     more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>'
   };
 
-  var ZK_BADGE = '/zika/badge-128.webp';
+  var ZK_BADGE = '/zika/head-128.webp';
   var ZK_POSE = '/zika/pose-192.webp';
   var S = {
     me: null, code: '', username: '', threads: [], unread: {}, blocked: [],
@@ -40,6 +40,82 @@
     var p = t.split(/\s+/);
     if (p.length === 1) return t.replace(/[^A-Za-z0-9\u0621-\u064A]/g, '').slice(0, 2).toUpperCase();
     return (p[0][0] || '') + (p[1] ? p[1][0] : '');
+  }
+  function avHue(u) {
+    var s = String(u || '?'), h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
+    return h;
+  }
+  function avBox(u, ver, name, cls) {
+    var k = cls ? ' ' + cls : '';
+    if (ver) return '<img class="cz-avt' + k + '" src="/api/av?u=' + encodeURIComponent(String(u || '').toLowerCase()) + '&v=' + ver + '" alt="" loading="lazy" decoding="async">';
+    return '<span class="cz-avt ini' + k + '" style="--h:' + avHue(u || name) + '">' + esc(initials(name || u)) + '</span>';
+  }
+  function avOther(t) {
+    var me = S.me && S.me.id;
+    return ((t && t.members) || []).filter(function (m) { return m.id !== me; })[0] || {};
+  }
+  function cropSquare(file) {
+    return new Promise(function (res, rej) {
+      if (!/^image\//.test(file.type || '')) return rej(new Error('type'));
+      if (file.size > 12 * 1024 * 1024) return rej(new Error('big'));
+      createImageBitmap(file).then(function (bmp) {
+        var s = Math.min(bmp.width, bmp.height);
+        var sx = (bmp.width - s) / 2, sy = (bmp.height - s) / 2;
+        var sides = [512, 384, 288], qs = [0.86, 0.72, 0.6, 0.48], si = 0;
+        var attempt = function () {
+          var side = sides[si];
+          var cv = document.createElement('canvas'); cv.width = cv.height = side;
+          cv.getContext('2d').drawImage(bmp, sx, sy, s, s, 0, 0, side, side);
+          var qi = 0;
+          var enc = function () {
+            cv.toBlob(function (b) {
+              if (!b) return rej(new Error('encode'));
+              if (b.size <= 200 * 1024 || qi >= qs.length - 1) {
+                if (b.size > 200 * 1024 && si < sides.length - 1) { si++; return attempt(); }
+                var fr = new FileReader();
+                fr.onload = function () { res({ d: String(fr.result), size: b.size }); };
+                fr.readAsDataURL(b);
+              } else { qi++; enc(); }
+            }, 'image/webp', qs[qi]);
+          };
+          enc();
+        };
+        attempt();
+      }).catch(rej);
+    });
+  }
+  function pickAvatar() {
+    var inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*';
+    inp.setAttribute('capture', 'user');
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0];
+      if (!f) return;
+      toast('بنظبط الصورة…');
+      cropSquare(f).then(function (out) {
+        return postJSON('/api/av/set', { d: out.d });
+      }).then(function (d) {
+        if (d && d.ok) { toast('الصورة اتغيرت'); return loadList().then(drawList); }
+        toast((d && d.message) || 'مش عارفين نحفظ الصورة.');
+      }).catch(function (e) {
+        toast(e && e.message === 'big' ? 'الصورة كبيرة جداً.' : 'مش عارفين نقرا الصورة دي، جرّب غيرها.');
+      });
+    };
+    inp.click();
+  }
+  function sheetAvatar() {
+    var ver = (S.me && S.me.av) || 0;
+    sheet('<h2>الصورة الشخصية</h2><div class="sub">بتظهر لصحابك في الشات والمجموعات.</div>' +
+      '<div class="cz-avprev" id="prev">' + avBox(S.username, ver, S.name || S.username, 'big') + '</div>' +
+      '<button class="go" id="pick">' + (ver ? 'غيّر الصورة' : 'اختار صورة') + '</button>' +
+      (ver ? '<button class="go danger" id="rm" style="background:var(--card);color:var(--pen);border:1px solid var(--line)">شيل الصورة</button>' : '') +
+      '<button class="cancel">إغلاق</button>', function (w, close) {
+      $('#pick', w).onclick = function () { close(); pickAvatar(); };
+      if ($('#rm', w)) $('#rm', w).onclick = function () {
+        postJSON('/api/av/del', {}).then(function () { close(); return loadList().then(drawList); }).catch(function () { close(); });
+      };
+    });
   }
   function timeOf(ts) {
     if (!ts) return '';
@@ -122,8 +198,9 @@
     var l = $('#czlist'); if (!l) return;
     var rows = S.threads.map(function (t) {
       var un = S.unread[t.id] || 0;
-      return '<li><button class="cz-row" data-th="' + esc(t.id) + '">' +
-        '<span class="cz-av' + (t.kind === 'group' ? ' grp' : '') + '">' + esc(initials(t.title)) + '</span>' +
+      var o = avOther(t);
+      var av = t.kind === 'group' ? avBox('', 0, t.title, 'grp') : avBox(o.h || '', o.av || 0, o.h || o.name || t.title, '');
+      return '<li><button class="cz-row" data-th="' + esc(t.id) + '">' + av +
         '<span class="m"><b>' + esc(showAt(t.title)) + '</b><span>' + esc(plain(t.last) || 'لسه مفيش رسايل') + '</span></span>' +
         '<span class="r">' + (t.lastAt ? '<time>' + esc(timeOf(t.lastAt)) + '</time>' : '') +
         (un ? '<span class="cz-dot">' + (un > 9 ? '9+' : un) + '</span>' : '') + '</span></button></li>';
@@ -133,15 +210,23 @@
       '<button class="cz-zika" id="czzika"><img class="zkav" src="' + ZK_BADGE + '" alt="زيكا" width="42" height="42">' +
       '<span class="t"><b>زيكا</b><span>مساعدك في المنهج · اسأل عن أي درس أو سؤال</span></span></button>' +
       '<div class="cz-acts"><button id="czgrp">' + IC.group + 'مجموعة جديدة</button><button id="czadd">' + IC.chat + 'أضف زميل</button></div>' +
-      '<div class="cz-code"><span class="grow"><span class="k">' + (S.username ? 'اسم المستخدم بتاعك · صحابك بيضيفوك بيه' : 'لسه مفيش اسم مستخدم') + '</span><br><b id="czcode"' + (S.username ? ' dir="ltr"' : '') + '>' + (S.username ? '@' + esc(S.username) : 'اختار اسمك') + '</b></span>' +
+      '<div class="cz-code">' + avBox(S.username, (S.me && S.me.av) || 0, S.username || S.name, 'me-av') +
+      '<span class="grow"><span class="k">' + (S.username ? 'اسم المستخدم بتاعك · صحابك بيضيفوك بيه' : 'لسه مفيش اسم مستخدم') + '</span><br><b id="czcode"' + (S.username ? ' dir="ltr"' : '') + '>' + (S.username ? '@' + esc(S.username) : 'اختار اسمك') + '</b></span>' +
       '<button class="cz-copy" id="czcopy">' + (S.username ? 'غيّر' : 'اختار') + '</button></div>' +
       (S.threads.length ? '<ul class="cz-list">' + rows + '</ul>' :
-        '<div class="cz-empty"><div class="cz-emptyart"><img src="' + ZK_POSE + '" alt="" width="118"></div><b>مفيش محادثات لسه</b>ابدأ بمجموعة، أو ابعت اسم المستخدم بتاعك لصاحبك وهو يضيفك.</div>');
+        '<div class="cz-wel"><img class="cz-welart" src="' + ZK_POSE + '" alt="زيكا" width="190">' +
+        '<h2>أهلاً بيك في الشات</h2>' +
+        '<p>زيكا معاك على طول، وأصحابك كمان. ابدأ مجموعة، أو ابعت اسم المستخدم بتاعك لصاحبك وهو يضيفك.</p>' +
+        '<div class="cz-welacts"><button class="pri" id="welgrp">مجموعة جديدة</button><button id="weladd">أضف زميل</button></div></div>');
     if ($('#czmust')) $('#czmust').onclick = function () { sheetUname(); };
     $('#czzika').onclick = function () { location.hash = '#/chat/zika'; };
     $('#czgrp').onclick = function () { if (!S.username) return sheetUname(); sheetGroup(); };
     $('#czadd').onclick = function () { if (!S.username) return sheetUname(); sheetAdd(); };
     $('#czcopy').onclick = function () { sheetUname(); };
+    if ($('#welgrp')) $('#welgrp').onclick = function () { if (!S.username) return sheetUname(); sheetGroup(); };
+    if ($('#weladd')) $('#weladd').onclick = function () { if (!S.username) return sheetUname(); sheetAdd(); };
+    var mav = $('.cz-code .me-av');
+    if (mav) { mav.style.cursor = 'pointer'; mav.onclick = function () { sheetAvatar(); }; }
     $$('.cz-row').forEach(function (b) { b.onclick = function () { location.hash = '#/chat/t/' + b.dataset.th; }; });
   }
   function copy(t) {
@@ -259,6 +344,10 @@
     var other = (S.members.filter(function (m) { return m.id !== S.me.id; })[0] || {});
     var html = '<h2>' + esc(t.kind === 'group' ? 'إدارة المجموعة' : 'المحادثة') + '</h2><div class="sub">' +
       esc(t.kind === 'group' ? 'انت الأدمن، تقدر تضيف ناس أو تسيب المجموعة.' : 'تقدر تحظر الطالب لو الكلام مش مناسب.') + '</div>';
+    if (t.kind === 'group') html += '<div class="cz-mlist">' + S.members.map(function (m) {
+      return '<div class="r">' + avBox(m.h || '', m.av || 0, m.h || m.name, 'sm') + '<b' + (m.h ? ' dir="ltr"' : '') + '>' + esc(m.h ? '@' + m.h : m.name) + '</b>' +
+        (m.role === 'admin' ? '<i>أدمن</i>' : '') + '</div>';
+    }).join('') + '</div>';
     if (t.kind === 'group' && isAdmin) html += '<button class="go" id="addm">أضف أعضاء</button>';
     if (t.kind === 'dm' && other.id) html += '<button class="go danger" id="blk" style="background:var(--card);color:var(--pen);border:1px solid var(--line)">احظر ' + esc(other.name || 'الطالب') + '</button>';
     html += '<button class="go danger" id="leave" style="background:var(--card);color:var(--pen);border:1px solid var(--line)">' + (t.kind === 'group' ? 'اسيب المجموعة' : 'امسح المحادثة من عندي') + '</button><button class="cancel">إغلاق</button>';
@@ -309,7 +398,7 @@
   /* ---------- thread ---------- */
   function openThread(id) {
     S.cur = id; S.msgs = []; S.members = []; S.thread = null;
-    mount('<div class="cz-top"><button class="cz-back" id="czback" aria-label="رجوع">' + IC.back + '</button>' +
+    mount('<div class="cz-top"><button class="cz-back" id="czback" aria-label="رجوع">' + IC.back + '</button><span class="cz-hav" id="czhav"></span>' +
       '<span style="flex:1;min-width:0"><h1 id="czttl">…</h1><span class="cz-sub" id="cztsub"></span></span>' +
       '<button class="cz-ico" id="czmenu" aria-label="خيارات">' + IC.more + '</button></div>' +
       '<div class="cz-thread" id="czthread"><div class="cz-empty">بنفتح المحادثة…</div></div>' +
@@ -347,6 +436,11 @@
       ttl.textContent = showAt(title) || 'محادثة';
       var sub = document.getElementById('cztsub');
       if (sub) sub.textContent = S.thread && S.thread.kind === 'group' ? S.members.length + ' أعضاء' : '';
+      var hav = document.getElementById('czhav');
+      if (hav) {
+        if (S.thread && S.thread.kind === 'group') hav.innerHTML = avBox('', 0, S.thread.title, 'grp');
+        else { var o2 = other; hav.innerHTML = avBox(o2.h || '', o2.av || 0, o2.h || o2.name || '', ''); }
+      }
     }
     if (!S.msgs.length) {
       t.innerHTML = '<div class="cz-empty"><b>' + esc(S.thread && S.thread.kind === 'group' ? 'المجموعة جاهزة' : 'ابعت أول رسالة') + '</b>' +
@@ -409,7 +503,7 @@
         '<div class="cz-bub">' + body + '</div><span class="tm">' + esc(timeOf(m.at)) + '</span></div></div>';
     }
     var label = m.h ? '@' + m.h : m.n;
-    var who = (!mine && S.thread && S.thread.kind === 'group') ? '<span class="who"' + (m.h ? ' dir="ltr"' : '') + '>' + esc(label) + '</span>' : '';
+    var who = (!mine && S.thread && S.thread.kind === 'group') ? '<span class="who"' + (m.h ? ' dir="ltr"' : '') + '>' + avBox(m.h || '', m.av || 0, m.h || m.n || label, 'xs') + esc(label) + '</span>' : '';
     return '<div class="' + cls + '">' + who + '<div class="cz-bub" data-mid="' + m.id + '">' + body + '</div><span class="tm">' + esc(timeOf(m.at)) + '</span></div>';
   }
   function markRead() {
