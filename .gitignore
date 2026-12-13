@@ -9,3 +9,6 @@ node_modules/
 
 # مخرجات البناء (بيتبني بـ node build.mjs، مش بيتكمّت)
 dist/
+node_modules/
+package.json
+package-lock.json

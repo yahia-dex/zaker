@@ -300,3 +300,173 @@ body.gate-full #app{max-width:none;padding:0}
 
 /* the entry screen owns the whole window: no desktop sidebar gutter */
 body.gate-full{padding-inline-start:0}
+
+/* the eye button sat 8px outside the field and, in RTL, that overflow
+   turned into a horizontal scrollbar inside the form */
+.g2-eye{left:0}
+.g2-form{overflow-x:hidden}
+.g2-sheet{overflow-x:clip}
+
+/* ============================================================
+   Round 6: printed stationery with light on it.
+   The sheet is a warm paper with fibre and a light falling from
+   the top-left; fields are resting wells that lift on focus; the
+   button is a solid object with weight and a press. Type gets a
+   calmer rhythm: wordmark, headline, count, title, fields, action.
+   ============================================================ */
+.g2-word{font-size:clamp(28px,4.4vh,36px);letter-spacing:1.5px;margin:0 auto clamp(8px,1.6vh,18px)}
+.g2-h{font-size:clamp(21px,3.2vh,30px);line-height:1.32;margin:0 auto clamp(6px,1.2vh,12px)}
+.g2-sub{font-size:clamp(13px,1.85vh,15px);letter-spacing:.1px}
+.g2-sub b{font-size:1.12em;letter-spacing:.5px}
+
+.g2-sheet{
+  background:linear-gradient(178deg,#FDFAF3 0%,#FAF4E8 48%,#F4ECDB 100%);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.95) inset,
+    0 -2px 0 rgba(31,42,42,.05) inset,
+    0 -16px 36px -26px rgba(6,26,24,.5),
+    0 -60px 90px -60px rgba(6,26,24,.42)}
+.g2-sheet:before{
+  background-image:radial-gradient(120% 72% at 12% -4%,rgba(255,255,255,.72),rgba(255,255,255,0) 62%);
+  background-size:auto;opacity:1;border-radius:inherit}
+.g2-sheet:after{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)' opacity='0.4'/%3E%3C/svg%3E");
+  background-size:160px 160px;opacity:.16;mix-blend-mode:multiply}
+
+.g2-title{font-size:clamp(19px,2.3vh,22px);letter-spacing:.2px;margin-bottom:clamp(10px,2vh,18px)}
+
+/* fields as resting wells */
+.g2-form{gap:clamp(8px,1.4vh,14px)}
+.g2-f{
+  background:rgba(31,42,42,.042);border:1px solid rgba(31,42,42,.10);border-radius:15px;
+  padding:9px 14px 10px;
+  box-shadow:0 1px 0 rgba(255,255,255,.6) inset;
+  transition:background 160ms var(--ease),border-color 160ms var(--ease),box-shadow 180ms var(--ease)}
+.g2-f>span{font-size:12px;letter-spacing:.2px;color:var(--soft);margin-bottom:1px}
+.g2-f input{font-size:17px;height:26px}
+.g2-f:after{display:none}
+.g2-f:focus-within{
+  background:#fff;border-color:rgba(31,95,91,.45);
+  box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 10px 24px -16px rgba(31,95,91,.55),0 0 0 3px rgba(31,95,91,.08)}
+.g2-f:focus-within>span{color:#1F5F5B}
+.g2-f.bad{background:rgba(210,69,47,.05);border-color:rgba(210,69,47,.45)}
+.g2-f.bad>span{color:var(--pen)}
+.g2-f.pw input{padding-left:34px}
+.g2-eye{left:6px;bottom:6px;width:34px;height:34px}
+.g2-nm{border:0;background:none;box-shadow:none}
+.g2-nm.on{max-height:130px;border:1px solid rgba(31,42,42,.10);background:rgba(31,42,42,.042);
+  box-shadow:0 1px 0 rgba(255,255,255,.6) inset;padding-top:9px;padding-bottom:10px}
+.g2-hint{font-size:11.5px;letter-spacing:.1px;margin-top:6px}
+
+/* the button as an object */
+.g2-go{
+  min-height:clamp(48px,6.6vh,58px);font-size:17.5px;letter-spacing:.2px;
+  background:linear-gradient(180deg,#2A7670 0%,#1E5D58 56%,#194E4A 100%);
+  border:1px solid rgba(12,48,45,.55);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.22) inset,
+    0 -2px 0 rgba(0,0,0,.16) inset,
+    0 12px 26px -16px rgba(12,48,45,.85);
+  transition:transform 90ms var(--ease),box-shadow 120ms var(--ease),opacity 140ms var(--ease)}
+.g2-go:active{transform:translateY(1px);
+  box-shadow:0 1px 0 rgba(255,255,255,.14) inset,0 -1px 0 rgba(0,0,0,.14) inset,0 6px 14px -12px rgba(12,48,45,.85)}
+.g2-switch{padding:clamp(12px,1.9vh,18px) 8px 2px;font-size:14.5px}
+
+:root[data-theme="dark"] .g2-sheet{
+  background:linear-gradient(178deg,#1E2E2B 0%,#182624 52%,#131F1E 100%);
+  box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 -16px 36px -26px rgba(0,0,0,.85),0 -60px 90px -60px rgba(0,0,0,.7)}
+:root[data-theme="dark"] .g2-sheet:before{
+  background-image:radial-gradient(120% 72% at 12% -4%,rgba(255,255,255,.07),rgba(255,255,255,0) 62%)}
+:root[data-theme="dark"] .g2-sheet:after{opacity:.10;mix-blend-mode:screen}
+:root[data-theme="dark"] .g2-f{background:rgba(242,237,224,.05);border-color:rgba(242,237,224,.10);
+  box-shadow:0 1px 0 rgba(255,255,255,.04) inset}
+:root[data-theme="dark"] .g2-f:focus-within{background:rgba(242,237,224,.10);border-color:rgba(79,195,184,.55);
+  box-shadow:0 10px 24px -16px rgba(0,0,0,.9),0 0 0 3px rgba(79,195,184,.10)}
+:root[data-theme="dark"] .g2-f:focus-within>span{color:#4FC3B8}
+:root[data-theme="dark"] .g2-f.bad{background:rgba(224,128,99,.10);border-color:rgba(224,128,99,.5)}
+:root[data-theme="dark"] .g2-nm{border:0;background:none;box-shadow:none}
+:root[data-theme="dark"] .g2-nm.on{background:rgba(242,237,224,.05);border:1px solid rgba(242,237,224,.10)}
+:root[data-theme="dark"] .g2-go{
+  background:linear-gradient(180deg,#5FD3C8 0%,#42B9AE 58%,#33A399 100%);color:#08201E;
+  border-color:rgba(0,0,0,.35);
+  box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 -2px 0 rgba(0,0,0,.18) inset,0 12px 26px -16px rgba(0,0,0,.9)}
+
+/* desktop: the brand panel gets weight and a watermark instead of empty air */
+@media (min-width:760px){
+  .g2-top{position:relative;overflow:hidden}
+  .g2-top:after{content:"ذاكر";position:absolute;left:-3%;bottom:-9%;pointer-events:none;
+    font-family:"Reem Kufi",Plex,sans-serif;font-size:clamp(150px,22vw,320px);line-height:.8;
+    color:rgba(251,246,234,.055);letter-spacing:0}
+  .g2-word{font-size:clamp(36px,3.6vw,58px);letter-spacing:2px}
+  .g2-h{font-size:clamp(30px,3.1vw,52px);line-height:1.28;max-width:12em}
+  .g2-sub{font-size:clamp(15px,1.25vw,19px)}
+  .g2-sheet{background:linear-gradient(178deg,#FDFAF3 0%,#FAF4E8 48%,#F4ECDB 100%)}
+}
+
+/* short screens: keep the wells but tighten them */
+@media (max-height:560px){
+  .g2-f{padding:6px 12px 7px}
+  .g2-f input{height:24px;font-size:16px}
+  .g2-f>span{font-size:11.5px}
+  .g2-go{min-height:44px}
+}
+
+/* wells take the paper's own warmth, not a grey tint */
+.g2-f{background:rgba(126,98,48,.055);border-color:rgba(31,42,42,.09);
+  box-shadow:0 1px 0 rgba(255,255,255,.55) inset,0 1px 2px rgba(31,42,42,.035) inset}
+.g2-nm.on{background:rgba(126,98,48,.055);border-color:rgba(31,42,42,.09)}
+
+/* the watermark reads as a print, fully on the sheet, not debris at the edge */
+@media (min-width:760px){
+  .g2-top:after{left:auto;right:clamp(36px,5vw,88px);bottom:clamp(24px,5vh,56px);
+    font-size:clamp(96px,10vw,168px);line-height:1;color:rgba(251,246,234,.07);text-align:left}
+  .g2-sheet{box-shadow:24px 0 70px -42px rgba(6,26,24,.75),0 0 0 1px rgba(31,42,42,.06)}
+  :root[data-theme="dark"] .g2-sheet{box-shadow:24px 0 70px -42px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.05)}
+}
+
+/* rhythm: the fields read as one group under the title, the action
+   sits at the foot of the sheet, and the air lives between them */
+.g2-form{justify-content:flex-start;gap:clamp(8px,1.2vh,12px)}
+.g2-title{margin-bottom:clamp(14px,3vh,30px)}
+.g2-go{margin-top:auto}
+.g2-switch{padding-top:clamp(14px,2.2vh,20px)}
+@media (min-width:760px){
+  .g2-go{margin-top:clamp(18px,2.8vh,28px)}
+  .g2-sheet{padding-bottom:clamp(28px,7vh,72px)}
+}
+
+/* the form reads as one block, optically centred in the sheet, with
+   the account links pinned to the foot; no single dead band */
+.g2-form{flex:0 1 auto;justify-content:flex-start}
+.g2-title{margin-top:auto}
+.g2-switch{margin-top:auto}
+.g2-go{margin-top:clamp(16px,2.4vh,24px)}
+@media (min-width:760px){
+  .g2-go{margin-top:clamp(16px,2.4vh,24px)}
+  .g2-sheet{padding-bottom:clamp(20px,4vh,44px)}
+}
+
+/* short screens: everything shrinks together so the form never scrolls */
+@media (max-height:560px){
+  .g2-form{flex:0 0 auto;overflow:visible;gap:6px}
+  .g2-title{margin-bottom:8px}
+  .g2-f{padding:5px 12px 6px}
+  .g2-f input{height:22px}
+  .g2-go{min-height:42px;margin-top:8px}
+  .g2-switch{padding-top:6px}
+  .g2-skip{padding-top:4px}
+  .g2-legal{margin-top:2px}
+}
+@media (max-height:560px){
+  .g2-sheet{padding-block:10px}
+  .g2-switch{padding-top:4px}
+  .g2-title{margin-bottom:6px}
+}
+@media (min-width:760px) and (max-height:560px){
+  .g2-sheet{padding-block:4px}
+  .g2-title{margin-bottom:4px}
+  .g2-go{min-height:40px}
+  .g2-switch{padding-top:2px}
+  .g2-legal{margin-top:0}
+}
