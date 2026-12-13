@@ -7,15 +7,42 @@
    ============================================================ */
 
 /* ---------- entry screen: teal panel over a paper sheet ---------- */
-.gate2{min-height:100vh;display:flex;flex-direction:column;background:#1F5F5B;color:#FBF6EA}
-.g2-top{padding:calc(52px + env(safe-area-inset-top)) 24px 60px;text-align:center}
+.gate2{position:relative;overflow-x:hidden;min-height:100vh;display:flex;flex-direction:column;color:#FBF6EA;
+  background:linear-gradient(168deg,#2C7670 0%,#1F5F5B 44%,#1A4E4A 100%)}
+.gate2:before{content:"";position:absolute;left:0;right:0;top:0;height:64%;pointer-events:none;
+  background:radial-gradient(92% 72% at 12% -8%,rgba(255,255,255,.17),rgba(255,255,255,0) 62%)}
+.g2-bg{position:absolute;left:0;right:0;pointer-events:none;will-change:transform}
+.g2-bg-teal{top:-16%;height:132%;
+  background-image:repeating-linear-gradient(180deg,rgba(255,255,255,.055) 0 1px,rgba(255,255,255,0) 1px 26px);
+  animation:g2Drift 26s linear infinite}
+.g2-breathe{position:absolute;inset:0;pointer-events:none;will-change:opacity;
+  background:radial-gradient(58% 42% at 82% 6%,rgba(200,162,74,.13),rgba(200,162,74,0) 62%);
+  animation:g2Breathe 15s ease-in-out infinite alternate}
+@keyframes g2Drift{from{transform:translate3d(0,-26px,0)}to{transform:translate3d(0,0,0)}}
+@keyframes g2DriftB{from{transform:translate3d(0,-34px,0)}to{transform:translate3d(0,0,0)}}
+@keyframes g2Breathe{from{opacity:.32}to{opacity:.85}}
+
+.g2-top{position:relative;z-index:1;padding:calc(52px + env(safe-area-inset-top)) 24px 60px;text-align:center}
 .g2-word{display:block;font-family:"Reem Kufi",Plex,sans-serif;font-size:34px;font-weight:700;color:#FBF6EA;letter-spacing:.5px;margin:0 auto 24px}
 .g2-h{font-family:"Reem Kufi",Plex,sans-serif;font-size:29px;line-height:1.4;color:#FBF6EA;margin:0 auto 10px;max-width:13em;font-weight:600}
 .g2-sub{font-size:14.5px;color:rgba(251,246,234,.74);margin:0}
-.g2-sub b{color:#C8A24A;font-weight:600}
-.g2-sheet{flex:1;margin-top:-30px;background:var(--paper);border-radius:28px 28px 0 0;padding:28px 22px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
-:root[data-theme="dark"] .gate2{background:#123C39}
-:root[data-theme="dark"] .g2-sheet{background:var(--card)}
+.g2-sub b{color:#C8A24A;font-weight:600;font-variant-numeric:tabular-nums}
+
+.g2-sheet{position:relative;overflow:hidden;z-index:1;flex:1;margin-top:-30px;background:var(--paper);
+  border-radius:28px 28px 0 0;border-top:1px solid rgba(31,42,42,.10);
+  box-shadow:0 -18px 42px -24px rgba(8,28,26,.8);
+  padding:28px 22px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.g2-sheet:before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:rgba(255,255,255,.55);z-index:2;pointer-events:none}
+.g2-sheet>*:not(.g2-bg){position:relative;z-index:1}
+.g2-bg-paper{top:-16%;height:132%;
+  background-image:repeating-linear-gradient(180deg,rgba(31,42,42,.038) 0 1px,rgba(31,42,42,0) 1px 34px);
+  animation:g2DriftB 34s linear infinite}
+:root[data-theme="dark"] .gate2{background:linear-gradient(168deg,#1C5450 0%,#123C39 46%,#0F3330 100%)}
+:root[data-theme="dark"] .g2-sheet{background:var(--card);box-shadow:0 -18px 42px -24px rgba(0,0,0,.9)}
+:root[data-theme="dark"] .g2-bg-paper{background-image:repeating-linear-gradient(180deg,rgba(242,237,224,.045) 0 1px,rgba(242,237,224,0) 1px 30px)}
+
+.g2-paused .g2-bg,.g2-paused .g2-breathe{animation-play-state:paused}
+.g2-nomotion .g2-bg,.g2-nomotion .g2-breathe{animation:none!important}
 
 .g2-title{font-family:"Reem Kufi",Plex,sans-serif;font-size:21px;text-align:center;margin:2px 0 18px;color:var(--ink);transition:opacity 140ms var(--ease)}
 .g2-google{display:flex;justify-content:center;min-height:44px}
@@ -54,8 +81,9 @@
 
 .g2-go{margin-top:16px;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;border-radius:16px;
   background:#1F5F5B;color:#FBF6EA;font-family:"Reem Kufi",Plex,sans-serif;font-size:17px;font-weight:700;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14);
   transition:transform 90ms var(--ease),opacity 140ms var(--ease)}
-:root[data-theme="dark"] .g2-go{background:#4FC3B8;color:#0E2E2B}
+:root[data-theme="dark"] .g2-go{background:#4FC3B8;color:#0E2E2B;box-shadow:none}
 .g2-go:active{transform:translateY(1px) scale(.995)}
 .g2-go.busy{opacity:.9}
 .g2-go .sp{border-color:rgba(251,246,234,.35);border-top-color:#FBF6EA}
@@ -70,21 +98,24 @@
 
 @keyframes g2Rise{from{transform:translateY(26px);opacity:0}to{transform:none;opacity:1}}
 @keyframes g2In{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
-.g2-top>*{animation:g2In .45s var(--ease) both}
-.g2-word{animation-delay:.02s}
-.g2-h{animation-delay:.09s}
-.g2-sub{animation-delay:.15s}
+@keyframes g2Mark{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes g2Head{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.g2-word{animation:g2Mark .7s cubic-bezier(.2,.8,.2,1) both}
+.g2-h{animation:g2Head .62s cubic-bezier(.2,.8,.2,1) .1s both}
+.g2-sub{animation:g2In .5s var(--ease) .2s both}
 .g2-sheet{animation:g2Rise .52s cubic-bezier(.22,.9,.24,1) .08s both}
 .g2-title,.g2-form>*,.g2-switch{animation:g2In .4s var(--ease) both}
-.g2-title{animation-delay:.22s}
-.g2-form>*:nth-child(1){animation-delay:.28s}
-.g2-form>*:nth-child(2){animation-delay:.33s}
-.g2-form>*:nth-child(3){animation-delay:.38s}
-.g2-form>*:nth-child(4){animation-delay:.43s}
-.g2-form>*:nth-child(5){animation-delay:.46s}
-.g2-form>*:nth-child(6){animation-delay:.49s}
-.g2-switch{animation-delay:.54s}
+.g2-title{animation-delay:.24s}
+.g2-form>*:nth-child(1){animation-delay:.3s}
+.g2-form>*:nth-child(2){animation-delay:.35s}
+.g2-form>*:nth-child(3){animation-delay:.4s}
+.g2-form>*:nth-child(4){animation-delay:.45s}
+.g2-form>*:nth-child(5){animation-delay:.48s}
+.g2-form>*:nth-child(6){animation-delay:.51s}
+.g2-switch{animation-delay:.56s}
+
 @media (prefers-reduced-motion:reduce){
+  .g2-bg,.g2-breathe{animation:none!important}
   .gate2 *{animation:none!important}
   .g2-form,.g2-nm,.g2-f:after,.g2-title{transition:none}
 }

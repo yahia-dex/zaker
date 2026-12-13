@@ -915,21 +915,50 @@
     };
   }
 
+  var G2_WATCH = 0;
+  function g2MotionWatch() {
+    if (G2_WATCH) return;
+    G2_WATCH = 1;
+    document.addEventListener('visibilitychange', function () {
+      document.documentElement.classList.toggle('g2-paused', !!document.hidden);
+    });
+  }
+  function g2Count(el, to, reduce) {
+    if (!el) return;
+    if (reduce) { el.textContent = String(to); return; }
+    var t0 = 0, dur = 950;
+    function step(ts) {
+      if (!t0) t0 = ts;
+      var p = Math.min(1, (ts - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = String(Math.round(to * e));
+      if (p < 1) requestAnimationFrame(step);
+    }
+    el.textContent = '0';
+    requestAnimationFrame(step);
+  }
+
   function vWelcome() {
     var wv = /; wv\)|\bwv\b/.test(navigator.userAgent) || /ZakerApp/i.test(navigator.userAgent);
+    var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    document.documentElement.classList.toggle('g2-nomotion', reduce);
+    g2MotionWatch();
     render('<div class="gate2">' +
+      '<div class="g2-bg g2-bg-teal" aria-hidden="true"></div>' +
+      '<div class="g2-breathe" aria-hidden="true"></div>' +
       '<div class="g2-top">' +
       '<span class="g2-word">ذاكر</span>' +
       '<h1 class="g2-h">ذاكر من الامتحانات نفسها</h1>' +
-      '<p class="g2-sub"><b>11930</b> سؤال حقيقي بالسنة والدرس</p>' +
+      '<p class="g2-sub"><b id="g2num">11930</b> سؤال حقيقي بالسنة والدرس</p>' +
       '</div>' +
-      '<div class="g2-sheet">' + authMarkup('up') +
+      '<div class="g2-sheet">' +
+      '<div class="g2-bg g2-bg-paper" aria-hidden="true"></div>' + authMarkup('up') +
       '<button class="g2-skip" id="gs" type="button">كمّل كضيف، من غير حساب</button>' +
       '<div class="g2-legal">بالمتابعة أنت موافق على <a href="/privacy.html">سياسة الخصوصية</a></div>' +
       '</div></div>', { noNav: true });
     bindAuth(app, 'up', function (u) {
       afterAuth(u).then(function () { toast('أهلاً ' + (u.name || '')); go('#/'); route(); });
     });
+    g2Count($('#g2num'), 11930, reduce);
     if (!wv) mountGoogle('gbtn', 'amsg');
     var gs = $('#gs');
     if (gs) gs.onclick = function () { S.seen = 1; S.guest = 1; S.owner = S.owner || ''; saveLocal(); go('#/'); route(); };
