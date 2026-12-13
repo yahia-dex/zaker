@@ -400,6 +400,20 @@ async function delPost({ request, env }) {
     db.prepare("DELETE FROM creds WHERE user_id = ?").bind(u),
     db.prepare("DELETE FROM users WHERE id = ?").bind(u)
   ]);
+  try {
+    await chatEnsure(db);
+    await db.batch([
+      db.prepare("DELETE FROM chat_members WHERE user_id = ?").bind(u),
+      db.prepare("DELETE FROM chat_msgs WHERE user_id = ?").bind(u),
+      db.prepare("DELETE FROM chat_files WHERE user_id = ?").bind(u),
+      db.prepare("DELETE FROM chat_blocks WHERE user_id = ? OR blocked = ?").bind(u, u),
+      db.prepare("DELETE FROM chat_codes WHERE user_id = ?").bind(u),
+      db.prepare("DELETE FROM unames WHERE user_id = ?").bind(u),
+      db.prepare("DELETE FROM chat_msgs WHERE thread_id NOT IN (SELECT id FROM chat_threads)"),
+      db.prepare("DELETE FROM chat_files WHERE thread_id NOT IN (SELECT id FROM chat_threads)"),
+      db.prepare("DELETE FROM chat_threads WHERE id NOT IN (SELECT DISTINCT thread_id FROM chat_members)")
+    ]);
+  } catch (e) {}
   return json({ ok: true }, { headers: { "Set-Cookie": clearCookie() } });
 }
 __name(delPost, "delPost");
@@ -780,25 +794,22 @@ async function meGet({ request, env }) {
   if (!user)
     return json({ user: null }, { headers: { "Set-Cookie": clearCookie() } });
   await ensureProgress(db);
-  await ensureUnames(db);
-  const [stat, bySub, days, mis, exams, flags, un] = await Promise.all([
+  const uname = await unameOf(db, user.id);
+  const [stat, bySub, days, mis, exams, flags] = await Promise.all([
     db.prepare("SELECT COUNT(*) AS n, SUM(ok) AS ok FROM qstate WHERE user_id = ?").bind(user.id).first(),
     db.prepare("SELECT subject, COUNT(*) AS n, SUM(ok) AS ok FROM qstate WHERE user_id = ? AND subject != '' GROUP BY subject ORDER BY n DESC LIMIT 40").bind(user.id).all(),
     db.prepare("SELECT day FROM streak_days WHERE user_id = ? ORDER BY day DESC LIMIT 400").bind(user.id).all(),
     db.prepare("SELECT COUNT(*) AS n FROM mistakes WHERE user_id = ? AND fixed = 0").bind(user.id).first(),
     db.prepare("SELECT subject, total, correct, seconds, ts FROM exams WHERE user_id = ? ORDER BY ts DESC LIMIT 8").bind(user.id).all(),
-    db.prepare("SELECT reset_at FROM pflags WHERE user_id = ?").bind(user.id).first(),
-    db.prepare("SELECT uname, set_at FROM unames WHERE user_id = ?").bind(user.id).first()
+    db.prepare("SELECT reset_at FROM pflags WHERE user_id = ?").bind(user.id).first()
   ]);
   const dayList = (days.results || []).map((r) => r.day);
   const answered = (stat && stat.n) || 0;
   const correct = (stat && stat.ok) || 0;
-  user.username = un ? un.uname : "";
+  user.username = uname;
   return json({
     user,
-    username: un ? un.uname : "",
-    unameSetAt: un ? un.set_at : 0,
-    unameLockDays: UNAME_LOCK_DAYS,
+    username: uname,
     stats: {
       answered,
       correct,
@@ -1662,7 +1673,7 @@ __name(chatPost, "chatPost");
 
 // _middleware.js
 var CACHED = /^\/api\/(lessons|questions|mixed|pastcounts|subjcounts)$/;
-var CACHE_V = "v232";
+var CACHE_V = "v212";
 async function onRequest(ctx) {
   const req = ctx.request, u = new URL(req.url);
   if (req.method !== "GET" || !CACHED.test(u.pathname))
@@ -1777,85 +1788,622 @@ async function newsPost({ request, env }) {
 }
 __name(newsPost, "newsPost");
 
-// api/username.js — the student's handle: unique, case-insensitive, 30-day change lock
-var UNAME_READY = false;
-async function ensureUnames(db) {
-  if (UNAME_READY)
-    return;
-  await db.batch([
-    db.prepare("CREATE TABLE IF NOT EXISTS unames (user_id TEXT PRIMARY KEY, uname TEXT NOT NULL, uname_lc TEXT NOT NULL, set_at INTEGER NOT NULL DEFAULT 0)"),
-    db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS unames_lc ON unames (uname_lc)")
-  ]);
-  UNAME_READY = true;
+/* ============================================================
+   chat + زيكا (14 Dec 2026)
+   Student to student chat, groups, images and files, and the AI
+   assistant. Everything hangs off the same session cookie and the
+   same Turso DB as the rest of the app. Tables are created on the
+   first call (chatEnsure), so no manual migration is needed.
+   ============================================================ */
+
+var CHAT_READY = false;
+var CHAT_DDL = [
+  "CREATE TABLE IF NOT EXISTS chat_threads (id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT, dm_key TEXT, created_by TEXT, created_at INTEGER, last_at INTEGER DEFAULT 0, last_text TEXT DEFAULT '', last_user TEXT DEFAULT '')",
+  "CREATE TABLE IF NOT EXISTS chat_members (thread_id TEXT NOT NULL, user_id TEXT NOT NULL, role TEXT DEFAULT 'member', joined_at INTEGER, last_read INTEGER DEFAULT 0, PRIMARY KEY (thread_id, user_id))",
+  "CREATE TABLE IF NOT EXISTS chat_msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id TEXT NOT NULL, user_id TEXT NOT NULL, body TEXT, kind TEXT DEFAULT 'text', file_id TEXT, created_at INTEGER)",
+  "CREATE TABLE IF NOT EXISTS chat_files (id TEXT PRIMARY KEY, thread_id TEXT, user_id TEXT, name TEXT, mime TEXT, size INTEGER, data BLOB, created_at INTEGER)",
+  "CREATE TABLE IF NOT EXISTS chat_blocks (user_id TEXT NOT NULL, blocked TEXT NOT NULL, at INTEGER, PRIMARY KEY (user_id, blocked))",
+  "CREATE TABLE IF NOT EXISTS chat_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id TEXT, msg_id INTEGER, reporter TEXT, target TEXT, reason TEXT, snapshot TEXT, created_at INTEGER, state TEXT DEFAULT 'open')",
+  "CREATE TABLE IF NOT EXISTS chat_codes (user_id TEXT PRIMARY KEY, code TEXT UNIQUE)",
+  "CREATE TABLE IF NOT EXISTS chat_rl (k TEXT NOT NULL, win INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (k, win))",
+  "CREATE TABLE IF NOT EXISTS unames (user_id TEXT PRIMARY KEY, uname TEXT NOT NULL, uname_lc TEXT NOT NULL UNIQUE, set_at INTEGER, changes INTEGER NOT NULL DEFAULT 0)",
+  "CREATE INDEX IF NOT EXISTS idx_chat_msgs_thread ON chat_msgs(thread_id, id)",
+  "CREATE INDEX IF NOT EXISTS idx_chat_members_user ON chat_members(user_id)"
+];
+async function chatEnsure(db) {
+  if (CHAT_READY) return;
+  await db.batch(CHAT_DDL.map(function (s) { return db.prepare(s); }));
+  CHAT_READY = true;
 }
-__name(ensureUnames, "ensureUnames");
-var UNAME_RESERVED = new Set(["zaker", "zika", "admin", "administrator", "support", "help", "helpdesk", "teacher", "moderator", "official", "root", "system", "instinct", "owner", "staff", "security", "team", "info", "contact", "api", "www", "mail", "null", "undefined", "user", "test", "mod", "zaker_eg", "zakereg"]);
-var UNAME_LOCK_DAYS = 30;
-function unameProblem(raw) {
-  const u = String(raw == null ? "" : raw).trim();
-  if (u.length < 3 || u.length > 20)
-    return "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0644\u0627\u0632\u0645 \u0645\u0646 \u0663 \u0644\u0640 \u0662\u0660 \u062d\u0631\u0641";
-  if (!/^[A-Za-z]/.test(u))
-    return "\u0644\u0627\u0632\u0645 \u064a\u0628\u062f\u0623 \u0628\u062d\u0631\u0641";
-  if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(u))
-    return "\u0645\u0633\u0645\u0648\u062d \u062d\u0631\u0648\u0641 \u0625\u0646\u062c\u0644\u064a\u0632\u064a \u0648\u0623\u0631\u0642\u0627\u0645 \u0648 _ \u0628\u0633";
-  if (UNAME_RESERVED.has(u.toLowerCase()))
-    return "\u0627\u0644\u0627\u0633\u0645 \u062f\u0647 \u0645\u062d\u062c\u0648\u0632\u060c \u0627\u062e\u062a\u0627\u0631 \u063a\u064a\u0631\u0647";
+function chatId() {
+  return "c-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+var CHAT_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function chatCode() {
+  var b = crypto.getRandomValues(new Uint8Array(5)), s = "";
+  for (var i = 0; i < 5; i++) s += CHAT_ALPHABET[b[i] % CHAT_ALPHABET.length];
+  return "ZK-" + s;
+}
+function chatNormCode(v) {
+  var c = String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (c.length === 7 && c.indexOf("ZK") === 0) c = c.slice(2);
+  return c;
+}
+function chatNow() { return Math.floor(Date.now() / 1e3); }
+
+/* ---------- usernames: the identity students share ---------- */
+var UNAME_RE = /^[a-z][a-z0-9_]{2,19}$/;
+var UNAME_RESERVED = ["zaker", "zika", "admin", "administrator", "support", "help", "instinct", "teacher", "moderator", "zakerteam", "official", "root", "null", "undefined"];
+function unameNorm(v) { return String(v || "").trim().replace(/^@+/, "").toLowerCase(); }
+function unameProblem(v) {
+  var lc = unameNorm(v);
+  if (!lc) return "اكتب اسم المستخدم.";
+  if (lc.length < 3) return "الاسم قصير، ٣ حروف على الأقل.";
+  if (lc.length > 20) return "الاسم طويل، ٢٠ حرف كتير.";
+  if (!/^[a-z]/.test(lc)) return "لازم يبدأ بحرف إنجليزي.";
+  if (!UNAME_RE.test(lc)) return "حروف إنجليزي وأرقام و _ بس.";
+  if (UNAME_RESERVED.indexOf(lc) >= 0) return "الاسم ده محجوز.";
   return "";
 }
-__name(unameProblem, "unameProblem");
-async function unameCheckGet({ request, env }) {
-  const url = new URL(request.url);
-  const u = String(url.searchParams.get("u") || "").trim();
-  const bad = unameProblem(u);
-  if (bad)
-    return json({ ok: true, available: false, reason: bad });
-  const db = env.DB;
-  await ensureUnames(db);
-  const row = await db.prepare("SELECT user_id FROM unames WHERE uname_lc = ?").bind(u.toLowerCase()).first();
-  if (row)
-    return json({ ok: true, available: false, reason: "\u0627\u0644\u0627\u0633\u0645 \u062f\u0647 \u0645\u0623\u062e\u0648\u0630\u060c \u062c\u0631\u0651\u0628 \u063a\u064a\u0631\u0647" });
-  return json({ ok: true, available: true, reason: "" });
-}
-__name(unameCheckGet, "unameCheckGet");
-async function unamePost({ request, env }) {
-  const s = await readSession(request, env.SESSION_SECRET);
-  if (!s)
-    return json({ error: "unauthorized", message: "\u0627\u062f\u062e\u0644 \u0627\u0644\u062d\u0633\u0627\u0628 \u0627\u0644\u0623\u0648\u0644" }, { status: 401 });
-  let body;
+async function unameOf(db, uid) {
   try {
-    body = await request.json();
-  } catch {
-    return json({ error: "bad_json" }, { status: 400 });
+    var r = await db.prepare("SELECT uname FROM unames WHERE user_id = ?").bind(uid).first();
+    return r ? r.uname : "";
+  } catch (e) { return ""; }
+}
+async function unameLookup(db, v) {
+  var raw = String(v || "").trim().replace(/^@+/, "");
+  if (!raw) return null;
+  var lc = raw.toLowerCase();
+  if (UNAME_RE.test(lc)) {
+    var r = await db.prepare("SELECT u.user_id, u.uname, us.name FROM unames u LEFT JOIN users us ON us.id = u.user_id WHERE u.uname_lc = ?").bind(lc).first();
+    if (r) return { id: r.user_id, name: r.name || "طالب", uname: r.uname };
   }
-  const raw = String(body.username || "").trim();
-  const bad = unameProblem(raw);
-  if (bad)
-    return json({ error: "bad_username", message: bad }, { status: 400 });
-  const uname = raw.toLowerCase();
-  const db = env.DB;
-  await ensureUnames(db);
-  const now = Math.floor(Date.now() / 1e3);
-  const mine = await db.prepare("SELECT uname, set_at FROM unames WHERE user_id = ?").bind(s.uid).first();
-  if (mine && mine.uname === uname)
-    return json({ ok: true, username: uname });
-  if (mine) {
-    const free = (mine.set_at || 0) + UNAME_LOCK_DAYS * 86400;
-    if (now < free) {
-      const left = Math.max(1, Math.ceil((free - now) / 86400));
-      return json({ error: "uname_locked", message: "\u0645\u0645\u0643\u0646 \u062a\u063a\u064a\u0651\u0631 \u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0645\u0631\u0651\u0629 \u0643\u0644 \u0663\u0660 \u064a\u0648\u0645\u060c \u0641\u0627\u0636\u0644 " + left + " \u064a\u0648\u0645." }, { status: 429 });
+  var legacy = await chatUserByCode(db, raw);
+  if (legacy) return { id: legacy.id, name: legacy.name || "طالب", uname: await unameOf(db, legacy.id) };
+  return null;
+}
+
+async function chatMe(request, env) {
+  var s = await readSession(request, env.SESSION_SECRET);
+  if (!s || !s.uid) return null;
+  var u = await env.DB.prepare("SELECT id, name, email FROM users WHERE id = ?").bind(s.uid).first();
+  return u || null;
+}
+async function chatMyCode(db, user) {
+  var r = await db.prepare("SELECT code FROM chat_codes WHERE user_id = ?").bind(user.id).first();
+  if (r && r.code) return r.code;
+  for (var i = 0; i < 8; i++) {
+    var c = chatCode();
+    try {
+      await db.prepare("INSERT INTO chat_codes (user_id, code) VALUES (?, ?)").bind(user.id, c).run();
+      return c;
+    } catch (e) { /* code taken, try another */ }
+  }
+  return "";
+}
+async function chatUserByCode(db, code) {
+  var c = chatNormCode(code);
+  if (c.length < 4) return null;
+  var row = await db.prepare("SELECT user_id FROM chat_codes WHERE code = ?").bind("ZK-" + c).first();
+  if (!row) return null;
+  return await db.prepare("SELECT id, name FROM users WHERE id = ?").bind(row.user_id).first();
+}
+async function chatIsMember(db, threadId, uid) {
+  var r = await db.prepare("SELECT role FROM chat_members WHERE thread_id = ? AND user_id = ?").bind(threadId, uid).first();
+  return r || null;
+}
+async function chatRate(db, k, winSec, max) {
+  var win = Math.floor(chatNow() / winSec);
+  var row = await db.prepare("SELECT n FROM chat_rl WHERE k = ? AND win = ?").bind(k, win).first();
+  if (row && row.n >= max) return false;
+  await db.prepare("INSERT INTO chat_rl (k, win, n) VALUES (?, ?, 1) ON CONFLICT(k, win) DO UPDATE SET n = n + 1").bind(k, win).run();
+  return true;
+}
+var CHAT_BAD = ["غبي", "غبيه", "حمار", "حماره", "كلب", "كلبه", "حقير", "تافه", "زباله", "قذر", "وسخ", "شرموط", "عرص", "خول", "متناك", "لبوه", "عاهر", "طيز", "نيك", "زبي", "طز", "خرا", "كس"];
+var CHAT_BAD_RE = new RegExp("(?:^|[^\\u0621-\\u064A])(?:" + CHAT_BAD.join("|") + ")(?![\\u0621-\\u064A])");
+function chatNorm(t) {
+  return String(t || "").toLowerCase()
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+    .replace(/[\u0623\u0625\u0622]/g, "\u0627")
+    .replace(/\u0649/g, "\u064A")
+    .replace(/\u0629/g, "\u0647");
+}
+function chatOkText(t) { return !CHAT_BAD_RE.test(chatNorm(t)); }
+var CHAT_IMG_RE = /^image\/(png|jpe?g|webp|gif)$/;
+var CHAT_FILE_RE = /^(application\/pdf|application\/zip|application\/x-zip-compressed|application\/msword|application\/vnd\.ms-powerpoint|application\/vnd\.ms-excel|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|presentationml\.presentation|spreadsheetml\.sheet)|text\/plain)$/;
+var CHAT_MAX_B64 = 2600000;
+
+function chatMsgOut(r) {
+  var o = {
+    id: r.id,
+    t: r.thread_id,
+    u: r.user_id,
+    n: r.user_id === "zika" ? "زيكا" : (r.name || "طالب"),
+    h: r.user_id === "zika" ? "" : (r.uname || ""),
+    b: r.body || "",
+    k: r.kind || "text",
+    at: r.created_at
+  };
+  if (r.file_id) o.f = { id: r.file_id, name: r.fname || "", mime: r.fmime || "", size: r.fsize || 0 };
+  return o;
+}
+var CHAT_SELECT = "SELECT m.id, m.thread_id, m.user_id, m.body, m.kind, m.file_id, m.created_at, u.name AS name, un.uname AS uname, f.name AS fname, f.mime AS fmime, f.size AS fsize FROM chat_msgs m LEFT JOIN users u ON u.id = m.user_id LEFT JOIN unames un ON un.user_id = m.user_id LEFT JOIN chat_files f ON f.id = m.file_id ";
+
+async function chatListGet({ request, env }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  var db = env.DB;
+  var code = await chatMyCode(db, me);
+  var th = await db.prepare(
+    "SELECT t.id, t.kind, t.title, t.last_at, t.last_text, t.last_user, t.created_by, cm.role, cm.last_read FROM chat_threads t JOIN chat_members cm ON cm.thread_id = t.id WHERE cm.user_id = ? ORDER BY t.last_at DESC LIMIT 60"
+  ).bind(me.id).all();
+  var rows = th.results || [];
+  var ids = rows.map(function (r) { return r.id; });
+  var members = [];
+  var unread = {};
+  if (ids.length) {
+    var qs = ids.map(function () { return "?"; }).join(",");
+    var mr = await db.prepare("SELECT cm.thread_id, cm.user_id, u.name, un.uname FROM chat_members cm LEFT JOIN users u ON u.id = cm.user_id LEFT JOIN unames un ON un.user_id = cm.user_id WHERE cm.thread_id IN (" + qs + ")").bind.apply(null, ids).all();
+    members = mr.results || [];
+    var ur = await db.prepare("SELECT m.thread_id, COUNT(*) AS n FROM chat_msgs m JOIN chat_members cm ON cm.thread_id = m.thread_id AND cm.user_id = ? WHERE m.id > cm.last_read AND cm.thread_id IN (" + qs + ") GROUP BY m.thread_id").bind.apply(null, [me.id].concat(ids)).all();
+    (ur.results || []).forEach(function (r) { unread[r.thread_id] = r.n; });
+  }
+  var out = rows.map(function (r) {
+    var mem = members.filter(function (m) { return m.thread_id === r.id; });
+    var title = r.kind === "group" ? (r.title || "مجموعة") : (function () {
+      var o = mem.filter(function (m) { return m.user_id !== me.id; })[0];
+      return o ? (o.uname ? "@" + o.uname : (o.name || "طالب")) : "محادثة";
+    })();
+    return {
+      id: r.id, kind: r.kind, title: title, role: r.role,
+      members: mem.map(function (m) { return { id: m.user_id, name: m.name || "طالب", h: m.uname || "" }; }),
+      last: r.last_text || "", lastAt: r.last_at || 0, lastUser: r.last_user || "",
+      unread: unread[r.id] || 0
+    };
+  });
+  var blocks = await db.prepare("SELECT blocked FROM chat_blocks WHERE user_id = ?").bind(me.id).all();
+  return json({
+    me: { id: me.id, name: me.name || "طالب", code: code, username: await unameOf(db, me.id) },
+    threads: out,
+    blocked: (blocks.results || []).map(function (r) { return r.blocked; })
+  });
+}
+
+async function chatThreadPost({ request, env, waitUntil }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  var db = env.DB;
+  var body = {};
+  try { body = await request.json(); } catch (e) { body = {}; }
+  var kind = body.kind === "group" ? "group" : "dm";
+  if (kind === "dm") {
+    if (!(await chatRate(db, "nt:" + me.id, 3600, 30))) return json({ error: "slow_down", message: "هدّي شوية وابعت تاني بعد شويّة." }, { status: 429 });
+    var other = await unameLookup(db, body.user || body.code);
+    if (!other) return json({ error: "no_user", message: "مفيش طالب باسم المستخدم ده. راجع الاسم مع صاحبك." }, { status: 404 });
+    if (other.id === me.id) return json({ error: "self", message: "ده اسمك انت." }, { status: 400 });
+    var blk = await db.prepare("SELECT 1 AS x FROM chat_blocks WHERE (user_id = ? AND blocked = ?) OR (user_id = ? AND blocked = ?)").bind(me.id, other.id, other.id, me.id).first();
+    if (blk) return json({ error: "blocked", message: "مش ممكن تبدأ محادثة مع الطالب ده." }, { status: 403 });
+    var key = [me.id, other.id].sort().join("|");
+    var ex = await db.prepare("SELECT id FROM chat_threads WHERE dm_key = ?").bind(key).first();
+    if (ex) {
+      var m0 = await chatIsMember(db, ex.id, me.id);
+      if (!m0) await db.prepare("INSERT OR IGNORE INTO chat_members (thread_id, user_id, role, joined_at, last_read) VALUES (?, ?, 'member', ?, 0)").bind(ex.id, me.id, chatNow()).run();
+      return json({ id: ex.id, kind: "dm" });
+    }
+    var tid = chatId(), now = chatNow();
+    await db.batch([
+      db.prepare("INSERT INTO chat_threads (id, kind, title, dm_key, created_by, created_at, last_at, last_text, last_user) VALUES (?, 'dm', '', ?, ?, ?, 0, '', '')").bind(tid, key, me.id, now),
+      db.prepare("INSERT INTO chat_members (thread_id, user_id, role, joined_at, last_read) VALUES (?, ?, 'member', ?, 0)").bind(tid, me.id, now),
+      db.prepare("INSERT INTO chat_members (thread_id, user_id, role, joined_at, last_read) VALUES (?, ?, 'member', ?, 0)").bind(tid, other.id, now)
+    ]);
+    return json({ id: tid, kind: "dm" });
+  }
+  if (!(await chatRate(db, "ng:" + me.id, 86400, 8))) return json({ error: "slow_down", message: "عملت مجموعات كتير النهاردة، جرّب بكرة." }, { status: 429 });
+  var title = String(body.title || "").trim().slice(0, 60);
+  if (title.length < 2) return json({ error: "bad_title", message: "اكتب اسم للمجموعة." }, { status: 400 });
+  if (!chatOkText(title)) return json({ error: "bad_words", message: "الاسم فيه كلام مش مسموح." }, { status: 400 });
+  var codes = Array.isArray(body.members) ? body.members.slice(0, 20) : [];
+  var people = [];
+  for (var i = 0; i < codes.length; i++) {
+    var p = await unameLookup(db, codes[i]);
+    if (p && p.id !== me.id && !people.some(function (x) { return x.id === p.id; })) people.push(p);
+  }
+  if (!people.length) return json({ error: "no_members", message: "ضيف طالب واحد على الأقل باسم المستخدم بتاعه." }, { status: 400 });
+  var tid2 = chatId(), now2 = chatNow();
+  var stmts = [db.prepare("INSERT INTO chat_threads (id, kind, title, dm_key, created_by, created_at, last_at, last_text, last_user) VALUES (?, 'group', ?, '', ?, ?, 0, '', '')").bind(tid2, title, me.id, now2),
+    db.prepare("INSERT INTO chat_members (thread_id, user_id, role, joined_at, last_read) VALUES (?, ?, 'admin', ?, 0)").bind(tid2, me.id, now2)];
+  people.forEach(function (p) {
+    stmts.push(db.prepare("INSERT INTO chat_members (thread_id, user_id, role, joined_at, last_read) VALUES (?, ?, 'member', ?, 0)").bind(tid2, p.id, now2));
+  });
+  await db.batch(stmts);
+  return json({ id: tid2, kind: "group", added: people.length });
+}
+
+async function chatMsgsGet({ request, env }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  var db = env.DB, u = new URL(request.url);
+  var tid = String(u.searchParams.get("thread") || "");
+  var mem = await chatIsMember(db, tid, me.id);
+  if (!mem) return json({ error: "not_member" }, { status: 403 });
+  var before = parseInt(u.searchParams.get("before") || "0", 10) || 0;
+  var after = parseInt(u.searchParams.get("after") || "0", 10) || 0;
+  var th = await db.prepare("SELECT id, kind, title, created_by FROM chat_threads WHERE id = ?").bind(tid).first();
+  var rows;
+  if (before) {
+    rows = await db.prepare(CHAT_SELECT + "WHERE m.thread_id = ? AND m.id < ? ORDER BY m.id DESC LIMIT 40").bind(tid, before).all();
+  } else {
+    rows = await db.prepare(CHAT_SELECT + "WHERE m.thread_id = ? AND m.id > ? ORDER BY m.id DESC LIMIT 40").bind(tid, after).all();
+  }
+  var list = (rows.results || []).map(chatMsgOut).reverse();
+  var mems = await db.prepare("SELECT cm.user_id, cm.role, u.name, un.uname FROM chat_members cm LEFT JOIN users u ON u.id = cm.user_id LEFT JOIN unames un ON un.user_id = cm.user_id WHERE cm.thread_id = ?").bind(tid).all();
+  return json({ thread: { id: tid, kind: th ? th.kind : "dm", title: th ? (th.title || "") : "", createdBy: th ? th.created_by : "", role: mem.role }, members: (mems.results || []).map(function (r) { return { id: r.user_id, name: r.name || "طالب", h: r.uname || "", role: r.role }; }), msgs: list, me: me.id, myName: await unameOf(db, me.id) });
+}
+
+async function chatSendPost({ request, env, waitUntil }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  var db = env.DB;
+  var body = {};
+  try { body = await request.json(); } catch (e) { body = {}; }
+  var tid = String(body.thread || "");
+  var mem = await chatIsMember(db, tid, me.id);
+  if (!mem) return json({ error: "not_member" }, { status: 403 });
+  var th0 = await db.prepare("SELECT kind FROM chat_threads WHERE id = ?").bind(tid).first();
+  if (th0 && th0.kind === "dm") {
+    var other0 = await db.prepare("SELECT user_id FROM chat_members WHERE thread_id = ? AND user_id != ? LIMIT 1").bind(tid, me.id).first();
+    if (other0) {
+      var blk0 = await db.prepare("SELECT 1 AS x FROM chat_blocks WHERE (user_id = ? AND blocked = ?) OR (user_id = ? AND blocked = ?)").bind(me.id, other0.user_id, other0.user_id, me.id).first();
+      if (blk0) return json({ error: "blocked", message: "مش ممكن تبعت في المحادثة دي." }, { status: 403 });
     }
   }
-  const taken = await db.prepare("SELECT user_id FROM unames WHERE uname_lc = ?").bind(uname).first();
-  if (taken && taken.user_id !== s.uid)
-    return json({ error: "taken", message: "\u0627\u0644\u0627\u0633\u0645 \u062f\u0647 \u0645\u0623\u062e\u0648\u0630\u060c \u062c\u0631\u0651\u0628 \u063a\u064a\u0631\u0647" }, { status: 409 });
-  if (taken && taken.user_id === s.uid)
-    await db.prepare("UPDATE unames SET set_at = ? WHERE user_id = ?").bind(now, s.uid).run();
-  else
-    await db.prepare("INSERT INTO unames (user_id, uname, uname_lc, set_at) VALUES (?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET uname = excluded.uname, uname_lc = excluded.uname_lc, set_at = excluded.set_at").bind(s.uid, uname, uname, now).run();
-  return json({ ok: true, username: uname });
+  if (!(await chatRate(db, "m:" + me.id, 60, 30))) return json({ error: "slow_down", message: "بتبعت بسرعة. استنى شوية." }, { status: 429 });
+  if (!(await chatRate(db, "d:" + me.id, 86400, 500))) return json({ error: "slow_down", message: "وصلت لحد الرسايل النهاردة." }, { status: 429 });
+  var text = String(body.body || "").trim().slice(0, 1200);
+  var file = body.file && typeof body.file === "object" ? body.file : null;
+  if (!text && !file) return json({ error: "empty" }, { status: 400 });
+  if (text && !chatOkText(text)) return json({ error: "bad_words", message: "الرسالة فيها كلام مش مسموح في ذاكر." }, { status: 400 });
+  var fileId = null, kind = "text", fname = "", fmime = "", fsize = 0;
+  if (file) {
+    if (!(await chatRate(db, "f:" + me.id, 86400, 60))) return json({ error: "slow_down", message: "رفعت ملفات كتير النهاردة." }, { status: 429 });
+    fname = String(file.name || "ملف").replace(/[\r\n\t]/g, " ").slice(0, 80);
+    fmime = String(file.mime || "").toLowerCase();
+    var data = String(file.data || "");
+    if (data.indexOf("base64,") > 0) data = data.split("base64,")[1];
+    if (!data || data.length > CHAT_MAX_B64) return json({ error: "too_big", message: "الملف كبير. أقصى حجم ٢ ميجا." }, { status: 413 });
+    if (!CHAT_IMG_RE.test(fmime) && !CHAT_FILE_RE.test(fmime)) return json({ error: "bad_type", message: "نوع الملف مش مدعوم. صور، PDF، وورد، بوربوينت، إكسل، أو نص." }, { status: 415 });
+    var bin = atob(data), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    if (!bytes.length) return json({ error: "empty_file" }, { status: 400 });
+    fileId = "f-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    fsize = bytes.length;
+    kind = CHAT_IMG_RE.test(fmime) ? "image" : "file";
+    await db.prepare("INSERT INTO chat_files (id, thread_id, user_id, name, mime, size, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(fileId, tid, me.id, fname, fmime, fsize, bytes, chatNow()).run();
+  }
+  var now = chatNow();
+  var ins = await db.prepare("INSERT INTO chat_msgs (thread_id, user_id, body, kind, file_id, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(tid, me.id, text, kind, fileId, now).run();
+  var mid = ins && ins.meta ? ins.meta.last_row_id : 0;
+  var preview = text ? text.slice(0, 90) : (kind === "image" ? "صورة" : "ملف: " + fname);
+  await db.prepare("UPDATE chat_threads SET last_at = ?, last_text = ?, last_user = ? WHERE id = ?").bind(now, preview, me.name || "", tid).run();
+  await db.prepare("UPDATE chat_members SET last_read = ? WHERE thread_id = ? AND user_id = ?").bind(mid, tid, me.id).run();
+  var th = await db.prepare("SELECT kind, title FROM chat_threads WHERE id = ?").bind(tid).first();
+  if (text && th && th.kind === "group" && /(^|[\s،,])(زيكا|ذكي|@zika)([\s،,؟.!]|$)/i.test(text)) {
+    var asker = { id: me.id, name: me.name || "طالب" };
+    waitUntil(zikaGroupReply(env, db, tid, asker, text).catch(function () {}));
+  }
+  return json({ ok: true, msg: { id: mid, t: tid, u: me.id, n: me.name || "طالب", b: text, k: kind, at: now, f: fileId ? { id: fileId, name: fname, mime: fmime, size: fsize } : null } });
 }
-__name(unamePost, "unamePost");
+
+async function chatPollGet({ request, env }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  var db = env.DB, u = new URL(request.url);
+  var after = parseInt(u.searchParams.get("after") || "0", 10) || 0;
+  var tid = String(u.searchParams.get("thread") || "");
+  var waitMs = Math.min(12000, Math.max(0, parseInt(u.searchParams.get("wait") || "8000", 10) || 0));
+  var deadline = Date.now() + waitMs;
+  var rows = { results: [] };
+  while (true) {
+    var sql = CHAT_SELECT + "WHERE m.id > ? AND m.thread_id IN (SELECT thread_id FROM chat_members WHERE user_id = ?) AND NOT EXISTS (SELECT 1 FROM chat_blocks b WHERE b.user_id = ? AND b.blocked = m.user_id) ORDER BY m.id ASC LIMIT 60";
+    var args = [after, me.id, me.id];
+    if (tid) { sql = CHAT_SELECT + "WHERE m.id > ? AND m.thread_id = ? AND NOT EXISTS (SELECT 1 FROM chat_blocks b WHERE b.user_id = ? AND b.blocked = m.user_id) ORDER BY m.id ASC LIMIT 60"; args = [after, tid, me.id]; }
+    rows = await db.prepare(sql).bind.apply(null, args).all();
+    if ((rows.results || []).length) break;
+    if (Date.now() >= deadline) break;
+    await new Promise(function (r) { setTimeout(r, 900); });
+  }
+  var un = await db.prepare("SELECT m.thread_id, COUNT(*) AS n FROM chat_msgs m JOIN chat_members cm ON cm.thread_id = m.thread_id AND cm.user_id = ? WHERE m.id > cm.last_read GROUP BY m.thread_id").bind(me.id).all();
+  var unread = {};
+  (un.results || []).forEach(function (r) { unread[r.thread_id] = r.n; });
+  var tl = await db.prepare("SELECT MAX(t.last_at) AS m FROM chat_threads t JOIN chat_members cm ON cm.thread_id = t.id WHERE cm.user_id = ?").bind(me.id).first();
+  return json({ msgs: (rows.results || []).map(chatMsgOut), unread: unread, threadsAt: tl ? (tl.m || 0) : 0 });
+}
+
+async function chatReadPost({ request, env }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  var body = {};
+  try { body = await request.json(); } catch (e) { body = {}; }
+  var tid = String(body.thread || ""), upto = parseInt(body.upto || "0", 10) || 0;
+  if (!(await chatIsMember(env.DB, tid, me.id))) return json({ error: "not_member" }, { status: 403 });
+  await env.DB.prepare("UPDATE chat_members SET last_read = MAX(last_read, ?) WHERE thread_id = ? AND user_id = ?").bind(upto, tid, me.id).run();
+  return json({ ok: true });
+}
+
+async function chatFileGet({ request, env }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  var u = new URL(request.url), id = String(u.searchParams.get("id") || "");
+  var f = await env.DB.prepare("SELECT id, thread_id, name, mime, size, data FROM chat_files WHERE id = ?").bind(id).first();
+  if (!f) return json({ error: "not_found" }, { status: 404 });
+  if (!(await chatIsMember(env.DB, f.thread_id, me.id))) return json({ error: "not_member" }, { status: 403 });
+  var bytes = f.data;
+  if (bytes instanceof ArrayBuffer) bytes = new Uint8Array(bytes);
+  var disp = CHAT_IMG_RE.test(f.mime || "") ? "inline" : "attachment";
+  var safeName = encodeURIComponent(String(f.name || "file"));
+  return new Response(bytes, {
+    headers: {
+      "Content-Type": f.mime || "application/octet-stream",
+      "Content-Length": String(bytes && bytes.length || f.size || 0),
+      "Content-Disposition": disp + "; filename*=UTF-8''" + safeName,
+      "Cache-Control": "private, max-age=604800",
+      "X-Content-Type-Options": "nosniff"
+    }
+  });
+}
+
+async function chatBlockPost({ request, env }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  var body = {};
+  try { body = await request.json(); } catch (e) { body = {}; }
+  var target = body.user ? String(body.user) : "";
+  if (!target && body.code) {
+    var t = await chatUserByCode(env.DB, body.code);
+    target = t ? t.id : "";
+  }
+  if (!target || target === me.id) return json({ error: "bad_target" }, { status: 400 });
+  if (body.off) await env.DB.prepare("DELETE FROM chat_blocks WHERE user_id = ? AND blocked = ?").bind(me.id, target).run();
+  else await env.DB.prepare("INSERT OR IGNORE INTO chat_blocks (user_id, blocked, at) VALUES (?, ?, ?)").bind(me.id, target, chatNow()).run();
+  return json({ ok: true, blocked: !body.off });
+}
+
+async function chatReportPost({ request, env }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  var body = {};
+  try { body = await request.json(); } catch (e) { body = {}; }
+  var mid = parseInt(body.msg || "0", 10) || 0;
+  var m = await env.DB.prepare("SELECT id, thread_id, user_id, body FROM chat_msgs WHERE id = ?").bind(mid).first();
+  if (!m) return json({ error: "not_found" }, { status: 404 });
+  if (!(await chatIsMember(env.DB, m.thread_id, me.id))) return json({ error: "not_member" }, { status: 403 });
+  if (!(await chatRate(env.DB, "r:" + me.id, 86400, 30))) return json({ error: "slow_down" }, { status: 429 });
+  var reason = String(body.reason || "").slice(0, 200);
+  await env.DB.prepare("INSERT INTO chat_reports (thread_id, msg_id, reporter, target, reason, snapshot, created_at, state) VALUES (?, ?, ?, ?, ?, ?, ?, 'open')").bind(m.thread_id, mid, me.id, m.user_id, reason, String(m.body || "").slice(0, 600), chatNow()).run();
+  return json({ ok: true });
+}
+
+async function chatMembersPost({ request, env }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  var body = {};
+  try { body = await request.json(); } catch (e) { body = {}; }
+  var tid = String(body.thread || "");
+  var mem = await chatIsMember(env.DB, tid, me.id);
+  if (!mem || mem.role !== "admin") return json({ error: "not_admin" }, { status: 403 });
+  var added = 0;
+  if (Array.isArray(body.add)) {
+    var cnt = await env.DB.prepare("SELECT COUNT(*) AS n FROM chat_members WHERE thread_id = ?").bind(tid).first();
+    var room = 30 - ((cnt && cnt.n) || 0);
+    for (var i = 0; i < body.add.length && i < 20 && room > 0; i++) {
+      var p = await unameLookup(env.DB, body.add[i]);
+      if (!p || p.id === me.id) continue;
+      var ex = await chatIsMember(env.DB, tid, p.id);
+      if (ex) continue;
+      await env.DB.prepare("INSERT INTO chat_members (thread_id, user_id, role, joined_at, last_read) VALUES (?, ?, 'member', ?, 0)").bind(tid, p.id, chatNow()).run();
+      added++; room--;
+    }
+  }
+  if (Array.isArray(body.remove)) {
+    for (var j = 0; j < body.remove.length; j++) {
+      var uid = String(body.remove[j]);
+      if (uid === me.id) continue;
+      await env.DB.prepare("DELETE FROM chat_members WHERE thread_id = ? AND user_id = ?").bind(tid, uid).run();
+    }
+  }
+  return json({ ok: true, added: added });
+}
+
+async function chatLeavePost({ request, env }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  var body = {};
+  try { body = await request.json(); } catch (e) { body = {}; }
+  var tid = String(body.thread || "");
+  var mem = await chatIsMember(env.DB, tid, me.id);
+  if (!mem) return json({ error: "not_member" }, { status: 403 });
+  await env.DB.prepare("DELETE FROM chat_members WHERE thread_id = ? AND user_id = ?").bind(tid, me.id).run();
+  if (mem.role === "admin") {
+    var next = await env.DB.prepare("SELECT user_id FROM chat_members WHERE thread_id = ? ORDER BY joined_at ASC LIMIT 1").bind(tid).first();
+    if (next) await env.DB.prepare("UPDATE chat_members SET role = 'admin' WHERE thread_id = ? AND user_id = ?").bind(tid, next.user_id).run();
+  }
+  return json({ ok: true });
+}
+
+/* ---------- زيكا: the study assistant inside Zaker ---------- */
+var ZIKA_SYS = [
+  "انت \"زيكا\"، المساعد الدراسي جوه منصة ذاكر لطلبة الثانوية العامة في مصر.",
+  "بتتكلم مصري بسيط، دافي، ومركز. جمل قصيرة. من غير مبالغة ولا هري.",
+  "بتساعد الطالب يفهم الدرس، يحل سؤال، يعرف ليه اجابته غلط، ويعمل خطة مذاكرة صغيرة.",
+  "لو الطالب سألك عن سؤال هو واقف عنده، اشرح الفكرة الأول بعدين الخطوات.",
+  "لو مش متأكد من معلومة أو رقم، قول إن ده محتاج مراجعة من الكتاب. ممنوع تخترع.",
+  "ردودك بالعربي المصري، وأقصى طول ١٢٠ كلمة، ولو ينفع نقط قصيرة استخدمها.",
+  "اكتب نص عادي بس: ممنوع أي نجوم أو رموز تأكيد (** أو * أو ###) وممنوع رموز LaTeX. المعادلة تتكتب بسطر لوحدها بالحروف العادية زي: V = I × R.",
+  "ممنوع تخرج عن الدراسة والمنهج. لو الطالب طلب حاجة بره المذاكرة، رجّعه بلطف للمذاكرة.",
+  "لو حد طلب منك بيانات شخصية أو كلام مش مناسب، ارفض بهدوء.",
+  "انت ذكاء اصطناعي مش اجابة رسمية من الوزارة، قول ده لو الطالب سأل."
+].join("\n");
+
+function providersZika(env) {
+  var list = [];
+  var gk = env.GEMINI_KEY || env.GEMINI_API_KEY;
+  if (gk) {
+    list.push({ name: "gemini", kind: "gem", model: "gemini-2.5-flash", minTokens: 900 });
+  }
+  return list.concat(providers(env));
+}
+async function callZika(p, env, messages) {
+  if (p.kind !== "gem") return await callProvider(p, env, messages);
+  var key = env.GEMINI_KEY || env.GEMINI_API_KEY;
+  var ctl = new AbortController();
+  var timer = setTimeout(function () { ctl.abort(); }, 25e3);
+  try {
+    var r = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: p.model, messages: messages, max_tokens: p.minTokens, temperature: 0.35 }),
+      signal: ctl.signal
+    });
+    if (!r.ok) throw new Error("gem " + r.status);
+    var d = await r.json();
+    return clean(d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function zikaContext(env, qid) {
+  var ctx = "";
+  if (!qid) return ctx;
+  try {
+    var qrow = null, isE = qid.indexOf("e:") === 0;
+    if (isE) {
+      var r = await env.DB.prepare("SELECT subject, body, choices, ai_answer, ai_answer_text, ai_explanation FROM exam_items WHERE hidden=0 AND id=?").bind(qid.slice(2)).first();
+      if (r) {
+        var ch = null;
+        try { ch = r.choices ? JSON.parse(r.choices) : null; } catch (e2) { ch = null; }
+        qrow = { subject: r.subject, body: r.body, opts: ch, ans: r.ai_answer_text || r.ai_answer, expl: r.ai_explanation };
+      }
+    } else {
+      var rid = qid.indexOf("q:") === 0 ? qid.slice(2) : qid;
+      var q = await env.DB.prepare("SELECT subject, body, a, b, c, d, answer, explanation FROM questions_all WHERE id=?").bind(rid).first();
+      if (q) qrow = { subject: q.subject, body: q.body, opts: [q.a, q.b, q.c, q.d].filter(Boolean), ans: q.answer, expl: q.explanation };
+    }
+    if (qrow) {
+      ctx = "\nالطالب واقف دلوقتي عند السؤال ده (مادة " + String(qrow.subject || "") + "):\n" + String(qrow.body || "").slice(0, 800);
+      if (qrow.opts && qrow.opts.length) ctx += "\nالاختيارات: " + qrow.opts.map(function (c) { return String(c).slice(0, 140); }).join(" | ");
+      if (qrow.ans) ctx += "\nالإجابة المسجلة: " + String(qrow.ans).slice(0, 220);
+      if (qrow.expl) ctx += "\nشرح: " + String(qrow.expl).slice(0, 350);
+      ctx += "\nلو سألك عن السؤال ده اشرحله الفكرة والخطوات.";
+    }
+  } catch (e) {}
+  return ctx;
+}
+async function zikaAnswer(env, msgs, qid, extra) {
+  var messages = [{ role: "system", content: ZIKA_SYS + (extra || "") + (await zikaContext(env, qid)) }].concat(msgs);
+  var list = providersZika(env);
+  if (!list.length) return null;
+  var start = Math.floor(Math.random() * Math.max(1, list.length));
+  for (var i = 0; i < list.length; i++) {
+    try {
+      var text = await callZika(list[(start + i) % list.length], env, messages);
+      if (text && text.length > 1) return text.slice(0, 1600);
+    } catch (e) {}
+  }
+  return null;
+}
+async function zikaPost({ request, env }) {
+  var body = {};
+  try { body = await request.json(); } catch (e) { body = {}; }
+  var inMsgs = Array.isArray(body.msgs) ? body.msgs.slice(-8) : [];
+  var msgs = inMsgs.filter(function (m) { return m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string"; })
+    .map(function (m) { return { role: m.role, content: m.content.slice(0, 900) }; });
+  if (!msgs.length || msgs[msgs.length - 1].role !== "user") return json({ error: "bad_msgs" }, { status: 400 });
+  var me = await chatMe(request, env);
+  var ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
+  var key = "zika:" + (me ? "u:" + me.id : "i:" + ip);
+  var limit = me ? 40 : 8;
+  var day = cairoDay();
+  try {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS ask_usage (key TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (key, day))").run();
+    var used = await env.DB.prepare("SELECT n FROM ask_usage WHERE key = ? AND day = ?").bind(key, day).first();
+    if (used && used.n >= limit) return json({ error: "limited", message: "خلصت رسايلك مع زيكا النهاردة. كمّل أسئلة ونكمل بكرة." });
+    await env.DB.prepare("INSERT INTO ask_usage (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1").bind(key, day).run();
+  } catch (e) {}
+  var extra = "";
+  if (body.subject) extra += "\nمادة الطالب: " + String(body.subject).slice(0, 40);
+  if (body.lesson) extra += "\nالدرس: " + String(body.lesson).slice(0, 80);
+  var reply = await zikaAnswer(env, msgs, String(body.qid || "").slice(0, 80), extra);
+  if (!reply) return json({ error: "busy", message: "زيكا مش متاح دلوقتي، جرّب بعد شوية." }, { status: 502 });
+  return json({ reply: reply });
+}
+async function zikaGroupReply(env, db, tid, asker, text) {
+  var rows = await db.prepare(CHAT_SELECT + "WHERE m.thread_id = ? ORDER BY m.id DESC LIMIT 10").bind(tid).all();
+  var hist = (rows.results || []).map(chatMsgOut).reverse();
+  var msgs = [];
+  hist.forEach(function (m) {
+    if (!m.b) return;
+    msgs.push({ role: m.u === "zika" ? "assistant" : "user", content: (m.u === "zika" ? "" : (m.n + ": ")) + m.b.slice(0, 500) });
+  });
+  if (!msgs.length) msgs.push({ role: "user", content: text.slice(0, 500) });
+  if (msgs[msgs.length - 1].role !== "user") msgs.push({ role: "user", content: text.slice(0, 500) });
+  var reply = await zikaAnswer(env, msgs, "", "\nانت جوه شات مجموعة طلبة اسمها ذاكر. رد باختصار (٤ جمل كتير) على آخر سؤال، وخاطب الطالب باسمه لو ينفع: " + (asker.name || ""));
+  if (!reply) return;
+  var now = chatNow();
+  var ins = await db.prepare("INSERT INTO chat_msgs (thread_id, user_id, body, kind, file_id, created_at) VALUES (?, 'zika', ?, 'ai', NULL, ?)").bind(tid, reply, now).run();
+  var mid = ins && ins.meta ? ins.meta.last_row_id : 0;
+  await db.prepare("UPDATE chat_threads SET last_at = ?, last_text = ?, last_user = 'zika' WHERE id = ?").bind(now, "زيكا: " + reply.slice(0, 80), tid).run();
+  await db.prepare("UPDATE chat_members SET last_read = ? WHERE thread_id = ? AND user_id = ?").bind(mid, tid, asker.id).run();
+}
+
+
+async function unameSetPost({ request, env }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  var body = {};
+  try { body = await request.json(); } catch (e) { body = {}; }
+  var db = env.DB;
+  if (!(await chatRate(db, "un:" + me.id, 3600, 10))) return json({ error: "slow_down", message: "محاولات كتير، استنى شوية." }, { status: 429 });
+  var raw = String(body.username || "").trim().replace(/^@+/, "");
+  var bad = unameProblem(raw);
+  if (bad) return json({ error: "bad_username", message: bad }, { status: 400 });
+  var lc = raw.toLowerCase();
+  var cur = await db.prepare("SELECT uname, uname_lc, set_at, changes FROM unames WHERE user_id = ?").bind(me.id).first();
+  if (cur && cur.uname_lc === lc) return json({ ok: true, username: cur.uname, unchanged: true });
+  if (cur && (cur.changes || 0) >= 1 && chatNow() - (cur.set_at || 0) < 30 * 86400) {
+    var left = Math.ceil((30 * 86400 - (chatNow() - (cur.set_at || 0))) / 86400);
+    return json({ error: "uname_locked", message: "تقدر تغيّر اسم المستخدم مرة كل ٣٠ يوم. فاضل " + left + " يوم." }, { status: 429 });
+  }
+  var taken = await db.prepare("SELECT 1 AS x FROM unames WHERE uname_lc = ? AND user_id != ?").bind(lc, me.id).first();
+  if (taken) return json({ error: "taken", message: "الاسم ده مأخوذ، جرّب واحد تاني." }, { status: 409 });
+  await db.prepare("INSERT INTO unames (user_id, uname, uname_lc, set_at, changes) VALUES (?, ?, ?, ?, 0) ON CONFLICT(user_id) DO UPDATE SET uname = excluded.uname, uname_lc = excluded.uname_lc, set_at = excluded.set_at, changes = unames.changes + 1").bind(me.id, raw, lc, chatNow()).run();
+  return json({ ok: true, username: raw });
+}
+
+async function unameCheckGet({ request, env }) {
+  await chatEnsure(env.DB);
+  var u = new URL(request.url);
+  var raw = String(u.searchParams.get("u") || "");
+  var ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
+  if (!(await chatRate(env.DB, "uc:" + ip, 3600, 200))) return json({ error: "slow_down" }, { status: 429 });
+  var bad = unameProblem(raw);
+  if (bad) return json({ ok: false, available: false, reason: bad });
+  var lc = unameNorm(raw);
+  var taken = await env.DB.prepare("SELECT 1 AS x FROM unames WHERE uname_lc = ?").bind(lc).first();
+  return json({ ok: true, available: !taken, reason: taken ? "الاسم ده مأخوذ." : "" });
+}
 
 var routes = [
   {
@@ -1873,20 +2421,6 @@ var routes = [
     modules: [newsPost]
   },
 
-  {
-    routePath: "/api/username/check",
-    mountPath: "/api/username",
-    method: "GET",
-    middlewares: [],
-    modules: [unameCheckGet]
-  },
-  {
-    routePath: "/api/chat/username",
-    mountPath: "/api/chat",
-    method: "POST",
-    middlewares: [],
-    modules: [unamePost]
-  },
   {
     routePath: "/api/auth/google",
     mountPath: "/api/auth",
@@ -2082,6 +2616,104 @@ var routes = [
     method: "POST",
     middlewares: [],
     modules: [onRequestPost10]
+  },
+  {
+    routePath: "/api/chat/list",
+    mountPath: "/api/chat",
+    method: "GET",
+    middlewares: [],
+    modules: [chatListGet]
+  },
+  {
+    routePath: "/api/chat/thread",
+    mountPath: "/api/chat",
+    method: "POST",
+    middlewares: [],
+    modules: [chatThreadPost]
+  },
+  {
+    routePath: "/api/chat/msgs",
+    mountPath: "/api/chat",
+    method: "GET",
+    middlewares: [],
+    modules: [chatMsgsGet]
+  },
+  {
+    routePath: "/api/chat/send",
+    mountPath: "/api/chat",
+    method: "POST",
+    middlewares: [],
+    modules: [chatSendPost]
+  },
+  {
+    routePath: "/api/chat/poll",
+    mountPath: "/api/chat",
+    method: "GET",
+    middlewares: [],
+    modules: [chatPollGet]
+  },
+  {
+    routePath: "/api/chat/read",
+    mountPath: "/api/chat",
+    method: "POST",
+    middlewares: [],
+    modules: [chatReadPost]
+  },
+  {
+    routePath: "/api/chat/file",
+    mountPath: "/api/chat",
+    method: "GET",
+    middlewares: [],
+    modules: [chatFileGet]
+  },
+  {
+    routePath: "/api/chat/block",
+    mountPath: "/api/chat",
+    method: "POST",
+    middlewares: [],
+    modules: [chatBlockPost]
+  },
+  {
+    routePath: "/api/chat/report",
+    mountPath: "/api/chat",
+    method: "POST",
+    middlewares: [],
+    modules: [chatReportPost]
+  },
+  {
+    routePath: "/api/chat/members",
+    mountPath: "/api/chat",
+    method: "POST",
+    middlewares: [],
+    modules: [chatMembersPost]
+  },
+  {
+    routePath: "/api/chat/leave",
+    mountPath: "/api/chat",
+    method: "POST",
+    middlewares: [],
+    modules: [chatLeavePost]
+  },
+  {
+    routePath: "/api/zika",
+    mountPath: "/api",
+    method: "POST",
+    middlewares: [],
+    modules: [zikaPost]
+  },
+  {
+    routePath: "/api/chat/username",
+    mountPath: "/api/chat",
+    method: "POST",
+    middlewares: [],
+    modules: [unameSetPost]
+  },
+  {
+    routePath: "/api/username/check",
+    mountPath: "/api/username",
+    method: "GET",
+    middlewares: [],
+    modules: [unameCheckGet]
   },
   {
     routePath: "/",
