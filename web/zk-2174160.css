@@ -247,3 +247,56 @@
 /* the folded name field must stay fully folded when signing in */
 .g2-nm{padding-top:0;padding-bottom:0}
 .g2-nm.on{max-height:120px;padding-top:clamp(10px,2.4vh,20px);padding-bottom:clamp(6px,1.2vh,10px)}
+/* ============================================================
+   Entry screen, round 5: one composition for every screen.
+   Phones keep the full-height single column. From 760px up the
+   screen splits: the teal brand panel holds the right side and the
+   paper sheet becomes its own full-height column at the left with
+   the form centred inside it. Short screens get compact type so
+   nothing scrolls.
+   ============================================================ */
+body.gate-full{overflow:hidden}
+body.gate-full #app{max-width:none;padding:0}
+
+/* content never stretches past a comfortable measure */
+.g2-sheet{padding-inline:20px}
+.g2-sheet>*{width:100%;max-width:520px;margin-left:auto;margin-right:auto}
+.g2-word,.g2-h,.g2-sub{max-width:560px}
+
+@media (min-width:760px){
+  .g2-inner{flex-direction:row;align-items:stretch}
+  .g2-top{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;text-align:right;
+    padding:clamp(28px,6vh,64px) clamp(36px,5vw,88px)}
+  .g2-word{font-size:clamp(32px,3.4vw,54px);margin:0 0 clamp(10px,2vh,22px);max-width:14em;margin-left:0;margin-right:0}
+  .g2-h{font-size:clamp(26px,2.9vw,46px);line-height:1.32;margin:0 0 clamp(6px,1.4vh,14px);max-width:14em;margin-left:0;margin-right:0}
+  .g2-sub{font-size:clamp(14px,1.2vw,18px);max-width:16em;margin-left:0;margin-right:0}
+  .g2-sheet{flex:0 0 auto;width:clamp(360px,48%,620px);border:0;border-radius:0;
+    box-shadow:20px 0 60px -34px rgba(6,26,24,.6);
+    padding-block:clamp(20px,5vh,56px);padding-inline:24px;justify-content:center}
+  .g2-sheet>*{max-width:420px}
+  .g2-sheet:before{border-radius:0}
+  :root[data-theme="dark"] .g2-sheet{box-shadow:20px 0 60px -34px rgba(0,0,0,.95)}
+  .g2-title{font-size:clamp(21px,1.7vw,25px);margin-bottom:clamp(10px,2vh,20px)}
+  .g2-form{flex:0 1 auto;justify-content:flex-start;overflow:visible}
+  .g2-go{margin-top:clamp(16px,2.6vh,26px)}
+}
+
+@media (max-height:560px){
+  .g2-top{padding-block:12px}
+  .g2-word{font-size:26px;margin-bottom:6px}
+  .g2-h{font-size:20px;margin-bottom:4px}
+  .g2-sub{font-size:12.5px}
+  .g2-sheet{padding-block:12px}
+  .g2-title{font-size:17px;margin-bottom:6px}
+  .g2-f{padding:6px 0 3px}
+  .g2-hint{margin-top:4px}
+  .g2-msg{margin-top:4px}
+  .g2-go{min-height:42px;margin-top:8px}
+  .g2-switch{padding:6px 8px 0;font-size:13.5px}
+  .g2-skip{padding:6px 8px 0;font-size:12.5px}
+  .g2-legal{margin-top:4px;font-size:11px}
+  .g2-or{margin:8px 0 0}
+}
+
+/* the entry screen owns the whole window: no desktop sidebar gutter */
+body.gate-full{padding-inline-start:0}
