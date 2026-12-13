@@ -91,11 +91,11 @@
 .cz-emptyart{display:flex;justify-content:center;margin:8px 0 14px}
 .cz-emptyart img{width:118px;height:auto;opacity:.95;filter:drop-shadow(0 8px 14px rgba(28,27,25,.10))}
 /* welcome: composed, not a void */
-.cz-wel{min-height:calc(100vh - 300px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
-  padding:8px var(--gutter,18px) 24px;text-align:center;position:relative;isolation:isolate}
-.cz-wel:before{content:"";position:absolute;inset:auto 0 12% 0;height:320px;z-index:-1;pointer-events:none;
+.cz-wel{min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  padding:10px var(--gutter,18px) 20px;text-align:center;position:relative;isolation:isolate}
+.cz-wel:before{content:"";position:absolute;inset:auto 0 8% 0;height:250px;z-index:-1;pointer-events:none;
   background:radial-gradient(58% 50% at 50% 42%, color-mix(in srgb,var(--gold) 15%,transparent), transparent 72%)}
-.cz-welart{width:190px;max-width:58%;height:auto;
+.cz-welart{width:150px;max-width:50%;height:auto;
   filter:drop-shadow(0 18px 26px rgba(28,27,25,.16)) drop-shadow(0 2px 0 rgba(255,255,255,.35))}
 .cz-wel h2{font-family:"Reem Kufi",Plex,sans-serif;font-size:21px;line-height:1.6;color:var(--ink);margin:2px 0 0}
 .cz-wel p{font-size:var(--t-sm,14px);line-height:1.9;color:var(--soft);max-width:330px;margin:0}

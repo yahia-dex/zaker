@@ -217,7 +217,7 @@
         '<div class="cz-wel"><img class="cz-welart" src="' + ZK_POSE + '" alt="زيكا" width="190">' +
         '<h2>أهلاً بيك في الشات</h2>' +
         '<p>زيكا معاك على طول، وأصحابك كمان. ابدأ مجموعة، أو ابعت اسم المستخدم بتاعك لصاحبك وهو يضيفك.</p>' +
-        '<div class="cz-welacts"><button class="pri" id="welgrp">مجموعة جديدة</button><button id="weladd">أضف زميل</button></div></div>');
+        '</div>');
     if ($('#czmust')) $('#czmust').onclick = function () { sheetUname(); };
     $('#czzika').onclick = function () { location.hash = '#/chat/zika'; };
     $('#czgrp').onclick = function () { if (!S.username) return sheetUname(); sheetGroup(); };
