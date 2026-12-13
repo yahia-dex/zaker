@@ -190,3 +190,60 @@
   .acc-k b{font-size:17px}
   .acc-k span{font-size:10px}
 }
+
+/* ============================================================
+   Entry screen, round 4: fills the viewport.
+   Header sits on the teal, the sheet takes the rest of the height
+   and runs to the bottom edge, so there is no card floating in
+   empty space and nothing scrolls at rest.
+   ============================================================ */
+.gate2{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+.g2-inner{flex:1 1 auto;min-height:0;max-width:none;width:100%;margin:0;padding:0;display:flex;flex-direction:column}
+.g2-top{flex:0 0 auto;padding:calc(clamp(10px,2.6vh,28px) + env(safe-area-inset-top)) 22px clamp(8px,1.7vh,18px)}
+.g2-word{font-size:clamp(25px,4.2vh,34px);margin:0 auto clamp(6px,1.3vh,16px)}
+.g2-h{font-size:clamp(19px,3.1vh,29px);line-height:1.35;margin:0 auto clamp(4px,.9vh,9px)}
+.g2-sub{font-size:clamp(13px,1.85vh,14.5px)}
+
+.g2-sheet{flex:1 1 auto;min-height:0;border-radius:26px 26px 0 0;border-bottom:0;
+  padding:clamp(14px,2.4vh,26px) 20px calc(clamp(8px,1.5vh,16px) + env(safe-area-inset-bottom));
+  box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 -20px 44px -30px rgba(6,26,24,.8);
+  animation:g2In .5s var(--ease) .1s both}
+:root[data-theme="dark"] .g2-sheet{box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 -20px 44px -30px rgba(0,0,0,.95)}
+
+.g2-title{margin:0 0 clamp(6px,1.3vh,14px)}
+.g2-form{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  display:flex;flex-direction:column;justify-content:space-between}
+.g2-f{padding:clamp(11px,2.1vh,22px) 0 clamp(7px,1.3vh,11px)}
+.g2-hint{margin-top:clamp(6px,1.1vh,12px)}
+.g2-msg{margin-top:clamp(6px,1.1vh,10px)}
+.g2-go{min-height:clamp(46px,6.4vh,56px);margin-top:clamp(10px,1.6vh,18px)}
+.g2-switch{padding:clamp(10px,1.7vh,16px) 8px 2px}
+
+/* skip and legal now sit inside the sheet, so they take ink tones */
+.g2-skip{color:rgba(31,42,42,.6);font-size:13px;padding:clamp(8px,1.4vh,14px) 8px 0;margin-top:0}
+:root[data-theme="dark"] .g2-skip{color:rgba(242,237,224,.58)}
+.g2-legal{color:rgba(31,42,42,.48);margin:clamp(4px,.9vh,9px) 0 0}
+:root[data-theme="dark"] .g2-legal{color:rgba(242,237,224,.45)}
+
+@media (max-height:640px){
+  .g2-top{padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:8px}
+  .g2-word{font-size:23px;margin-bottom:4px}
+  .g2-h{font-size:18px}
+  .g2-sub{font-size:12.5px}
+  .g2-sheet{padding-top:12px}
+  .g2-f{padding:9px 0 6px}
+  .g2-go{min-height:46px}
+}
+
+/* the hint belongs to the password field, so they travel together */
+.g2-pwgrp{display:block}
+
+/* spacing tuned on the full-height sheet: fields keep their rhythm,
+   the action sits at the bottom, an empty error line takes no space */
+.g2-msg:empty{display:none}
+.g2-f{padding:clamp(10px,2.4vh,20px) 0 clamp(6px,1.2vh,10px)}
+.g2-title{margin-bottom:clamp(8px,1.8vh,18px)}
+
+/* the folded name field must stay fully folded when signing in */
+.g2-nm{padding-top:0;padding-bottom:0}
+.g2-nm.on{max-height:120px;padding-top:clamp(10px,2.4vh,20px);padding-bottom:clamp(6px,1.2vh,10px)}

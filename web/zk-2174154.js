@@ -832,8 +832,10 @@
       '<div class="g2-form" id="gform">' +
       '<div class="g2-f g2-nm' + (up ? ' on' : '') + '" id="nmw"><span>الاسم الكامل</span><input id="nm" type="text" maxlength="40" autocomplete="name" aria-label="الاسم الكامل" tabindex="' + (up ? '0' : '-1') + '"></div>' +
       '<div class="g2-f"><span>البريد الإلكتروني</span><input id="em" type="email" dir="ltr" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" aria-label="البريد الإلكتروني"></div>' +
+      '<div class="g2-pwgrp">' +
       '<div class="g2-f pw"><span>كلمة المرور</span><input id="pw" type="password" dir="ltr" autocomplete="' + (up ? 'new-password' : 'current-password') + '" aria-label="كلمة المرور"><button type="button" class="g2-eye" id="eye" aria-label="إظهار كلمة المرور">' + AUTH_EYE + '</button></div>' +
       '<div class="g2-hint" id="ph"' + (up ? '' : ' hidden') + '>٨ حروف على الأقل</div>' +
+      '</div>' +
       '<div id="amsg" class="g2-msg" role="alert"></div>' +
       '<button class="g2-go" id="go" type="button">' + (up ? 'سجّل وابدأ' : 'ادخل') + '</button>' +
       '</div>' +
@@ -951,10 +953,11 @@
       '<p class="g2-sub"><b id="g2num">11930</b> سؤال حقيقي بالسنة والدرس</p>' +
       '</div>' +
       '<div class="g2-sheet">' + authMarkup('up') +
-      '</div>' +
       '<button class="g2-skip" id="gs" type="button">كمّل كضيف، من غير حساب</button>' +
       '<div class="g2-legal">بالمتابعة أنت موافق على <a href="/privacy.html">سياسة الخصوصية</a></div>' +
+      '</div>' +
       '</div></div>', { noNav: true });
+    var cpr = app.querySelector('.cpr'); if (cpr && cpr.parentNode) cpr.parentNode.removeChild(cpr);
     bindAuth(app, 'up', function (u) {
       afterAuth(u).then(function () { toast('أهلاً ' + (u.name || '')); go('#/'); route(); });
     });
