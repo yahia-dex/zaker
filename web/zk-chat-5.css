@@ -136,6 +136,7 @@
   color:var(--ink);font:inherit;font-size:var(--t-body,16px);padding:11px 13px}
 .cz-sheet input:focus,.cz-sheet textarea:focus{outline:2px solid var(--nile);outline-offset:1px}
 .cz-sheet .go{width:100%;margin-top:14px;height:50px;border-radius:14px;background:var(--nile);color:#fff;font-weight:700;font-size:var(--t-body,16px)}
+.cz-sheet .go[disabled]{opacity:.45}
 .cz-sheet .cancel{width:100%;margin-top:8px;height:44px;color:var(--soft);font-weight:600}
 .cz-sheet .danger{color:var(--pen)}
 .cz-sheet .err{color:var(--pen);font-size:var(--t-xs,12.5px);margin-top:10px;min-height:16px}

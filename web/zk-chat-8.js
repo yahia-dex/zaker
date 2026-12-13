@@ -18,7 +18,7 @@
   };
 
   var S = {
-    me: null, code: '', threads: [], unread: {}, blocked: [],
+    me: null, code: '', username: '', threads: [], unread: {}, blocked: [],
     cur: '', msgs: [], lastId: 0, members: [], thread: null,
     zika: [], zikaBusy: 0, pending: null, sending: 0
   };
@@ -33,9 +33,10 @@
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._code = r.status; return d; }); });
   }
   function initials(n) {
-    var t = String(n || '').trim();
+    var t = String(n || '').trim().replace(/^@+/, '');
     if (!t) return '؟';
     var p = t.split(/\s+/);
+    if (p.length === 1) return t.replace(/[^A-Za-z0-9\u0621-\u064A]/g, '').slice(0, 2).toUpperCase();
     return (p[0][0] || '') + (p[1] ? p[1][0] : '');
   }
   function timeOf(ts) {
@@ -52,6 +53,7 @@
     if (same(d, y)) return 'امبارح';
     return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' }).format(d);
   }
+  function showAt(t) { return String(t || '').charAt(0) === '@' ? '\u200E' + t : t; }
   function sizeOf(n) {
     n = n || 0;
     if (n < 1024) return n + ' بايت';
@@ -106,7 +108,7 @@
         needLogin(); return;
       }
       listTries = 0;
-      S.me = d.me; S.code = d.me.code; S.threads = d.threads || []; S.unread = {}; S.blocked = d.blocked || [];
+      S.me = d.me; S.code = d.me.code; S.username = d.me.username || ''; S.threads = d.threads || []; S.unread = {}; S.blocked = d.blocked || [];
       S.threads.forEach(function (t) { if (t.unread) S.unread[t.id] = t.unread; });
       if (!S.cur) drawList();
       else { S.unread = S.unread; }
@@ -120,21 +122,24 @@
       var un = S.unread[t.id] || 0;
       return '<li><button class="cz-row" data-th="' + esc(t.id) + '">' +
         '<span class="cz-av' + (t.kind === 'group' ? ' grp' : '') + '">' + esc(initials(t.title)) + '</span>' +
-        '<span class="m"><b>' + esc(t.title) + '</b><span>' + esc(plain(t.last) || 'لسه مفيش رسايل') + '</span></span>' +
+        '<span class="m"><b>' + esc(showAt(t.title)) + '</b><span>' + esc(plain(t.last) || 'لسه مفيش رسايل') + '</span></span>' +
         '<span class="r">' + (t.lastAt ? '<time>' + esc(timeOf(t.lastAt)) + '</time>' : '') +
         (un ? '<span class="cz-dot">' + (un > 9 ? '9+' : un) + '</span>' : '') + '</span></button></li>';
     }).join('');
-    l.innerHTML = '<button class="cz-zika" id="czzika"><span class="emb">' + IC.chat + '</span>' +
+    l.innerHTML = (!S.username ? '<button class="cz-zika" id="czmust" style="border-color:var(--gold)"><span class="emb">' + IC.chat + '</span>' +
+      '<span class="t"><b>اختار اسم المستخدم</b><span>محتاجه قبل ما تبعت لحد أو تعمل مجموعة</span></span></button>' : '') +
+      '<button class="cz-zika" id="czzika"><span class="emb">' + IC.chat + '</span>' +
       '<span class="t"><b>زيكا</b><span>مساعدك في المنهج · اسأل عن أي درس أو سؤال</span></span></button>' +
       '<div class="cz-acts"><button id="czgrp">' + IC.group + 'مجموعة جديدة</button><button id="czadd">' + IC.chat + 'أضف زميل</button></div>' +
-      '<div class="cz-code"><span class="grow"><span class="k">كودك اللي بتديه لصحابك</span><br><b id="czcode">' + esc(S.code || '—') + '</b></span>' +
-      '<button class="cz-copy" id="czcopy">انسخ</button></div>' +
+      '<div class="cz-code"><span class="grow"><span class="k">' + (S.username ? 'اسم المستخدم بتاعك · صحابك بيضيفوك بيه' : 'لسه مفيش اسم مستخدم') + '</span><br><b id="czcode"' + (S.username ? ' dir="ltr"' : '') + '>' + (S.username ? '@' + esc(S.username) : 'اختار اسمك') + '</b></span>' +
+      '<button class="cz-copy" id="czcopy">' + (S.username ? 'غيّر' : 'اختار') + '</button></div>' +
       (S.threads.length ? '<ul class="cz-list">' + rows + '</ul>' :
-        '<div class="cz-empty"><b>مفيش محادثات لسه</b>ابدأ بمجموعة، أو ابعت كودك لصاحبك وهو يضيفك.</div>');
+        '<div class="cz-empty"><b>مفيش محادثات لسه</b>ابدأ بمجموعة، أو ابعت اسم المستخدم بتاعك لصاحبك وهو يضيفك.</div>');
+    if ($('#czmust')) $('#czmust').onclick = function () { sheetUname(); };
     $('#czzika').onclick = function () { location.hash = '#/chat/zika'; };
-    $('#czgrp').onclick = sheetGroup;
-    $('#czadd').onclick = sheetAdd;
-    $('#czcopy').onclick = function () { copy(S.code); };
+    $('#czgrp').onclick = function () { if (!S.username) return sheetUname(); sheetGroup(); };
+    $('#czadd').onclick = function () { if (!S.username) return sheetUname(); sheetAdd(); };
+    $('#czcopy').onclick = function () { sheetUname(); };
     $$('.cz-row').forEach(function (b) { b.onclick = function () { location.hash = '#/chat/t/' + b.dataset.th; }; });
   }
   function copy(t) {
@@ -171,15 +176,15 @@
       });
   }
   function sheetAdd() {
-    sheet('<h2>أضف زميل</h2><div class="sub">خد كود صاحبك (زي ZK-7K3QP) واكتبه هنا. الكود موجود عنده في نفس الشاشة.</div>' +
-      '<input id="cd" placeholder="ZK-XXXXX" autocapitalize="characters" autocomplete="off">' +
+    sheet('<h2>أضف زميل</h2><div class="sub">اكتب اسم المستخدم بتاع صاحبك زي ما هو (مثال: adam_x). الاسم ده هو اللي بيديه للناس، ومفيش إيميلات ظاهرة لحد.</div>' +
+      '<input id="cd" placeholder="adam_x" autocapitalize="none" autocomplete="off" spellcheck="false">' +
       '<div class="err" id="er"></div><button class="go" id="ok">ابدأ محادثة</button><button class="cancel">إلغاء</button>',
       function (w, close) {
         var inp = $('#cd', w); inp.focus();
         var go = function () {
           var v = inp.value.trim(); if (!v) return;
           $('#ok', w).disabled = true;
-          postJSON('/api/chat/thread', { kind: 'dm', code: v }).then(function (d) {
+          postJSON('/api/chat/thread', { kind: 'dm', user: v }).then(function (d) {
             if (d && d.id) { close(); location.hash = '#/chat/t/' + d.id; }
             else { $('#er', w).textContent = (d && d.message) || 'مش لاقي الكود ده.'; $('#ok', w).disabled = false; }
           }).catch(function () { $('#er', w).textContent = 'النت قطع، جرّب تاني.'; $('#ok', w).disabled = false; });
@@ -188,17 +193,56 @@
         inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
       });
   }
+  function sheetUname() {
+    var has = S.username || '';
+    sheet('<h2>' + (has ? 'غيّر اسم المستخدم' : 'اختار اسم المستخدم') + '</h2>' +
+      '<div class="sub">الاسم ده هو اللي صحابك بيدوروا بيه عليك في ذاكر. حروف إنجليزي وأرقام و _ ، من ٣ لـ ٢٠ حرف، ويبدأ بحرف. مفيش إيميلات بتظهر لحد.</div>' +
+      '<input id="un" placeholder="adam_x" autocapitalize="none" autocomplete="off" spellcheck="false" value="' + (has ? '@' + esc(has) : '') + '">' +
+      '<div class="err" id="er">' + (has ? 'تقدر تغيّره مرة كل ٣٠ يوم.' : '') + '</div>' +
+      '<button class="go" id="ok">حفظ</button><button class="cancel">إلغاء</button>',
+      function (w, close) {
+        var inp = $('#un', w), er = $('#er', w), ok = $('#ok', w), t = 0;
+        if (!has) inp.focus();
+        var check = function () {
+          var v = inp.value.trim().replace(/^@+/, '');
+          if (v.length < 3) { er.style.color = 'var(--soft)'; er.textContent = ''; return; }
+          getJSON('/api/username/check?u=' + encodeURIComponent(v)).then(function (d) {
+            if (!d || !d.ok) { er.style.color = 'var(--pen)'; er.textContent = (d && d.reason) || 'الاسم مش مناسب.'; ok.disabled = true; return; }
+            if (d.available) { er.style.color = 'var(--ok)'; er.textContent = 'الاسم متاح.'; ok.disabled = false; }
+            else { er.style.color = 'var(--pen)'; er.textContent = d.reason || 'الاسم مأخوذ.'; ok.disabled = true; }
+          }).catch(function () {});
+        };
+        inp.addEventListener('input', function () { clearTimeout(t); ok.disabled = false; t = setTimeout(check, 450); });
+        ok.onclick = function () {
+          var v = inp.value.trim().replace(/^@+/, '');
+          if (!v) return;
+          ok.disabled = true;
+          postJSON('/api/chat/username', { username: v }).then(function (d) {
+            if (d && d.ok) {
+              S.username = d.username; close();
+              if (location.hash.indexOf('#/chat') === 0) route(); else loadList();
+              toast('اسم المستخدم: @' + d.username);
+            } else {
+              er.style.color = 'var(--pen)';
+              er.textContent = (d && d.message) || 'مش عارف أحفظ الاسم.';
+              ok.disabled = false;
+            }
+          }).catch(function () { er.textContent = 'النت قطع، جرّب تاني.'; ok.disabled = false; });
+        };
+        inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') ok.click(); });
+      });
+  }
   function sheetGroup() {
-    sheet('<h2>مجموعة جديدة</h2><div class="sub">سمّي المجموعة، وحط أكواد اللي عايز تضيفهم (بينهم فاصلة أو مسافة).</div>' +
+    sheet('<h2>مجموعة جديدة</h2><div class="sub">سمّي المجموعة، وحط أسماء المستخدمين بتاعة اللي عايز تضيفهم (بينهم فاصلة أو مسافة).</div>' +
       '<label>اسم المجموعة</label><input id="nm" placeholder="مثال: فيزياء تالتة ثانوي" maxlength="60">' +
-      '<label>أكواد الأعضاء</label><textarea id="mb" rows="3" placeholder="ZK-7K3QP, ZK-9XM4R" autocapitalize="characters"></textarea>' +
+      '<label>أسماء المستخدمين</label><textarea id="mb" rows="3" placeholder="adam_x, nour_phy" autocapitalize="none" spellcheck="false"></textarea>' +
       '<div class="err" id="er"></div><button class="go" id="ok">اعمل المجموعة</button><button class="cancel">إلغاء</button>',
       function (w, close) {
         $('#ok', w).onclick = function () {
           var title = $('#nm', w).value.trim();
           var codes = $('#mb', w).value.split(/[\s,،]+/).filter(Boolean);
           if (title.length < 2) { $('#er', w).textContent = 'اكتب اسم للمجموعة.'; return; }
-          if (!codes.length) { $('#er', w).textContent = 'حط كود واحد على الأقل.'; return; }
+          if (!codes.length) { $('#er', w).textContent = 'حط اسم مستخدم واحد على الأقل.'; return; }
           $('#ok', w).disabled = true;
           postJSON('/api/chat/thread', { kind: 'group', title: title, members: codes }).then(function (d) {
             if (d && d.id) { close(); location.hash = '#/chat/t/' + d.id; }
@@ -219,7 +263,7 @@
     sheet(html, function (w, close) {
       if ($('#addm', w)) $('#addm', w).onclick = function () {
         close();
-        sheet('<h2>أضف أعضاء</h2><div class="sub">أكواد الطلبة اللي عايز تضيفهم.</div><textarea id="mb" rows="2" placeholder="ZK-7K3QP"></textarea><div class="err" id="er"></div><button class="go" id="ok">ضيف</button><button class="cancel">إلغاء</button>', function (w2, c2) {
+        sheet('<h2>أضف أعضاء</h2><div class="sub">أسماء المستخدمين اللي عايز تضيفهم.</div><textarea id="mb" rows="2" placeholder="adam_x"></textarea><div class="err" id="er"></div><button class="go" id="ok">ضيف</button><button class="cancel">إلغاء</button>', function (w2, c2) {
           $('#ok', w2).onclick = function () {
             var codes = $('#mb', w2).value.split(/[\s,،]+/).filter(Boolean);
             postJSON('/api/chat/members', { thread: S.cur, add: codes }).then(function (d) {
@@ -284,7 +328,8 @@
         return;
       }
       S.thread = d.thread; S.members = d.members || []; S.msgs = d.msgs || [];
-      S.me = S.me || { id: d.me };
+      if (!S.me) S.me = { id: d.me };
+      if (!S.username && d.myName) S.username = d.myName;
       S.lastId = Math.max(S.lastId, (S.msgs.length ? S.msgs[S.msgs.length - 1].id : 0));
       drawThread(true);
       markRead();
@@ -294,8 +339,9 @@
     var t = $('#czthread'); if (!t) return;
     var ttl = $('#czttl');
     if (ttl) {
-      var title = S.thread ? (S.thread.kind === 'group' ? S.thread.title : (S.members.filter(function (m) { return m.id !== S.me.id; })[0] || {}).name) : '';
-      ttl.textContent = title || 'محادثة';
+      var other = S.members.filter(function (m) { return m.id !== S.me.id; })[0] || {};
+      var title = S.thread ? (S.thread.kind === 'group' ? S.thread.title : (other.h ? '@' + other.h : other.name)) : '';
+      ttl.textContent = showAt(title) || 'محادثة';
     }
     if (!S.msgs.length) {
       t.innerHTML = '<div class="cz-empty"><b>' + esc(S.thread && S.thread.kind === 'group' ? 'المجموعة جاهزة' : 'ابعت أول رسالة') + '</b>' +
@@ -348,7 +394,8 @@
         '<span><b>' + esc(m.f.name || 'ملف') + '</b><span>' + esc(sizeOf(m.f.size)) + '</span></span></a>';
     }
     if (m.b) body += (body ? '<div style="height:6px"></div>' : '') + esc(m.k === 'ai' ? plain(m.b) : m.b);
-    var who = (!mine && S.thread && S.thread.kind === 'group') ? '<span class="who">' + esc(m.k === 'ai' ? 'زيكا · ذكاء اصطناعي' : m.n) + '</span>' : (m.k === 'ai' && mine ? '' : '');
+    var label = m.k === 'ai' ? 'زيكا · ذكاء اصطناعي' : (m.h ? '@' + m.h : m.n);
+    var who = (!mine && S.thread && S.thread.kind === 'group') ? '<span class="who"' + (m.h ? ' dir="ltr"' : '') + '>' + esc(label) + '</span>' : '';
     return '<div class="' + cls + '">' + who + '<div class="cz-bub" data-mid="' + m.id + '">' + body + '</div><span class="tm">' + esc(timeOf(m.at)) + '</span></div>';
   }
   function markRead() {
