@@ -515,3 +515,11 @@ body.gate-full{padding-inline-start:0}
   .g2-at{bottom:8px;left:11px}
   .g2-unk{min-height:12px;line-height:12px}
 }
+
+/* landscape phones: the fourth field needs the skip link's room */
+@media (min-width:760px) and (max-height:560px){
+  .g2-skip{display:none}
+  .g2-switch{padding-top:2px}
+  .g2-legal{margin-top:4px}
+  .g2-unw.on{max-height:150px}
+}
