@@ -746,6 +746,7 @@
         var uh = $('#unh'), uv = $('#cunv');
         if (uh) { uh.textContent = d.username ? '@' + d.username : ''; uh.hidden = !d.username; }
         if (uv) { uv.textContent = d.username ? '@' + d.username : 'اختار'; uv.hidden = false; }
+        var av3 = $('#acav'); if (av3) av3.innerHTML = avHtml();
       }
       var subs = (d && d.subjects && d.subjects.length) ? d.subjects : loc.subjects, sb = $('#sb');
       if (!subs.length) sb.innerHTML = '<div class="acc-wait">أول ما تحل أسئلة، تقدمك يظهر هنا.</div>';
