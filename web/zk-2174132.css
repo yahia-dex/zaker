@@ -1,0 +1,142 @@
+/* ============================================================
+   ذاكر — accounts (14 Dec 2026)
+   Layer 3, loaded after zk-112.css and zk-2174116.css.
+   Two screens: the entry screen (.gate) and the account page (.acc-*).
+   Same identity: cream paper, nile teal for action, gold for achievement,
+   Reem Kufi over IBM Plex. Motion is entrance and state only.
+   ============================================================ */
+
+/* ---------- entry screen ---------- */
+.gate{position:relative;max-width:520px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;
+  padding:calc(30px + env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom))}
+.gate:before{content:"";position:absolute;left:0;right:0;top:0;height:330px;pointer-events:none;
+  background:radial-gradient(130% 100% at 50% 0,rgba(14,74,90,.11),rgba(14,74,90,0) 72%)}
+:root[data-theme="dark"] .gate:before{background:radial-gradient(130% 100% at 50% 0,rgba(79,195,184,.12),rgba(79,195,184,0) 72%)}
+.gate>*{position:relative}
+.gt-hero{text-align:center;padding:6px 4px 18px}
+.gt-mark{display:block;width:72px;height:72px;margin:0 auto 16px;border-radius:20px;object-fit:cover;
+  box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 8px 20px -10px rgba(14,74,90,.55)}
+.gt-t{font-family:"Reem Kufi",Plex,sans-serif;font-size:29px;line-height:1.28;letter-spacing:0;margin:0 0 10px;color:var(--ink)}
+.gt-s{font-size:14.5px;line-height:1.8;color:var(--soft);max-width:33ch;margin:0 auto}
+
+.gt-card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px 14px 16px;box-shadow:var(--e1)}
+
+.gt-seg{position:relative;display:flex;background:var(--paper2);border-radius:999px;padding:4px;margin:0 0 14px}
+.gt-seg .gt-ink{position:absolute;top:4px;bottom:4px;right:4px;width:calc(50% - 4px);border-radius:999px;
+  background:var(--card);box-shadow:0 1px 2px rgba(31,42,42,.10);
+  transition:transform var(--m-base) var(--ease)}
+.gt-seg.up .gt-ink{transform:translateX(-100%)}
+.gt-seg button{position:relative;z-index:1;flex:1;min-height:40px;border-radius:999px;font-weight:600;font-size:14.5px;
+  color:var(--soft);transition:color var(--m-base) var(--ease)}
+.gt-seg button.on{color:var(--ink)}
+
+.gt-form .fld{position:relative;margin:0 0 10px}
+.gt-form input{width:100%;height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);
+  padding:0 14px;font:inherit;font-size:16px;color:var(--ink);
+  transition:border-color var(--m-fast) var(--ease),box-shadow var(--m-fast) var(--ease)}
+.gt-form input::placeholder{color:var(--soft);opacity:.8}
+.gt-form input:focus{outline:0;border-color:var(--nile);box-shadow:0 0 0 3px rgba(14,74,90,.13)}
+.gt-form input.bad{border-color:var(--pen);box-shadow:0 0 0 3px rgba(210,69,47,.13)}
+.gt-form .fld.pw input{padding-left:46px}
+.gt-form .eye{position:absolute;left:4px;top:50%;transform:translateY(-50%);width:42px;height:42px;
+  display:grid;place-items:center;color:var(--soft);border-radius:11px}
+.gt-form .eye.on{color:var(--nile)}
+.gt-nm{max-height:0;opacity:0;overflow:hidden;margin:0;
+  transition:max-height var(--m-base) var(--ease),opacity var(--m-fast) var(--ease),margin var(--m-base) var(--ease)}
+.gt-nm.on{max-height:62px;opacity:1;margin:0 0 10px}
+.gt-form .hint{font-size:12px;color:var(--soft);margin:-2px 2px 8px}
+.gt-form .hint[hidden]{display:none}
+.gt-form .amsg{min-height:18px;font-size:13px;font-weight:600;color:var(--pen);margin:0 2px 8px;line-height:1.45}
+.gt-go{margin-top:2px;min-height:52px;font-size:16.5px}
+.gt-go.busy{opacity:.9}
+.btn.gold .sp,.gt-go .sp{border-color:rgba(32,26,8,.25);border-top-color:#201a08}
+
+.gwrap:empty{display:none}
+.gt-skip{display:block;width:100%;text-align:center;padding:14px 10px;margin-top:14px;color:var(--soft);
+  font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.gt-get{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:auto;padding-top:18px}
+.gt-apk{font-size:13.5px;font-weight:600;color:var(--nile);text-decoration:none}
+.gt-legal{margin-top:10px}
+
+@keyframes gtUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.gt-hero .gt-mark{animation:gtUp .5s var(--ease) both}
+.gt-t{animation:gtUp .5s var(--ease) .05s both}
+.gt-s{animation:gtUp .5s var(--ease) .11s both}
+.gt-card{animation:gtUp .55s var(--ease) .17s both}
+.gt-skip{animation:gtUp .5s var(--ease) .24s both}
+.gt-get,.gt-legal{animation:gtUp .5s var(--ease) .3s both}
+
+/* ---------- account page ---------- */
+.acc-me{display:flex;align-items:center;gap:14px;margin:6px 18px 0;padding:16px;background:var(--card);
+  border:1px solid var(--line);border-radius:20px}
+.acc-ava{width:56px;height:56px;border-radius:50%;flex:none;display:grid;place-items:center;
+  font-family:"Reem Kufi",Plex,sans-serif;font-size:23px;color:var(--gold);
+  background:rgba(200,150,42,.12);border:1.5px solid rgba(200,150,42,.42)}
+.acc-id{flex:1;min-width:0}
+.acc-id b{display:block;font-size:17px;font-weight:700;line-height:1.3}
+.acc-mail{display:block;font-size:12.5px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acc-id small{display:block;font-size:12px;color:var(--soft);margin-top:2px}
+.acc-edit{width:42px;height:42px;flex:none;border-radius:13px;display:grid;place-items:center;color:var(--nile);
+  border:1.5px solid var(--line);background:var(--card)}
+.acc-edit svg{width:19px;height:19px}
+.acc-edit:active{background:var(--paper2)}
+
+.acc-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 18px 0}
+.acc-k{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 6px;text-align:center}
+.acc-k b{display:block;font-family:"Reem Kufi",Plex,sans-serif;font-size:19px;line-height:1.2}
+.acc-k span{display:block;font-size:10.5px;color:var(--soft);margin-top:3px;line-height:1.35}
+
+.acc-sync{display:flex;align-items:center;gap:8px;margin:12px 18px 0;font-size:12.5px;color:var(--soft);line-height:1.5}
+.acc-dot{width:7px;height:7px;border-radius:50%;flex:none;background:var(--ok);box-shadow:0 0 0 3px rgba(43,122,88,.16)}
+.acc-dot.bad{background:var(--pen);box-shadow:0 0 0 3px rgba(210,69,47,.16)}
+.acc-sync button{color:var(--nile);font-weight:700;font-size:12.5px;text-decoration:underline;text-underline-offset:3px}
+
+.acc-list{margin:0 18px;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.acc-wait{display:flex;align-items:center;gap:8px;padding:15px 14px;color:var(--soft);font-size:13.5px}
+.acc-wait .sp{border-color:rgba(109,103,92,.3);border-top-color:var(--nile)}
+.acc-sub{padding:13px 14px;border-bottom:1px solid var(--line)}
+.acc-sub:last-child{border-bottom:0}
+.acc-sh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px;margin-bottom:8px}
+.acc-sh b{font-weight:600}
+.acc-sh span{font-size:12px;color:var(--soft);white-space:nowrap}
+.acc-bar{height:7px;border-radius:5px;background:var(--paper2);overflow:hidden}
+.acc-bar i{display:block;height:100%;border-radius:5px;transition:width .55s var(--ease)}
+.acc-ex{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 14px;
+  border-bottom:1px solid var(--line);font-size:14px}
+.acc-ex:last-child{border-bottom:0}
+.acc-ex b{font-weight:600}
+.acc-ex span{color:var(--soft);font-size:12.5px}
+.acc-ex small{color:var(--soft);font-size:11.5px}
+
+.acc-acts{margin:0 18px 6px;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.acc-row{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:0 14px;
+  border-bottom:1px solid var(--line);text-align:right}
+.acc-row:last-child{border-bottom:0}
+.acc-row:active{background:var(--paper2)}
+.acc-ri{width:20px;height:20px;flex:none;color:var(--soft)}
+.acc-ri svg{width:20px;height:20px;display:block}
+.acc-rl{flex:1;font-size:15px;font-weight:500}
+.acc-rc{flex:none;color:var(--soft);opacity:.55;transform:scaleX(-1)}
+.acc-rc svg{width:18px;height:18px;display:block}
+#cdl .acc-rl,#cdl .acc-ri{color:var(--pen)}
+
+.acc-guest{margin:6px 18px 0;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:20px}
+.acc-gh b{display:block;font-family:"Reem Kufi",Plex,sans-serif;font-size:18px;margin-bottom:6px}
+.acc-gh span{display:block;font-size:13.5px;color:var(--soft);line-height:1.75;margin-bottom:16px}
+
+/* sheets opened from the account page */
+.sheet .fld input{width:100%;height:50px;border-radius:13px;border:1.5px solid var(--line);background:var(--card);
+  padding:0 14px;font:inherit;font-size:16px;color:var(--ink)}
+.sheet .fld input:focus{outline:0;border-color:var(--nile);box-shadow:0 0 0 3px rgba(14,74,90,.13)}
+.sheet .amsg{color:var(--pen)}
+.sheet .seg{margin:4px 0 8px}
+
+@media (max-width:360px){
+  .gt-t{font-size:26px}
+  .acc-k b{font-size:17px}
+  .acc-k span{font-size:10px}
+}
+@media (prefers-reduced-motion:reduce){
+  .gate *{animation:none!important}
+  .gt-seg .gt-ink{transition:none}
+}

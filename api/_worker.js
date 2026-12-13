@@ -182,7 +182,7 @@ async function onRequestPost({ request, env }) {
     }
   }
   const token = await signSession({ uid: user.id }, env.SESSION_SECRET);
-  return json({ user: { id: user.id, name: user.name, email: user.email, avatar: user.avatar } }, {
+  return json({ user: { id: user.id, name: user.name, email: user.email, avatar: user.avatar, created_at: user.created_at } }, {
     headers: { "Set-Cookie": sessionCookie(token, request) }
   });
 }
@@ -272,7 +272,7 @@ async function onRequestPost2({ request, env }) {
     return json({ error: "bad_login", message: "الباسورد غلط، جرّب تاني" }, { status: 401 });
   }
   await rlClear(db, "lem:" + email);
-  const user = await db.prepare("SELECT id, name, email, avatar FROM users WHERE id = ?").bind(row.user_id).first();
+  const user = await db.prepare("SELECT id, name, email, avatar, created_at FROM users WHERE id = ?").bind(row.user_id).first();
   if (!user)
     return json({ error: "bad_login", message: "\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u0623\u0648 \u0627\u0644\u0628\u0627\u0633\u0648\u0631\u062F \u063A\u0644\u0637" }, { status: 401 });
   const token = await signSession({ uid: user.id }, env.SESSION_SECRET);
@@ -322,9 +322,106 @@ async function onRequestPost3({ request, env }) {
     ]);
   }
   const token = await signSession({ uid: id }, env.SESSION_SECRET);
-  return json({ user: { id, name, email, avatar: "" } }, { headers: { "Set-Cookie": sessionCookie(token, request) } });
+  return json({ user: { id, name, email, avatar: "", created_at: now } }, { headers: { "Set-Cookie": sessionCookie(token, request) } });
 }
 __name(onRequestPost3, "onRequestPost");
+
+// api/auth/password.js
+async function pwPost({ request, env }) {
+  const s = await readSession(request, env.SESSION_SECRET);
+  if (!s)
+    return json({ error: "unauthorized", message: "\u0627\u062F\u062E\u0644 \u0627\u0644\u062D\u0633\u0627\u0628 \u0627\u0644\u0623\u0648\u0644" }, { status: 401 });
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "bad_json" }, { status: 400 });
+  }
+  const cur = String(body.current || "");
+  const next = String(body.next || "");
+  if (next.length < 8 || next.length > 100)
+    return json({ error: "weak_password", message: "\u0627\u0644\u0628\u0627\u0633\u0648\u0631\u062F \u0627\u0644\u062C\u062F\u064A\u062F \u0644\u0627\u0632\u0645 \u0668 \u062D\u0631\u0648\u0641 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644" }, { status: 400 });
+  const db = env.DB;
+  await ensureTables(db);
+  const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
+  if (await overLimit(db, "pwp:" + ip, 20, 900))
+    return json({ error: "rate_limited", message: "\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0643\u062A\u064A\u0631\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629" }, { status: 429 });
+  const row = await db.prepare("SELECT salt, hash FROM creds WHERE user_id = ?").bind(s.uid).first();
+  if (!row)
+    return json({ error: "no_password", message: "\u0627\u0644\u062D\u0633\u0627\u0628 \u062F\u0647 \u0645\u062A\u0633\u062C\u0644 \u0628\u062C\u0648\u062C\u0644\u060C \u0645\u0641\u064A\u0634 \u0628\u0627\u0633\u0648\u0631\u062F \u062A\u063A\u064A\u0631\u0647" }, { status: 400 });
+  const h = await hashPassword(cur, row.salt);
+  if (!safeEqual(h.hash, row.hash)) {
+    await rlHit(db, "pwp:" + ip);
+    return json({ error: "bad_password", message: "\u0627\u0644\u0628\u0627\u0633\u0648\u0631\u062F \u0627\u0644\u062D\u0627\u0644\u064A \u063A\u0644\u0637" }, { status: 401 });
+  }
+  const nh = await hashPassword(next);
+  await db.prepare("UPDATE creds SET salt = ?, hash = ? WHERE user_id = ?").bind(nh.salt, nh.hash, s.uid).run();
+  return json({ ok: true });
+}
+__name(pwPost, "pwPost");
+
+// api/auth/delete.js
+async function delPost({ request, env }) {
+  const s = await readSession(request, env.SESSION_SECRET);
+  if (!s)
+    return json({ error: "unauthorized", message: "\u0627\u062F\u062E\u0644 \u0627\u0644\u062D\u0633\u0627\u0628 \u0627\u0644\u0623\u0648\u0644" }, { status: 401 });
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "bad_json" }, { status: 400 });
+  }
+  const db = env.DB;
+  await ensureTables(db);
+  await ensureProgress(db);
+  const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
+  if (await overLimit(db, "delp:" + ip, 10, 900))
+    return json({ error: "rate_limited", message: "\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0643\u062A\u064A\u0631\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629" }, { status: 429 });
+  const row = await db.prepare("SELECT salt, hash FROM creds WHERE user_id = ?").bind(s.uid).first();
+  if (row) {
+    const h = await hashPassword(String(body.password || ""), row.salt);
+    if (!safeEqual(h.hash, row.hash)) {
+      await rlHit(db, "delp:" + ip);
+      return json({ error: "bad_password", message: "\u0627\u0644\u0628\u0627\u0633\u0648\u0631\u062F \u063A\u0644\u0637" }, { status: 401 });
+    }
+  } else if (String(body.confirm || "") !== "delete") {
+    return json({ error: "confirm_required", message: "\u0627\u0643\u062A\u0628 \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062D\u0630\u0641" }, { status: 400 });
+  }
+  const u = s.uid;
+  await db.batch([
+    db.prepare("DELETE FROM qstate WHERE user_id = ?").bind(u),
+    db.prepare("DELETE FROM pflags WHERE user_id = ?").bind(u),
+    db.prepare("DELETE FROM answers WHERE user_id = ?").bind(u),
+    db.prepare("DELETE FROM mistakes WHERE user_id = ?").bind(u),
+    db.prepare("DELETE FROM streak_days WHERE user_id = ?").bind(u),
+    db.prepare("DELETE FROM exams WHERE user_id = ?").bind(u),
+    db.prepare("DELETE FROM progress WHERE user_id = ?").bind(u),
+    db.prepare("DELETE FROM guest_merges WHERE user_id = ?").bind(u),
+    db.prepare("DELETE FROM creds WHERE user_id = ?").bind(u),
+    db.prepare("DELETE FROM users WHERE id = ?").bind(u)
+  ]);
+  return json({ ok: true }, { headers: { "Set-Cookie": clearCookie() } });
+}
+__name(delPost, "delPost");
+
+// api/profile.js
+async function profilePost({ request, env }) {
+  const s = await readSession(request, env.SESSION_SECRET);
+  if (!s)
+    return json({ error: "unauthorized", message: "\u0627\u062F\u062E\u0644 \u0627\u0644\u062D\u0633\u0627\u0628 \u0627\u0644\u0623\u0648\u0644" }, { status: 401 });
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "bad_json" }, { status: 400 });
+  }
+  const name = String(body.name || "").replace(/\s+/g, " ").trim().slice(0, 40);
+  if (!name)
+    return json({ error: "bad_name", message: "\u0627\u0643\u062A\u0628 \u0627\u0633\u0645" }, { status: 400 });
+  await env.DB.prepare("UPDATE users SET name = ? WHERE id = ?").bind(name, s.uid).run();
+  return json({ ok: true, name });
+}
+__name(profilePost, "profilePost");
 
 // api/q/[id].js
 async function onRequestGet({ params, env }) {
@@ -648,44 +745,68 @@ async function onRequestPost6() {
 __name(onRequestPost6, "onRequestPost");
 
 // api/me.js
-async function onRequestGet4({ request, env }) {
-  const s = await readSession(request, env.SESSION_SECRET);
-  if (!s)
-    return json({ user: null });
-  const user = await env.DB.prepare("SELECT id, name, email, avatar, created_at FROM users WHERE id = ?").bind(s.uid).first();
-  if (!user) {
-    return json({ user: null }, { headers: { "Set-Cookie": clearCookie() } });
-  }
-  const [ans, mistakes, streakRows] = await Promise.all([
-    env.DB.prepare("SELECT COUNT(*) AS n, SUM(ok) AS ok FROM answers WHERE user_id = ?").bind(user.id).first(),
-    env.DB.prepare("SELECT COUNT(*) AS n FROM mistakes WHERE user_id = ? AND fixed = 0").bind(user.id).first(),
-    env.DB.prepare("SELECT day FROM streak_days WHERE user_id = ? ORDER BY day DESC LIMIT 400").bind(user.id).all()
-  ]);
+function cairoDayMe() {
   const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" });
-  const today = fmt.format(/* @__PURE__ */ new Date());
-  const y = new Date(Date.now() - 864e5);
-  const yesterday = fmt.format(y);
-  const days = new Set((streakRows.results || []).map((r) => r.day));
+  return fmt.format(/* @__PURE__ */ new Date());
+}
+__name(cairoDayMe, "cairoDayMe");
+function streakOf(days) {
+  const today = cairoDayMe();
+  const yesterday = cairoDayMe2(Date.now() - 864e5);
+  const set = new Set(days || []);
   let streak = 0;
-  let cursor = days.has(today) ? today : days.has(yesterday) ? yesterday : null;
+  let cursor = set.has(today) ? today : set.has(yesterday) ? yesterday : null;
   if (cursor) {
     let d = /* @__PURE__ */ new Date(cursor + "T12:00:00Z");
-    while (days.has(fmt.format(d))) {
+    const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" });
+    while (set.has(fmt.format(d))) {
       streak++;
       d = new Date(d.getTime() - 864e5);
     }
   }
+  return streak;
+}
+__name(streakOf, "streakOf");
+function cairoDayMe2(ms) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(/* @__PURE__ */ new Date(ms));
+}
+__name(cairoDayMe2, "cairoDayMe2");
+async function meGet({ request, env }) {
+  const s = await readSession(request, env.SESSION_SECRET);
+  if (!s)
+    return json({ user: null });
+  const db = env.DB;
+  const user = await db.prepare("SELECT id, name, email, avatar, created_at FROM users WHERE id = ?").bind(s.uid).first();
+  if (!user)
+    return json({ user: null }, { headers: { "Set-Cookie": clearCookie() } });
+  await ensureProgress(db);
+  const [stat, bySub, days, mis, exams, flags] = await Promise.all([
+    db.prepare("SELECT COUNT(*) AS n, SUM(ok) AS ok FROM qstate WHERE user_id = ?").bind(user.id).first(),
+    db.prepare("SELECT subject, COUNT(*) AS n, SUM(ok) AS ok FROM qstate WHERE user_id = ? AND subject != '' GROUP BY subject ORDER BY n DESC LIMIT 40").bind(user.id).all(),
+    db.prepare("SELECT day FROM streak_days WHERE user_id = ? ORDER BY day DESC LIMIT 400").bind(user.id).all(),
+    db.prepare("SELECT COUNT(*) AS n FROM mistakes WHERE user_id = ? AND fixed = 0").bind(user.id).first(),
+    db.prepare("SELECT subject, total, correct, seconds, ts FROM exams WHERE user_id = ? ORDER BY ts DESC LIMIT 8").bind(user.id).all(),
+    db.prepare("SELECT reset_at FROM pflags WHERE user_id = ?").bind(user.id).first()
+  ]);
+  const dayList = (days.results || []).map((r) => r.day);
+  const answered = (stat && stat.n) || 0;
+  const correct = (stat && stat.ok) || 0;
   return json({
     user,
     stats: {
-      answered: ans?.n || 0,
-      correct: ans?.ok || 0,
-      openMistakes: mistakes?.n || 0,
-      streak
-    }
+      answered,
+      correct,
+      accuracy: answered ? Math.round(100 * correct / answered) : 0,
+      streak: streakOf(dayList),
+      daysStudied: dayList.length,
+      openMistakes: (mis && mis.n) || 0
+    },
+    subjects: (bySub.results || []).map((r) => ({ subject: r.subject, answered: r.n, correct: r.ok || 0 })),
+    exams: exams.results || [],
+    resetAt: flags ? flags.reset_at : 0
   });
 }
-__name(onRequestGet4, "onRequestGet");
+__name(meGet, "meGet");
 
 // api/mixed.js
 async function onRequestGet5({ env, request }) {
@@ -820,7 +941,53 @@ function ownerId(session, guestId) {
   return null;
 }
 __name(ownerId, "ownerId");
-async function onRequestPost8({ request, env }) {
+var PROG_READY = false;
+async function ensureProgress(db) {
+  if (PROG_READY)
+    return;
+  await db.batch([
+    db.prepare("CREATE TABLE IF NOT EXISTS qstate (user_id TEXT NOT NULL, qid TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', node TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', n INTEGER NOT NULL DEFAULT 0, ok INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, qid))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS pflags (user_id TEXT PRIMARY KEY, reset_at INTEGER NOT NULL DEFAULT 0)")
+  ]);
+  PROG_READY = true;
+}
+__name(ensureProgress, "ensureProgress");
+function secOf(v) {
+  const n = Number(v);
+  if (!isFinite(n) || n <= 0)
+    return 0;
+  return n > 1e12 ? Math.floor(n / 1e3) : Math.floor(n);
+}
+__name(secOf, "secOf");
+function cleanQRow(r) {
+  if (!r || typeof r !== "object")
+    return null;
+  const qid = String(r.qid || r.id || "").trim();
+  if (!qid || qid.length > 90 || !/^[a-z0-9_:.\-]+$/i.test(qid))
+    return null;
+  let at = secOf(r.at);
+  if (!at)
+    at = Math.floor(Date.now() / 1e3);
+  return {
+    qid,
+    s: String(r.s || r.subject || "").slice(0, 60),
+    k: String(r.k || r.node || "").slice(0, 90),
+    t: String(r.t || r.title || "").slice(0, 120),
+    n: Math.max(1, Math.min(99, parseInt(r.n, 10) || 1)),
+    ok: r.ok ? 1 : 0,
+    at
+  };
+}
+__name(cleanQRow, "cleanQRow");
+var Q_UPSERT = `INSERT INTO qstate (user_id, qid, subject, node, title, n, ok, at) VALUES (?,?,?,?,?,?,?,?)
+  ON CONFLICT(user_id, qid) DO UPDATE SET
+    subject = CASE WHEN excluded.subject != '' THEN excluded.subject ELSE qstate.subject END,
+    node    = CASE WHEN excluded.node    != '' THEN excluded.node    ELSE qstate.node    END,
+    title   = CASE WHEN excluded.title   != '' THEN excluded.title   ELSE qstate.title   END,
+    ok      = CASE WHEN excluded.at >= qstate.at THEN excluded.ok ELSE qstate.ok END,
+    at      = CASE WHEN excluded.at >= qstate.at THEN excluded.at ELSE qstate.at END,
+    n       = CASE WHEN excluded.n > qstate.n THEN excluded.n ELSE qstate.n END`;
+async function syncPost({ request, env }) {
   const s = await readSession(request, env.SESSION_SECRET);
   let body;
   try {
@@ -833,7 +1000,22 @@ async function onRequestPost8({ request, env }) {
     return json({ error: "no_owner" }, { status: 400 });
   const db = env.DB;
   const now = Math.floor(Date.now() / 1e3);
+  await ensureProgress(db);
   const stmts = [];
+  if (body.reset === true) {
+    stmts.push(db.prepare("DELETE FROM qstate WHERE user_id = ?").bind(uid2));
+    stmts.push(db.prepare("DELETE FROM answers WHERE user_id = ?").bind(uid2));
+    stmts.push(db.prepare("DELETE FROM mistakes WHERE user_id = ?").bind(uid2));
+    stmts.push(db.prepare("INSERT INTO pflags (user_id, reset_at) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET reset_at = excluded.reset_at").bind(uid2, now));
+  }
+  let rows = 0;
+  for (const raw of Array.isArray(body.q) ? body.q.slice(0, 600) : []) {
+    const r = cleanQRow(raw);
+    if (!r)
+      continue;
+    rows++;
+    stmts.push(db.prepare(Q_UPSERT).bind(uid2, r.qid, r.s, r.k, r.t, r.n, r.ok, r.at));
+  }
   for (const p of Array.isArray(body.progress) ? body.progress.slice(0, 200) : []) {
     if (!p || !p.subject || !p.lesson)
       continue;
@@ -850,7 +1032,7 @@ async function onRequestPost8({ request, env }) {
   for (const a of Array.isArray(body.answers) ? body.answers.slice(0, 500) : []) {
     if (!a || !a.qid)
       continue;
-    stmts.push(db.prepare("INSERT INTO answers (user_id, qid, ok, ts) VALUES (?,?,?,?)").bind(uid2, String(a.qid).slice(0, 80), a.ok ? 1 : 0, Math.min(a.ts | 0 || now, now)));
+    stmts.push(db.prepare("INSERT INTO answers (user_id, qid, ok, ts) VALUES (?,?,?,?)").bind(uid2, String(a.qid).slice(0, 80), a.ok ? 1 : 0, Math.min(secOf(a.ts) || now, now)));
   }
   for (const m of Array.isArray(body.mistakes) ? body.mistakes.slice(0, 200) : []) {
     if (!m || !m.qid)
@@ -864,42 +1046,51 @@ async function onRequestPost8({ request, env }) {
       ).bind(uid2, String(m.qid).slice(0, 80), m.tries | 0 || 1, String(m.note || "").slice(0, 300), now));
     }
   }
-  for (const d of Array.isArray(body.days) ? body.days.slice(0, 60) : []) {
+  for (const d of Array.isArray(body.days) ? body.days.slice(0, 90) : []) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d))
       continue;
     stmts.push(db.prepare("INSERT INTO streak_days (user_id, day, count) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET count = count + 1").bind(uid2, d));
   }
-  for (const e of Array.isArray(body.exams) ? body.exams.slice(0, 50) : []) {
-    if (!e)
+  for (const e of Array.isArray(body.exams) ? body.exams.slice(0, 20) : []) {
+    if (!e || !e.total)
       continue;
-    stmts.push(db.prepare("INSERT INTO exams (user_id, subject, total, correct, seconds, ts) VALUES (?,?,?,?,?,?)").bind(uid2, String(e.subject || "").slice(0, 60), e.total | 0, e.correct | 0, e.seconds | 0, Math.min(e.ts | 0 || now, now)));
+    stmts.push(db.prepare("INSERT INTO exams (user_id, subject, total, correct, seconds, ts) VALUES (?,?,?,?,?,?)").bind(uid2, String(e.subject || "").slice(0, 60), e.total | 0, e.correct | 0, e.seconds | 0, Math.min(secOf(e.ts) || now, now)));
   }
   if (stmts.length)
     await db.batch(stmts);
-  return json({ ok: true, saved: stmts.length });
+  return json({ ok: true, saved: stmts.length, rows, now });
 }
-__name(onRequestPost8, "onRequestPost");
-async function onRequestGet8({ request, env }) {
+__name(syncPost, "syncPost");
+async function syncGet({ request, env }) {
   const s = await readSession(request, env.SESSION_SECRET);
   const url = new URL(request.url);
   const uid2 = ownerId(s, url.searchParams.get("guest"));
   if (!uid2)
     return json({ error: "no_owner" }, { status: 400 });
+  const since = Math.max(0, parseInt(url.searchParams.get("since") || "0", 10) || 0);
   const db = env.DB;
-  const [progress, mistakes, days, exams] = await Promise.all([
-    db.prepare("SELECT subject, lesson, answered, correct, pct FROM progress WHERE user_id = ?").bind(uid2).all(),
-    db.prepare("SELECT qid, tries_wrong, fixed, note, last_ts FROM mistakes WHERE user_id = ?").bind(uid2).all(),
+  await ensureProgress(db);
+  const [q, byNode, days, mis, exams, flags] = await Promise.all([
+    db.prepare("SELECT qid, subject, node, title, n, ok, at FROM qstate WHERE user_id = ? AND at >= ? ORDER BY at LIMIT 6000").bind(uid2, since).all(),
+    db.prepare("SELECT subject, node, MAX(title) AS title, COUNT(*) AS n, SUM(ok) AS ok FROM qstate WHERE user_id = ? GROUP BY subject, node ORDER BY n DESC LIMIT 400").bind(uid2).all(),
     db.prepare("SELECT day FROM streak_days WHERE user_id = ? ORDER BY day DESC LIMIT 400").bind(uid2).all(),
-    db.prepare("SELECT subject, total, correct, seconds, ts FROM exams WHERE user_id = ? ORDER BY ts DESC LIMIT 50").bind(uid2).all()
+    db.prepare("SELECT qid, tries_wrong, fixed, note, last_ts FROM mistakes WHERE user_id = ?").bind(uid2).all(),
+    db.prepare("SELECT subject, total, correct, seconds, ts FROM exams WHERE user_id = ? ORDER BY ts DESC LIMIT 50").bind(uid2).all(),
+    db.prepare("SELECT reset_at FROM pflags WHERE user_id = ?").bind(uid2).first()
   ]);
+  const nodes = byNode.results || [];
   return json({
-    progress: progress.results || [],
-    mistakes: mistakes.results || [],
+    now: Math.floor(Date.now() / 1e3),
+    resetAt: flags ? flags.reset_at : 0,
+    q: (q.results || []).map((r) => ({ qid: r.qid, s: r.subject, k: r.node, t: r.title, n: r.n, ok: r.ok, at: r.at })),
+    nodes: nodes.map((r) => ({ subject: r.subject, node: r.node, title: r.title, answered: r.n, correct: r.ok })),
+    progress: nodes.map((r) => ({ subject: r.subject, lesson: r.node, answered: r.n, correct: r.ok, pct: r.n ? Math.round(100 * r.ok / r.n) : 0 })),
     days: (days.results || []).map((r) => r.day),
+    mistakes: mis.results || [],
     exams: exams.results || []
   });
 }
-__name(onRequestGet8, "onRequestGet");
+__name(syncGet, "syncGet");
 
 // api/voiceplan.js
 var SUBJECTS3 = ["\u0641\u064A\u0632\u064A\u0627\u0621", "\u0643\u064A\u0645\u064A\u0627\u0621", "\u0623\u062D\u064A\u0627\u0621", "\u062C\u064A\u0648\u0644\u0648\u062C\u064A\u0627", "\u0625\u0646\u062C\u0644\u064A\u0632\u064A", "\u062A\u0627\u0631\u064A\u062E", "\u0639\u0631\u0628\u064A"];
@@ -1465,7 +1656,7 @@ __name(chatPost, "chatPost");
 
 // _middleware.js
 var CACHED = /^\/api\/(lessons|questions|mixed|pastcounts|subjcounts)$/;
-var CACHE_V = "v203";
+var CACHE_V = "v208";
 async function onRequest(ctx) {
   const req = ctx.request, u = new URL(req.url);
   if (req.method !== "GET" || !CACHED.test(u.pathname))
@@ -1618,6 +1809,20 @@ var routes = [
     modules: [onRequestPost3]
   },
   {
+    routePath: "/api/auth/password",
+    mountPath: "/api/auth",
+    method: "POST",
+    middlewares: [],
+    modules: [pwPost]
+  },
+  {
+    routePath: "/api/auth/delete",
+    mountPath: "/api/auth",
+    method: "POST",
+    middlewares: [],
+    modules: [delPost]
+  },
+  {
     routePath: "/api/q/:id",
     mountPath: "/api/q",
     method: "GET",
@@ -1678,7 +1883,7 @@ var routes = [
     mountPath: "/api",
     method: "GET",
     middlewares: [],
-    modules: [onRequestGet4]
+    modules: [meGet]
   },
   {
     routePath: "/api/mixed",
@@ -1744,18 +1949,25 @@ var routes = [
     modules: [onRequestPost7]
   },
   {
+    routePath: "/api/profile",
+    mountPath: "/api",
+    method: "POST",
+    middlewares: [],
+    modules: [profilePost]
+  },
+  {
     routePath: "/api/sync",
     mountPath: "/api",
     method: "GET",
     middlewares: [],
-    modules: [onRequestGet8]
+    modules: [syncGet]
   },
   {
     routePath: "/api/sync",
     mountPath: "/api",
     method: "POST",
     middlewares: [],
-    modules: [onRequestPost8]
+    modules: [syncPost]
   },
   {
     routePath: "/api/voiceplan",

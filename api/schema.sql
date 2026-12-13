@@ -85,6 +85,23 @@ CREATE TABLE ask_usage (key TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL
 
 CREATE TABLE creds (user_id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL, created_at INTEGER NOT NULL);
 
+CREATE TABLE IF NOT EXISTS qstate (   -- one row per user+question: the account's own progress
+  user_id TEXT NOT NULL,
+  qid TEXT NOT NULL,
+  subject TEXT NOT NULL DEFAULT '',
+  node TEXT NOT NULL DEFAULT '',      -- lesson key the question sits under (b:..., g*)
+  title TEXT NOT NULL DEFAULT '',
+  n INTEGER NOT NULL DEFAULT 0,       -- attempts
+  ok INTEGER NOT NULL DEFAULT 0,      -- last result
+  at INTEGER NOT NULL DEFAULT 0,      -- last attempt, unix seconds (merge key)
+  PRIMARY KEY (user_id, qid)
+);
+
+CREATE TABLE IF NOT EXISTS pflags (   -- per-user progress flags (a wipe from another device)
+  user_id TEXT PRIMARY KEY,
+  reset_at INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE auth_rl (k TEXT NOT NULL, win INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (k, win));
 
 CREATE TABLE questions_x(
