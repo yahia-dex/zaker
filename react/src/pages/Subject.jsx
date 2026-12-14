@@ -19,6 +19,7 @@ export default function Subject() {
   const nav = useNavigate()
   const [chapters, setChapters] = useState([])
   const [counts, setCounts] = useState({})
+  const [bankTotal, setBankTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
 
@@ -36,17 +37,23 @@ export default function Subject() {
       const map = lessonMapCache
       const lessons = await api.lessons(subject)
       const per = {}
+      const seen = new Set()
+      let totalQs = 0
       for (const l of lessons.lessons || []) {
-        if (l.lesson === 'كل الأسئلة') continue
         const qs = await api.questions(subject, l.lesson)
         for (const q of qs.questions || []) {
+          if (seen.has(q.id)) continue
+          seen.add(q.id)
+          totalQs++
           const hit = map[q.id]
-          if (hit && hit.l) per[hit.l] = (per[hit.l] || 0) + 1
+          const key = hit ? hit.l || 'g' + hit.c : 'g*'
+          per[key] = (per[key] || 0) + 1
         }
       }
       if (!alive) return
       setChapters(chs)
       setCounts(per)
+      setBankTotal(totalQs)
       setLoading(false)
     }
     load().catch(() => { if (alive) { setFailed(true); setLoading(false) } })
@@ -54,7 +61,7 @@ export default function Subject() {
   }, [subject])
 
   const all = useMemo(() => chapters.flatMap((c) => c.lessons || []), [chapters])
-  const total = all.reduce((n, l) => n + (counts[l.id] || 0), 0)
+  const total = bankTotal || all.reduce((n, l) => n + (counts[l.id] || 0), 0)
   const stats = useMemo(() => {
     let ok = 0
     let done = 0
