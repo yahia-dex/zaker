@@ -160,18 +160,19 @@ img{display:block;max-width:100%}
 .vbd-ring{fill:var(--vbd)}
 .vbd-in{fill:none;stroke:rgba(255,255,255,.5);stroke-width:.9}
 .vbd-ck{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vbd-star{fill:#fff}
 .vbd-student{--vbd:#0E6B66;--vbd-tx:#0A4F4B}
 .vbd-teacher{--vbd:#B07E22;--vbd-tx:#6E4E0C}
 .vbd-institution{--vbd:#2C3B38;--vbd-tx:#22302E}
 .vbd-founder{--vbd:#9C7318;--vbd-tx:#6A4C08}
 :root[data-theme="dark"] .vbd-student{--vbd:#3FB8AE;--vbd-tx:#8FE3DA}
 :root[data-theme="dark"] .vbd-teacher{--vbd:#DCAE4E;--vbd-tx:#F2D69B}
-:root[data-theme="dark"] .vbd-institution{--vbd:#9FB3AE;--vbd-tx:#D6E2DE}
-:root[data-theme="dark"] .vbd-founder{--vbd:#E3B65B;--vbd-tx:#F6E3B4}
-.vbd.lg{height:27px;font-size:13px;padding:0 11px 0 7px}
-.vbd.lg .vbd-s{width:18px;height:18px}
-.vbd.sm{height:19px;font-size:10.5px;padding:0 7px 0 4px}
-.vbd.sm .vbd-s{width:12px;height:12px}
+:root[data-theme="dark"] .vbd-institution{--vbd:#4A6B65;--vbd-tx:#BBD3CE}
+:root[data-theme="dark"] .vbd-founder{--vbd:#C8962A;--vbd-tx:#F6E3B4}
+.vbd.lg{height:28px;font-size:13px;padding:0 11px 0 7px}
+.vbd.lg .vbd-s{width:20px;height:20px}
+.vbd.sm{height:20px;font-size:10.5px;padding:0 7px 0 4px}
+.vbd.sm .vbd-s{width:15px;height:15px}
 .bdgrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
 .bdcell{border:1px solid var(--line);border-radius:12px;padding:12px 13px;background:var(--paper2)}
 .bdnm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:600;font-size:14.5px}
