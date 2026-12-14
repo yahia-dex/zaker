@@ -99,3 +99,26 @@ npx -y wrangler@3 pages secret put TURSO_TOKEN --project-name=zaker-eg
 - مراجعة الدفعات العربية قبل النشر، وإعادة كتابة الأسئلة القديمة المولّدة لمستوى الامتحان.
 - أسئلة كتب الوزارة بالإنجليزي اتعملت بـOCR، والعربي بالقراءة البصرية: بعض الصور والأرقام محتاجة مراجعة (`math_review=1`).
 - أي تغيير على الموقع اللايف بيستنى موافقة صاحب المشروع.
+
+## البيئات
+
+| | الإنتاج | المعاينة |
+|---|---|---|
+| الرابط | `zaker-eg.pages.dev` | `accounts.zaker-eg.pages.dev` |
+| المشروع | `zaker-eg` | `zaker-eg` |
+| الفرع | `main` | `accounts` |
+
+الاتنين بيقروا **نفس قاعدة Turso**، فالتجربة على المعاينة بتكتب في نفس البيانات.
+
+متغيّرات البيئة على الإنتاج: `TURSO_URL` (نص عادي)، `TURSO_TOKEN`، `SESSION_SECRET`، `GROQ_API_KEY`، `GEMINI_KEY`، `NVIDIA_API_KEY`، `RESEND_API_KEY`، `OWNER_EMAILS` (إيميلات المالك مفصولة بفاصلة)، `ADMIN_CLAIM` (سيبه مش `1` في الإنتاج).
+
+**تحذير مهم:** تحديث متغيّرات البيئة عن طريق API بيمسح القيم اللي مش مبعوتة، وCloudflare مش بيرجّع قيم الـsecrets. فمتحاولش تعدّل `env_vars` بـPATCH جزئي؛ إما من الداشبورد، أو ابعت كل المفاتيح بقيمها في نفس الطلب.
+
+## الرجوع لنسخة قديمة
+
+```bash
+curl -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+  "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/zaker-eg/deployments/<deployment-id>/rollback"
+```
+
+كل نسخة محتفظة بمتغيّرات بيئتها وقت النشر، فالرجوع بيرجّع الموقع شغال حتى لو البيئة اتغيّرت بعدها.

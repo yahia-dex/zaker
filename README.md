@@ -23,3 +23,26 @@ npx -y wrangler@3 pages deploy dist --project-name=zaker-eg --branch=main --no-b
 
 **ما تنشرش جذر الريبو ولا `web/` لوحدهم:** الجذر مالوش `index.html`، و`web/` مالهاش `_worker.js` فكل `/api/*` هيرجّع 404. الرفع دايمًا من `dist/`.
 الموقع الحي مش متأثر بتقسيم المجلدات ده.
+
+## الفروع
+
+- **`main`** — الشجرة اللي على الإنتاج (`zaker-eg.pages.dev`). بتتحدّث بدفع شجرة `accounts` عليها: `git push origin accounts:main`.
+- **`accounts`** — فرع التكامل. كل شغل الحسابات والشات والإدارة بيتدمج فيه الأول، وبيتنشر على المعاينة `https://accounts.zaker-eg.pages.dev` (`--branch=accounts`).
+- **`chat`** و**`admin`** — فروع المساهمين. بتتدمج في `accounts` وبعدها على `main`.
+
+قاعدة الدمج: الخلاف دايمًا في `web/index.html` (سطور الأصول). خد سطر البوندل بتاعنا (`zk-<N>.js/.css`) + ملفات الشات (`zk-chat-10.css?v=` و`zk-chat-12.js?v=` و`zk-sharh.css?v=`)، وما تحمّلش نسخ الأصول القديمة اللي بتيجي من فروع الشات.
+
+## الحسابات والشات والإدارة
+
+- **الحسابات**: تسجيل/دخول بالإيميل وكلمة السر على Turso، جلسة في كوكي موقّع بـ`SESSION_SECRET`، وتقدّم محفوظ على الحساب (`/api/auth/*`، `/api/sync`).
+- **الشات**: ساحة عامة + محادثات + طلبات محادثة + متابعة + بروفايل. الكود في `web/zk-chat-12.js` و`web/zk-chat-10.css` ومسارات `/api/chat/*`.
+- **لوحة الإدارة**: `web/admin.html` + `web/adm/app.js`، ومساراتها `/api/admin/*`. الدخول بحساب إيميله في `OWNER_EMAILS` (بياخد دور admin وبادج founder تلقائي). وضع الـclaim المفتوح بيشتغل بس لو `ADMIN_CLAIM=1`.
+
+## تحديث الأصول
+
+`/zk-*` متخزّنة `immutable`، فأي تغيير في `web/zk-<N>.js` أو `.css` لازم يتغيّر اسمه:
+
+1. غيّر اسم الملف لرقم أعلى (`zk-2174232.js` → `zk-2174234.js`).
+2. حدّث الاسم في `web/index.html`.
+3. زوّد `CACHE_V` في `api/_worker.js` و`var V` في `web/sw.js`.
+4. `node build.mjs` وبعدها انشر.

@@ -9,8 +9,8 @@ Both projects deploy the SAME source tree (this repo). The worker picks its data
 
 ## Layout (main files)
 
-- `web/index.html` — app shell; loads the versioned assets `zk-112.css`, `zk-2174116.css` and `zk-2174123.js` by filename (rename them on every change; `/zk-*` is `immutable` in `_headers`).
-- `web/zk-2174123.js` — the whole front end (SPA router, subjects path, exam mode, tools, question bank `/#/bank`, practice `/#/train/...`, assistant chat panel).
+- `web/index.html` — app shell; loads the versioned assets `zk-112.css`, `zk-2174116.css`, `zk-<N>.css` and `zk-<N>.js` by filename (rename the `zk-<N>` pair to a higher number on every change, update `index.html`, and bump `CACHE_V` in `api/_worker.js` and `V` in `web/sw.js`; `/zk-*` is `immutable` in `_headers`).
+- `web/zk-<N>.js` — the whole front end (SPA router, subjects path, exam mode, tools, question bank `/#/bank`, practice `/#/train/...`, assistant chat panel).
 - `web/zk-112.css`, `web/zk-2174116.css` — styles.
 - `web/sw.js` — service worker: cache-first for the versioned `zk-*` assets, fonts and images; pages revalidate in background; AI calls always go to network.
 - `api/_worker.js` — the Cloudflare Pages Functions worker (all API routes, auth, AI provider chain, Turso/D1 shim). It is already bundled, and `build.mjs` copies it to the root of `dist/` as `_worker.js` where Pages expects it.
