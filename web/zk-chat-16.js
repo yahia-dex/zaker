@@ -740,6 +740,7 @@
         }).catch(function () { btn.disabled = false; toast('النت قطع، جرّب تاني.'); });
       };
       if ($('#pedit')) $('#pedit').onclick = function () { sheetUname(); };
+      if (d.isMe) { var pw = $('.cz-pavw'); if (pw) { pw.style.cursor = 'pointer'; pw.setAttribute('role', 'button'); pw.setAttribute('aria-label', 'غيّر صورتك'); pw.onclick = function () { sheetAvatar(); }; } }
       if ($('#pmsg')) $('#pmsg').onclick = function () {
         postJSON('/api/chat/thread', { kind: 'dm', user: target }).then(function (r) {
           if (r && r.id) location.hash = '#/chat/t/' + r.id;
