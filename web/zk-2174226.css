@@ -722,7 +722,7 @@ body.gate-full{padding-inline-start:0}
   .top{gap:10px}
   .topr{margin-inline-start:auto}
   body.noNav .mnb{display:none}
-  .nvd{display:block;position:fixed;inset:0;z-index:120;pointer-events:none}
+  .nvd{display:block;position:fixed;inset:0;z-index:120;pointer-events:none;visibility:hidden}
   body.noNav .nvd{display:none}
   html[data-drawer="1"] body{overflow:hidden}
   .nvd-s{position:absolute;inset:0;background:rgba(18,24,24,.44);opacity:0;transition:opacity 220ms ease}
@@ -730,7 +730,7 @@ body.gate-full{padding-inline-start:0}
     padding:calc(28px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));
     background:var(--paper);border-inline-start:1px solid color-mix(in srgb,var(--line) 60%,transparent);
     transform:translateX(104%);transition:transform 240ms cubic-bezier(.22,.9,.24,1);overflow-y:auto}
-  html[data-drawer="1"] .nvd{pointer-events:auto}
+  html[data-drawer="1"] .nvd{pointer-events:auto;visibility:visible}
   html[data-drawer="1"] .nvd-s{opacity:1}
   html[data-drawer="1"] .nvd-p{transform:none}
   .nvd .nb{display:flex!important;align-items:center;gap:10px;height:32px;margin:0 0 28px;padding:0 8px;
@@ -784,4 +784,32 @@ body.gate-full{padding-inline-start:0}
     border-inline-end:0;border-inline-start:1px solid var(--line);box-shadow:none;
     background:color-mix(in srgb,var(--paper2) 45%,var(--paper))}
   html body .nav .nv{padding:0}
+}
+
+/* ---------- the square's cover (14 Dec 2026) ----------
+   A wide band at the top of ساحة ذاكر. Two sizes, 720 for a phone and 1200 for
+   a computer, both webp, cut from the wide desk crop so no face is lost. The
+   room's own header above it already carries the name and the line under it,
+   so the picture stays a picture. A soft gradient seats it on the paper and
+   the dark theme dims it instead of letting it glare. */
+.zkcov{position:relative;flex:0 0 auto;width:100%;aspect-ratio:720/330;
+  overflow:hidden;isolation:isolate;background:var(--paper2)}
+.zkcov picture{display:block;height:100%;width:100%}
+.zkcov img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 46%}
+.zkcov:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:linear-gradient(to top,rgba(12,15,15,.30) 0%,rgba(12,15,15,.08) 30%,rgba(12,15,15,0) 58%)}
+[data-theme="dark"] .zkcov img{filter:brightness(.62) saturate(.94)}
+[data-theme="dark"] .zkcov:after{background:linear-gradient(to top,rgba(8,11,11,.46) 0%,rgba(8,11,11,.14) 32%,rgba(8,11,11,0) 62%)}
+/* while the cover is up the page itself must not scroll: the room's thread is
+   the only thing that moves, so the header can never be pushed off the top */
+html:has(.zkcov),body:has(.zkcov){overflow:hidden;height:100%}
+body:has(.zkcov) #app{height:100vh;height:100dvh;padding-bottom:0;overflow:hidden}
+@media (max-width:1023px){
+  .cz.is-thread:has(.zkcov){display:flex;flex-direction:column;height:100vh;height:100dvh;
+    overflow:hidden;padding-bottom:0}
+  .cz.is-thread:has(.zkcov) .cz-thread{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+}
+@media (min-width:1024px){
+  .zkcov{aspect-ratio:1200/500;max-height:300px;border-radius:0 0 22px 22px}
+  .zkcov img{object-position:center 50%}
 }
