@@ -1839,6 +1839,8 @@ async function chatIsMod(db, uid) {
   try { var r = await db.prepare("SELECT 1 AS x FROM chat_room_mods WHERE user_id = ?").bind(uid).first(); return !!r; } catch (e) { return false; }
 }
 async function chatRoomJoin(db, uid) {
+  var has = await db.prepare("SELECT 1 AS x FROM chat_members WHERE thread_id = ? AND user_id = ?").bind(CHAT_ROOM, uid).first();
+  if (has) return;
   var mx = await db.prepare("SELECT COALESCE(MAX(id),0) AS m FROM chat_msgs WHERE thread_id = ?").bind(CHAT_ROOM).first();
   await db.prepare("INSERT OR IGNORE INTO chat_members (thread_id, user_id, role, joined_at, last_read) VALUES (?, ?, 'member', ?, ?)").bind(CHAT_ROOM, uid, chatNow(), mx ? mx.m : 0).run();
 }
