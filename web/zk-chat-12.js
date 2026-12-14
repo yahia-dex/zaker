@@ -7,6 +7,7 @@
   'use strict';
 
   var IC = {
+    chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
     chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12.5c0 3.6-3.6 6.5-8 6.5a9.6 9.6 0 0 1-2.6-.35L5 20.5l1-3.1A6.6 6.6 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z"/></svg>',
     group: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-2.7 2.8-4.3 5.5-4.3s4.9 1.6 5.5 4.3"/><circle cx="17" cy="10" r="2.4"/><path d="M16 14.6c2.3.2 3.9 1.6 4.4 4"/></svg>',
@@ -19,10 +20,13 @@
 
   var ZK_BADGE = '/zika/head-128.webp';
   var ZK_POSE = '/zika/pose-192.webp';
+  var ZK_ST = { idle: 'pose-idle', think: 'pose-think', answer: 'pose-answer', happy: 'pose-happy', idea: 'pose-idea' };
+  function zkPose(st, size) { return '/zika/' + (ZK_ST[st] || ZK_ST.idle) + '-' + (size || 192) + '.webp'; }
+  function zkAv(st, w) { w = w || 26; return '<img class="zkav zk-st-' + st + '" src="' + zkPose(st, 96) + '" alt="" width="' + w + '" height="' + w + '">'; }
   var S = {
     me: null, code: '', username: '', threads: [], unread: {}, blocked: [],
     cur: '', msgs: [], lastId: 0, members: [], thread: null,
-    zika: [], zikaBusy: 0, pending: null, sending: 0
+    zika: [], zikaBusy: 0, zikaState: 'idle', pending: null, sending: 0
   };
   var pollGen = 0, renderLock = 0;
 
@@ -350,6 +354,9 @@
     }).join('') + '</div>';
     if (t.kind === 'group' && isAdmin) html += '<button class="go" id="addm">أضف أعضاء</button>';
     if (t.kind === 'dm' && other.id) html += '<button class="go danger" id="blk" style="background:var(--card);color:var(--pen);border:1px solid var(--line)">احظر ' + esc(other.name || 'الطالب') + '</button>';
+    if (t.kind === 'room' && S.me && S.me.mod) html += '<div class="cz-modh">إشراف الساحة</div><div class="cz-mlist cz-modl">' + (S.msgs || []).slice(-12).reverse().map(function (m) {
+      return '<div class="r"><b>' + esc((m.n || 'طالب') + ': ' + String(m.b || (m.f ? 'ملف' : '')).slice(0, 26)) + '</b><button class="cz-mdel" data-mid="' + m.id + '">امسح</button></div>';
+    }).join('') + '</div>';
     if (t.kind !== 'room') html += '<button class="go danger" id="leave" style="background:var(--card);color:var(--pen);border:1px solid var(--line)">' + (t.kind === 'group' ? 'اسيب المجموعة' : 'امسح المحادثة من عندي') + '</button>';
     html += '<button class="cancel">إغلاق</button>';
     sheet(html, function (w, close) {
@@ -368,6 +375,20 @@
       if ($('#blk', w)) $('#blk', w).onclick = function () {
         postJSON('/api/chat/block', { user: other.id }).then(function () { close(); toast('اتحظر'); location.hash = '#/chat'; });
       };
+      $$('.cz-mdel', w).forEach(function (btn) {
+        btn.onclick = function () {
+          var mid = parseInt(btn.dataset.mid, 10);
+          sheet('<h2>مسح الرسالة</h2><div class="sub">هتتمسح من الساحة للكل، ومش هينفع ترجع. السجل بيسجّل إنك اللي مسحتها.</div><button class="go danger" id="delok">امسح الرسالة</button><button class="cancel">إلغاء</button>', function (w2, c2) {
+            $('#delok', w2).onclick = function () {
+              $('#delok', w2).disabled = true;
+              postJSON('/api/chat/room-del', { mid: mid }).then(function (d) {
+                if (d && d.ok) { c2(); close(); toast('اتمسحت'); openThread(S.cur); }
+                else { $('#delok', w2).disabled = false; c2(); toast((d && d.message) || 'مش عارف أمسح.'); }
+              });
+            };
+          });
+        };
+      });
       $('#leave', w).onclick = function () {
         postJSON('/api/chat/leave', { thread: S.cur }).then(function () { close(); location.hash = '#/chat'; });
       };
@@ -399,9 +420,12 @@
   /* ---------- thread ---------- */
   function openThread(id) {
     S.cur = id; S.msgs = []; S.members = []; S.thread = null;
-    mount('<div class="cz-top"><button class="cz-back" id="czback" aria-label="رجوع">' + IC.back + '</button><span class="cz-hav" id="czhav"></span>' +
-      '<span style="flex:1;min-width:0"><h1 id="czttl">…</h1><span class="cz-sub" id="cztsub"></span></span>' +
-      '<button class="cz-ico" id="czmenu" aria-label="خيارات">' + IC.more + '</button></div>' +
+    mount('<div class="cz-gtop" id="czgtop"><div class="cz-gbar">' +
+      '<button class="cz-gbtn" id="czback" aria-label="رجوع">' + IC.back + '</button>' +
+      '<div class="cz-gav" id="czhav"></div>' +
+      '<button class="cz-gbtn" id="czmenu" aria-label="خيارات">' + IC.more + '</button></div>' +
+      '<div class="cz-gcap"><span class="cz-gchev" aria-hidden="true">' + IC.chev + '</span>' +
+      '<span class="cz-gtxt"><b id="czttl">…</b><span class="cz-sub" id="cztsub"></span></span></div></div>' +
       '<div class="cz-thread" id="czthread"><div class="cz-empty">بنفتح المحادثة…</div></div>' +
       '<form class="cz-form" id="czform"><div class="in"><button type="button" class="at" id="czimg" aria-label="صورة">' + IC.img + '</button>' +
       '<button type="button" class="at" id="czfile" aria-label="ملف">' + IC.file + '</button>' +
@@ -411,6 +435,11 @@
     $('#czback').onclick = function () { location.hash = '#/chat'; };
     $('#czmenu').onclick = sheetThreadMenu;
     wireComposer();
+    var th0 = $('#czthread');
+    if (th0) th0.addEventListener('scroll', function () {
+      var g = $('#czgtop'); if (!g) return;
+      if (th0.scrollTop > 36) g.classList.add('is-min'); else g.classList.remove('is-min');
+    }, { passive: true });
     loadThread(id).then(function () { startPoll(); });
   }
   function loadThread(id) {
@@ -440,6 +469,7 @@
       var hav = document.getElementById('czhav');
       if (hav) {
         if (S.thread && S.thread.kind === 'group') hav.innerHTML = avBox('', 0, S.thread.title, 'grp');
+        if (S.thread && S.thread.kind === 'room') hav.innerHTML = zkAv('idle', 30);
         else { var o2 = other; hav.innerHTML = avBox(o2.h || '', o2.av || 0, o2.h || o2.name || '', ''); }
       }
     }
@@ -450,7 +480,11 @@
     }
     var me = S.me && S.me.id;
     var html = S.msgs.length >= 40 ? '<button class="cz-more" id="czolder">حمّل رسايل أقدم</button>' : '';
+    if (S.zikaPending) html += '<div class="cz-airow">' + zkAv('think') + '<div class="cz-think">زيكا بيفكر…</div></div>';
     var lastDay = '';
+    var lastZk = null;
+    for (var zi = S.msgs.length - 1; zi >= 0; zi--) { if (S.msgs[zi].u === 'zika') { lastZk = S.msgs[zi]; break; } }
+    S.msgs.forEach(function (m) { m.live = (lastZk && m === lastZk && S.zikaAnim) ? 1 : 0; });
     S.msgs.forEach(function (m) {
       var d = dayOf(m.at);
       if (d !== lastDay) { html += '<div class="cz-day"><span>' + esc(d) + '</span></div>'; lastDay = d; }
@@ -499,7 +533,7 @@
     }
     if (m.b) body += (body ? '<div style="height:6px"></div>' : '') + esc(m.k === 'ai' ? plain(m.b) : m.b);
     if (m.k === 'ai') {
-      return '<div class="cz-airow"><img class="zkav" src="' + ZK_BADGE + '" alt="" width="26" height="26">' +
+      return '<div class="cz-airow">' + zkAv(m.live ? 'answer' : 'idle') +
         '<div class="cz-msg ai"><span class="who">زيكا <i class="cz-tag">ذكاء اصطناعي</i></span>' +
         '<div class="cz-bub">' + body + '</div><span class="tm">' + esc(timeOf(m.at)) + '</span></div></div>';
     }
@@ -580,6 +614,7 @@
     S.msgs.push(mine); drawThread(true);
     ta.value = ''; ta.style.height = 'auto';
     var hadPending = S.pending; S.pending = null; drawAtt();
+    if (/زيكا|@zika/.test(String(payload.body || ''))) { S.zikaPending = 1; setTimeout(function () { if (S.zikaPending) { S.zikaPending = 0; if (S.cur) drawThread(false); } }, 30000); }
     postJSON('/api/chat/send', payload).then(function (d) {
       S.sending = 0; if (sb) sb.disabled = false;
       if (d && d.msg) {
@@ -619,7 +654,10 @@
         got.forEach(function (m) {
           S.lastId = Math.max(S.lastId, m.id);
           if (tid && m.t === tid) {
-            if (!S.msgs.some(function (x) { return x.id === m.id; })) { S.msgs.push(m); fresh++; }
+            if (!S.msgs.some(function (x) { return x.id === m.id; })) {
+              S.msgs.push(m); fresh++;
+              if (m.u === 'zika') { S.zikaPending = 0; S.zikaAnim = 1; setTimeout(function () { S.zikaAnim = 0; if (S.cur) drawThread(false); }, 1600); }
+            }
           } else if (!tid) fresh++;
         });
         if (fresh && tid) { drawThread(true); markRead(); }
@@ -663,7 +701,7 @@
     }).join('') + '</div>';
     var onlyIntro = S.zika.length <= 1;
     if (onlyIntro) {
-      html += '<div class="cz-hero"><img src="' + ZK_POSE + '" alt="زيكا" width="132" height="158">' +
+      html += '<div class="cz-hero"><img id="czzpose" class="zkp zk-st-' + (S.zikaBusy ? 'think' : (S.zikaState || 'idle')) + '" src="' + zkPose(S.zikaBusy ? 'think' : (S.zikaState || 'idle'), 384) + '" alt="زيكا" width="132" height="158">' +
         '<b>أنا زيكا</b><span>مساعدك في ذاكر. بشرحلك الدرس، بحل معاك السؤال اللي قدامك، وبعمللك خطة مذاكرة صغيرة. مش إجابة رسمية من الوزارة.</span></div>';
     }
     S.zika.forEach(function (m) {
@@ -671,12 +709,12 @@
       if (mine) {
         html += '<div class="cz-msg me"><div class="cz-bub">' + esc(m.content) + '</div></div>';
       } else {
-        html += '<div class="cz-airow"><img class="zkav" src="' + ZK_BADGE + '" alt="" width="26" height="26">' +
+        html += '<div class="cz-airow">' + zkAv('idle') +
           '<div class="cz-msg ai"><span class="who">زيكا <i class="cz-tag">ذكاء اصطناعي</i></span>' +
           '<div class="cz-bub">' + esc(plain(m.content)) + '</div></div></div>';
       }
     });
-    if (S.zikaBusy) html += '<div class="cz-airow"><img class="zkav" src="' + ZK_BADGE + '" alt="" width="26" height="26"><div class="cz-think">زيكا بيفكر…</div></div>';
+    if (S.zikaBusy) html += '<div class="cz-airow">' + zkAv('think') + '<div class="cz-think">زيكا بيفكر…</div></div>';
     b.innerHTML = html;
     var firstMap = ['اشرحلي الدرس اللي أنا واقف عنده بطريقة بسيطة', 'امتحني ٣ أسئلة قصيرة على اللي ذاكرته', 'اعمللي خطة مذاكرة لليلة النهاردة', 'اشرحلي أشهر غلطة في الدرس ده وإزاي أتجنبها'];
     var nextMap = [['امتحني على اللي شرحته دلوقتي ب٣ أسئلة', 'اشرحه أبسط من كده، كأني أول مرة أسمع عنه', 'هاتلي مثال تاني مختلف'],
@@ -696,7 +734,7 @@
     if (!t) return;
     ta.value = ''; ta.style.height = 'auto';
     S.zika.push({ role: 'user', content: t });
-    S.zikaBusy = 1; drawZika(true); zikaSave();
+    S.zikaBusy = 1; S.zikaState = 'think'; drawZika(true); zikaSave();
     var msgs = S.zika.filter(function (m) { return m.role === 'user' || m.role === 'assistant'; }).slice(-8)
       .map(function (m) { return { role: m.role, content: m.content }; });
     var qid = '';
@@ -704,7 +742,7 @@
     var done = 0;
     var guard = setTimeout(function () {
       if (done) return;
-      done = 1; S.zikaBusy = 0;
+      done = 1; S.zikaBusy = 0; S.zikaState = 'happy';
       S.zika.push({ role: 'assistant', content: 'زيكا بطّأ شوية، جرّب تبعت تاني.' });
       drawZika(true); zikaSave();
     }, 30000);
@@ -716,7 +754,7 @@
       drawZika(true); zikaSave();
     }).catch(function () {
       if (done) return; done = 1; clearTimeout(guard);
-      S.zikaBusy = 0; S.zika.push({ role: 'assistant', content: 'النت قطع، جرّب تاني.' }); drawZika(true); zikaSave();
+      S.zikaBusy = 0; S.zikaState = 'think'; S.zika.push({ role: 'assistant', content: 'النت قطع، جرّب تاني.' }); drawZika(true); zikaSave();
     });
   }
 
