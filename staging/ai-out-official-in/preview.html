@@ -1,0 +1,95 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>زاكـر — معاينة: إزالة أسئلة AI وإضافة أسئلة رسمية</title>
+<style>body{font-family:"Segoe UI",Tahoma,sans-serif;background:#f6f7f9;color:#111;margin:0;padding:24px;line-height:1.7}
+.wrap{max-width:900px;margin:auto}h1{font-size:22px}h2{font-size:18px;margin-top:32px}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}th,td{border:1px solid #ddd;padding:6px 8px;text-align:right}
+th{background:#eef1f5}.q{background:#fff;border:1px solid #ddd;border-radius:8px;padding:14px 16px;margin:12px 0}
+.opt{display:inline-block;min-width:120px;margin:4px 0}.ok{color:#0a7d33;font-weight:700}
+.meta{color:#666;font-size:12px;margin-top:8px}a{color:#0b5cad}</style><div class="wrap">
+<h1>معاينة التغييرات — بنك أسئلة زاكـر</h1>
+<p>هذه معاينة ثابتة (بدون أي تعديل على قاعدة البيانات الحقيقية). التغييرات جاهزة كـ SQL على فرع مستقل.</p>
+<h2>الجزء الأول: إزالة أسئلة الذكاء الصناعي المكتوبة</h2>
+<p>82 سؤالًا مولّدًا بالكامل (فيزياء ٥٠، كيمياء ٣٠، رياضيات تطبيقية ٢) تُخفى من البنك ومن أي دوران تدريب/امتحان. أما الـ٣٨٧ سؤالًا الأخرى المعلّمة بـ AI فهي أسئلة من أوراق رسمية وإجابتها فقط غير رسمية، فتبقى.</p>
+<table><tr><th>المادة</th><th>قبل</th><th>بعد</th><th>الفرق</th></tr>
+<tr><td>فيزياء</td><td>658</td><td>608</td><td>−50</td></tr>
+<tr><td>كيمياء</td><td>776</td><td>746</td><td>−30</td></tr>
+<tr><td>الرياضيات التطبيقية</td><td>407</td><td>405</td><td>−2</td></tr>
+<tr><th>الإجمالي</th><th>10913</th><th>10831</th><th>−82</th></tr></table>
+<h2>الجزء الثاني: أسئلة رسمية مضافة (إحصاء ٢٠٢٤ — الدور الأول)</h2>
+<p>12 سؤال اختيار من متعدد من ورقة رسمية، وكل إجابة تحققت حسابيًا من نص السؤال وطابقت أحد الاختيارات. خمسة أسئلة من الورقة لم تُضف لأن أرقامها/معادلاتها غير واضحة في المسح.</p>
+<div class="q"><div>في تجربة إلقاء حجر نرد مرة واحدة، فإن احتمال ظهور عدد زوجي، علمًا بأن العدد الظاهر على الوجه العلوي أكبر من ١ يساوي ..............</div>
+<span class="opt"><span>(a) ٠٫٣</span></span>
+<span class="opt"><span>(b) ٠٫٤</span></span>
+<span class="opt"><span class="ok">(c) ٠٫٦</span></span>
+<span class="opt"><span>(d) ٠٫٨</span></span>
+<div class="meta">صفحة الورقة 1 — سؤال 2 — الإجابة الصحيحة (c) — المصدر: <a href="https://drive.google.com/uc?export=download&id=121nEGM2YAhxCY5qWxk9muf96p73jCTZr">ورقة إحصاء ٢٠٢٤ الرسمية</a></div></div>
+<div class="q"><div>إذا كان س متغيرًا عشوائيًا متقطعًا مداه {٠، ١، ٢} ودالة توزيعه الاحتمالي تحدد بالعلاقة د(س) = أس/٦ ، فإن قيمة أ تساوي ..............</div>
+<span class="opt"><span>(a) ١/٢</span></span>
+<span class="opt"><span>(b) ٢/٣</span></span>
+<span class="opt"><span>(c) ١</span></span>
+<span class="opt"><span class="ok">(d) ٢</span></span>
+<div class="meta">صفحة الورقة 1 — سؤال 3 — الإجابة الصحيحة (d) — المصدر: <a href="https://drive.google.com/uc?export=download&id=121nEGM2YAhxCY5qWxk9muf96p73jCTZr">ورقة إحصاء ٢٠٢٤ الرسمية</a></div></div>
+<div class="q"><div>أ، ب حدثان متنافيان في فضاء عينة لتجربة عشوائية، بحيث كان ل(ب) = ٠٫٣ ، ل(أ ∪ ب) = ٠٫٥ ، فإن ل(أ) = ..............</div>
+<span class="opt"><span>(a) ٠٫١</span></span>
+<span class="opt"><span class="ok">(b) ٠٫٢</span></span>
+<span class="opt"><span>(c) ٠٫٥</span></span>
+<span class="opt"><span>(d) ٠٫٨</span></span>
+<div class="meta">صفحة الورقة 1 — سؤال 4 — الإجابة الصحيحة (b) — المصدر: <a href="https://drive.google.com/uc?export=download&id=121nEGM2YAhxCY5qWxk9muf96p73jCTZr">ورقة إحصاء ٢٠٢٤ الرسمية</a></div></div>
+<div class="q"><div>إذا كان س متغيرًا عشوائيًا متقطعًا توزيعه الاحتمالي: س = ٣ ، ٥ ، ٨ ود(س) = ل ، ٠٫٢٥ ، ٠٫٥ ، فإن قيمة ل = ..............</div>
+<span class="opt"><span class="ok">(a) ٠٫٢٥</span></span>
+<span class="opt"><span>(b) ٠٫٣٥</span></span>
+<span class="opt"><span>(c) ٠٫٦٥</span></span>
+<span class="opt"><span>(d) ٠٫٨٥</span></span>
+<div class="meta">صفحة الورقة 2 — سؤال 5 — الإجابة الصحيحة (a) — المصدر: <a href="https://drive.google.com/uc?export=download&id=121nEGM2YAhxCY5qWxk9muf96p73jCTZr">ورقة إحصاء ٢٠٢٤ الرسمية</a></div></div>
+<div class="q"><div>إذا كان س متغيرًا عشوائيًا طبيعيًا متوسطه م وانحرافه المعياري σ ، فإن ل(م < س < م + ١٫٥σ) = ..............</div>
+<span class="opt"><span>(a) ٠٫٠٦٦٨</span></span>
+<span class="opt"><span>(b) ٠٫٤٠٣٢</span></span>
+<span class="opt"><span class="ok">(c) ٠٫٤٣٣٢</span></span>
+<span class="opt"><span>(d) ٠٫٨٦٦٤</span></span>
+<div class="meta">صفحة الورقة 2 — سؤال 6 — الإجابة الصحيحة (c) — المصدر: <a href="https://drive.google.com/uc?export=download&id=121nEGM2YAhxCY5qWxk9muf96p73jCTZr">ورقة إحصاء ٢٠٢٤ الرسمية</a></div></div>
+<div class="q"><div>إذا كان المتوسط μ لمتغير عشوائي ما يساوي ١٠ ، وكان معامل الاختلاف له يساوي ٢٥٪ ، فإن التباين لهذا المتغير العشوائي يساوي ..............</div>
+<span class="opt"><span>(a) ٢٫٥</span></span>
+<span class="opt"><span class="ok">(b) ٦٫٢٥</span></span>
+<span class="opt"><span>(c) ٢٥</span></span>
+<span class="opt"><span>(d) ٤٠</span></span>
+<div class="meta">صفحة الورقة 2 — سؤال 8 — الإجابة الصحيحة (b) — المصدر: <a href="https://drive.google.com/uc?export=download&id=121nEGM2YAhxCY5qWxk9muf96p73jCTZr">ورقة إحصاء ٢٠٢٤ الرسمية</a></div></div>
+<div class="q"><div>أ، ب حدثان في فضاء عينة، بحيث كان ل(أ') = ٠٫٥٥ ، ل(أ ∩ ب) = ٠٫٣٦ ، فإن ل(ب | أ) = ..............</div>
+<span class="opt"><span>(a) ٠٫٢</span></span>
+<span class="opt"><span>(b) ٠٫٤</span></span>
+<span class="opt"><span>(c) ٠٫٦</span></span>
+<span class="opt"><span class="ok">(d) ٠٫٨</span></span>
+<div class="meta">صفحة الورقة 2 — سؤال 9 — الإجابة الصحيحة (d) — المصدر: <a href="https://drive.google.com/uc?export=download&id=121nEGM2YAhxCY5qWxk9muf96p73jCTZr">ورقة إحصاء ٢٠٢٤ الرسمية</a></div></div>
+<div class="q"><div>إذا كان معامل ارتباط الرتب لسبيرمان بين متغيرين يساوي ٠٫٦١٦١ ، وكان مجموع مربعات الفروق بين الرتب يساوي ٢١٫٥ ، فإن عدد أزواج القيم يساوي ..............</div>
+<span class="opt"><span class="ok">(a) ٧</span></span>
+<span class="opt"><span>(b) ٨</span></span>
+<span class="opt"><span>(c) ٩</span></span>
+<span class="opt"><span>(d) ١٠</span></span>
+<div class="meta">صفحة الورقة 3 — سؤال 10 — الإجابة الصحيحة (a) — المصدر: <a href="https://drive.google.com/uc?export=download&id=121nEGM2YAhxCY5qWxk9muf96p73jCTZr">ورقة إحصاء ٢٠٢٤ الرسمية</a></div></div>
+<div class="q"><div>إذا كان س متغيرًا عشوائيًا طبيعيًا متوسطه م وانحرافه المعياري σ ، فإن ل(س > م + ١٫٦σ) = ..............</div>
+<span class="opt"><span class="ok">(a) ٠٫٠٥٤٨</span></span>
+<span class="opt"><span>(b) ٠٫٤٤٥٢</span></span>
+<span class="opt"><span>(c) ٠٫٩٤٥٢</span></span>
+<span class="opt"><span>(d) ٠٫٩٥٤٨</span></span>
+<div class="meta">صفحة الورقة 3 — سؤال 13 — الإجابة الصحيحة (a) — المصدر: <a href="https://drive.google.com/uc?export=download&id=121nEGM2YAhxCY5qWxk9muf96p73jCTZr">ورقة إحصاء ٢٠٢٤ الرسمية</a></div></div>
+<div class="q"><div>إذا كان س متغيرًا عشوائيًا طبيعيًا متوسطه م وانحرافه المعياري σ ، فإن ل(س < م + ٢σ) = ..............</div>
+<span class="opt"><span>(a) ٠٫٠٢٢٨</span></span>
+<span class="opt"><span>(b) ٠٫٤٧٢٨</span></span>
+<span class="opt"><span>(c) ٠٫٤٧٧٢</span></span>
+<span class="opt"><span class="ok">(d) ٠٫٩٧٧٢</span></span>
+<div class="meta">صفحة الورقة 3 — سؤال 14 — الإجابة الصحيحة (d) — المصدر: <a href="https://drive.google.com/uc?export=download&id=121nEGM2YAhxCY5qWxk9muf96p73jCTZr">ورقة إحصاء ٢٠٢٤ الرسمية</a></div></div>
+<div class="q"><div>إذا كان معامل ارتباط بيرسون بين المتغيرين س ، ص يساوي −٠٫٢٨ ، وكان الانحراف المعياري للمتغير س يساوي ٤ ، والانحراف المعياري للمتغير ص يساوي ١٠ ، فإن التغاير بين المتغيرين يساوي ..............</div>
+<span class="opt"><span class="ok">(a) −١١٫٢</span></span>
+<span class="opt"><span>(b) −٠٫٢٨</span></span>
+<span class="opt"><span>(c) ٠٫٢٨</span></span>
+<span class="opt"><span>(d) ١١٫٢</span></span>
+<div class="meta">صفحة الورقة 3 — سؤال 15 — الإجابة الصحيحة (a) — المصدر: <a href="https://drive.google.com/uc?export=download&id=121nEGM2YAhxCY5qWxk9muf96p73jCTZr">ورقة إحصاء ٢٠٢٤ الرسمية</a></div></div>
+<div class="q"><div>إذا كان س متغيرًا عشوائيًا متصلًا دالة كثافته الاحتمالية د(س) = ١/٢ عندما ٢ ≤ س ≤ ٤ ، وصفرًا فيما عدا ذلك، فإن ل(س ≥ ٣) = ..............</div>
+<span class="opt"><span>(a) ٠٫٢٥</span></span>
+<span class="opt"><span class="ok">(b) ٠٫٥</span></span>
+<span class="opt"><span>(c) ٠٫٧٥</span></span>
+<span class="opt"><span>(d) ١</span></span>
+<div class="meta">صفحة الورقة 3 — سؤال 16 — الإجابة الصحيحة (b) — المصدر: <a href="https://drive.google.com/uc?export=download&id=121nEGM2YAhxCY5qWxk9muf96p73jCTZr">ورقة إحصاء ٢٠٢٤ الرسمية</a></div></div>
+<h2>ما لم يُضف ولماذا</h2><ul>
+<li>الفلسفة والمنطق، علم النفس والاجتماع، الجيولوجيا: لا توجد أوراق رسمية لسنتَي ٢٠٢٥ و٢٠٢٦ في أرشيف الامتحانات أصلًا (وليس نقصًا في الاستخراج).</li>
+<li>الأحياء ٢٠١٤ و٢٠١٥ و٢٠١٧: الأوراق الموجودة مقالات (أجب عن أربعة أسئلة) وليست اختيارًا من متعدد، والأرشيف نفسه يسجّل أن ورقة ٢٠١٧ الإنجليزية/الفرنسية مفقودة.</li>
+<li>الفيزياء ٢٠١٤ و٢٠١٥ موجودة فعلًا في البنك (٥٥ و١٠٣ سؤالًا).</li></ul>
+</div></html>
