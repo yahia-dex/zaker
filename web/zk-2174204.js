@@ -680,7 +680,7 @@
       a.innerHTML = avHtml();
     }
     var n = document.getElementById('nvn'), u = document.getElementById('nvu');
-    if (n) n.textContent = S.user ? String((S.user.name || '').trim().split(/\s+/)[0] || 'حسابك') : 'حسابك';
+    if (n) n.textContent = S.user ? (String(S.user.name || '').trim() || 'حسابك') : 'حسابك';
     if (u) u.textContent = (S.user && S.user.username) ? '@' + S.user.username : '';
   }
   function avHtml() {

@@ -609,6 +609,11 @@ body.gate-full{padding-inline-start:0}
 :root[data-theme="dark"] .acc-next,:root[data-theme="dark"] .acc-goal{background:var(--card)}
 :root[data-theme="dark"] .acc-gb{background:rgba(242,237,224,.12)}
 @media (min-width:1024px){
+  /* one composed column between the rail and the left edge */
+  #app{max-width:1040px;margin-inline:auto}
   .acc-next,.acc-goal,.acc-heat{margin-inline:0}
   .acc-next{padding:18px 20px 16px}
+  /* the 28-day strip stays inside the first screen */
+  .acc-heat .heat{max-width:330px;margin:0}
+  .acc-heat .heat i{border-radius:5px}
 }
