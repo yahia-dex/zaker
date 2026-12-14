@@ -184,7 +184,8 @@
   /* ---------- list ---------- */
   function openList() {
     S.cur = ''; S.msgs = []; S.thread = null;
-    if (!S.user) {
+    var zkU = (window.ZKUSER ? window.ZKUSER() : null) || (function () { try { var d = JSON.parse(localStorage.getItem('zk2.v1') || '{}'); return d && d.user ? d.user : null; } catch (e) { return null; } })();
+    if (!zkU) {
       var ctop = (window.ZKTOP ? window.ZKTOP() : '<div class="cz-top" style="padding-top:16px"><h1>الشات</h1></div>');
       mount(ctop + '<div class="hello"><h1>الشات</h1><small>كلّم الطلاب، واسأل، وتابع المحادثات</small></div><div class="cz-body" style="padding-top:6px"><div class="cz-empty">الشات محتاج حساب. سجّل أو ادخل عشان تكلّم الطلاب وتشوف المحادثات.</div><button class="btn gold block" id="czsign" style="margin:14px 18px;width:calc(100% - 36px)">سجّل أو ادخل</button><button class="skip" id="czback" style="display:block;margin:6px auto 0">رجوع للرئيسية</button></div>');
       var sb = document.getElementById('czsign'), bb = document.getElementById('czback');

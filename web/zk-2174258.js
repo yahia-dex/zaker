@@ -456,6 +456,7 @@
   }
 
   window.ZKTOP = topbar;
+  window.ZKUSER = function () { return S.user || null; };
 
   /* ---------- auth (same endpoints as the main site, through the worker proxy) ---------- */
   function post(u, body) { return fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._code = r.status; return d; }); }); }
