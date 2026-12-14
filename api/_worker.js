@@ -125,7 +125,11 @@ async function readSession(request, secret, env) {
 __name(readSession, "readSession");
 function sessionCookie(token, request) {
   const url = new URL(request.url);
-  return `mahattat=${token}; Path=/; Max-Age=${60 * 60 * 24 * 180}; HttpOnly; SameSite=Lax${url.protocol === "https:" ? "; Secure" : ""}`;
+  const maxAge = 60 * 60 * 24 * 180;
+  /* Max-Age and Expires both: some Android WebViews and older mobile browsers
+     ignore Max-Age and only honour Expires, and drop the cookie otherwise. */
+  const expires = new Date(Date.now() + maxAge * 1e3).toUTCString();
+  return `mahattat=${token}; Path=/; Max-Age=${maxAge}; Expires=${expires}; HttpOnly; SameSite=Lax${url.protocol === "https:" ? "; Secure" : ""}`;
 }
 __name(sessionCookie, "sessionCookie");
 /* ---------- session version (revocation) ----------
@@ -134,11 +138,32 @@ __name(sessionCookie, "sessionCookie");
    handed out before that moment stops working. Cached per isolate for 60s so a
    normal request does not pay an extra database round trip. */
 var SESS_CACHE = new Map();
+/* null means the read failed (database hiccup), which is NOT the same as 0
+   (no row yet). Treating a failed read as 0 minted cookies stamped with a
+   version the account did not have, so the person signed in and was thrown
+   straight back to the sign-in form on the next request. */
 async function sessVerOf(db, userId) {
   try {
     var r = await db.prepare("SELECT ver FROM sess_ver WHERE user_id = ?").bind(userId).first();
     return r ? Number(r.ver || 0) : 0;
-  } catch (e) { return 0; }
+  } catch (e) { return null; }
+}
+async function sessVerStamped(db, userId) {
+  var v = await sessVerOf(db, userId);
+  if (v === null) {
+    try { await ensureTables(db); } catch (e) {}
+    v = await sessVerOf(db, userId);
+  }
+  return v;
+}
+/* One place that mints the cookie, so a version that could not be read never
+   becomes a version claim. `vu` marks "version unknown": the signature is
+   still ours, so the cookie is honoured until a login can stamp a real one. */
+async function sessionToken(env, db, userId) {
+  var v = await sessVerStamped(db, userId);
+  /* a short life for the unstamped cookie: /api/me swaps it for a stamped one
+     on the first read that works, so revocation is at most a day behind */
+  return v === null ? await signSession({ uid: userId, vu: 1 }, env.SESSION_SECRET, 86400) : await signSession({ uid: userId, v }, env.SESSION_SECRET);
 }
 async function sessBump(db, userId) {
   try {
@@ -146,15 +171,19 @@ async function sessBump(db, userId) {
   } catch (e) {}
   /* drop this isolate's cached answers for the user so the change lands at once */
   SESS_CACHE.forEach(function (v, k) { if (k.indexOf(userId + "|") === 0) SESS_CACHE.delete(k); });
-  return await sessVerOf(db, userId);
+  return await sessVerStamped(db, userId);
 }
 async function sessLive(env, payload) {
   if (!env || !env.DB || !payload || !payload.uid) return true;
+  if (payload.vu) return true;
   var want = Number(payload.v || 0);
   var key = payload.uid + "|" + want;
   var hit = SESS_CACHE.get(key), now = Date.now();
   if (hit && now - hit.at < 60000) return hit.ok;
   var cur = await sessVerOf(env.DB, payload.uid);
+  /* a hiccup is not a revocation: never sign anyone out over a read we could
+     not complete, and never cache that answer as a rejection */
+  if (cur === null) return true;
   var ok = cur === want;
   if (SESS_CACHE.size > 5000) SESS_CACHE.clear();
   SESS_CACHE.set(key, { ok, at: now });
@@ -196,6 +225,7 @@ async function onRequestPost({ request, env }) {
     return json({ error: "email_unverified" }, { status: 401 });
   }
   const db = env.DB;
+  await ensureTables(db);
   const now = Math.floor(Date.now() / 1e3);
   let user = await db.prepare("SELECT * FROM users WHERE google_sub = ?").bind(claims.sub).first();
   if (!user) {
@@ -215,7 +245,7 @@ async function onRequestPost({ request, env }) {
       ]);
     }
   }
-  const token = await signSession({ uid: user.id, v: await sessVerOf(db, user.id) }, env.SESSION_SECRET);
+  const token = await sessionToken(env, db, user.id);
   return json({ user: { id: user.id, name: user.name, email: user.email, avatar: user.avatar, created_at: user.created_at } }, {
     headers: { "Set-Cookie": sessionCookie(token, request) }
   });
@@ -330,7 +360,7 @@ async function onRequestPost2({ request, env }) {
   const user = await db.prepare("SELECT id, name, email, avatar, created_at FROM users WHERE id = ?").bind(row.user_id).first();
   if (!user)
     return json({ error: "bad_login", message: "\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u0623\u0648 \u0627\u0644\u0628\u0627\u0633\u0648\u0631\u062F \u063A\u0644\u0637" }, { status: 401 });
-  const token = await signSession({ uid: user.id, v: await sessVerOf(db, user.id) }, env.SESSION_SECRET);
+  const token = await sessionToken(env, db, user.id);
   return json({ user }, { headers: { "Set-Cookie": sessionCookie(token, request) } });
 }
 __name(onRequestPost2, "onRequestPost");
@@ -376,7 +406,7 @@ async function onRequestPost3({ request, env }) {
       db.prepare("UPDATE exams SET user_id = ? WHERE user_id = ?").bind(id, g)
     ]);
   }
-  const token = await signSession({ uid: id, v: 0 }, env.SESSION_SECRET);
+  const token = await sessionToken(env, db, id);
   return json({ user: { id, name, email, avatar: "", created_at: now } }, { headers: { "Set-Cookie": sessionCookie(token, request) } });
 }
 __name(onRequestPost3, "onRequestPost");
@@ -413,7 +443,7 @@ async function pwPost({ request, env }) {
   await db.prepare("UPDATE creds SET salt = ?, hash = ? WHERE user_id = ?").bind(nh.salt, nh.hash, s.uid).run();
   /* every other device holding an older cookie is signed out; this one keeps going */
   const nv = await sessBump(db, s.uid);
-  const token = await signSession({ uid: s.uid, v: nv }, env.SESSION_SECRET);
+  const token = nv === null ? await signSession({ uid: s.uid, vu: 1 }, env.SESSION_SECRET) : await signSession({ uid: s.uid, v: nv }, env.SESSION_SECRET);
   return json({ ok: true }, { headers: { "Set-Cookie": sessionCookie(token, request) } });
 }
 __name(pwPost, "pwPost");
@@ -885,47 +915,47 @@ __name(cairoDayMe2, "cairoDayMe2");
 async function meGet({ request, env }) {
   const s = await readSession(request, env.SESSION_SECRET, env);
   if (!s)
-    return json({ user: null });
+    return json({ user: null, signedOut: 1 });
   const db = env.DB;
   const user = await db.prepare("SELECT id, name, email, avatar, created_at FROM users WHERE id = ?").bind(s.uid).first();
   if (!user)
-    return json({ user: null }, { headers: { "Set-Cookie": clearCookie() } });
-  await ensureProgress(db);
-  const uname = await unameOf(db, user.id);
-  let avVer = 0;
+    return json({ user: null, signedOut: 1 }, { headers: { "Set-Cookie": clearCookie() } });
+  /* the session is good, so hand it a fresh 180 days: a long-lived account is
+     never signed out just because the cookie aged out on the device */
+  let headers = {};
+  try { headers = { "Set-Cookie": sessionCookie(await sessionToken(env, db, user.id), request) }; } catch (e) {}
+  const out = { user, username: "", av: 0, stats: { answered: 0, correct: 0, accuracy: 0, streak: 0, daysStudied: 0, openMistakes: 0 }, subjects: [], exams: [], resetAt: 0 };
+  /* progress numbers are a nicety: a slow or failed stats read must never turn
+     a signed-in account into a signed-out one */
   try {
-    const avRow = await db.prepare("SELECT ver FROM chat_avatars WHERE user_id = ?").bind(user.id).first();
-    avVer = (avRow && avRow.ver) || 0;
-  } catch (e) { avVer = 0; }
-  const [stat, bySub, days, mis, exams, flags] = await Promise.all([
-    db.prepare("SELECT COUNT(*) AS n, SUM(ok) AS ok FROM qstate WHERE user_id = ?").bind(user.id).first(),
-    db.prepare("SELECT subject, COUNT(*) AS n, SUM(ok) AS ok FROM qstate WHERE user_id = ? AND subject != '' GROUP BY subject ORDER BY n DESC LIMIT 40").bind(user.id).all(),
-    db.prepare("SELECT day FROM streak_days WHERE user_id = ? ORDER BY day DESC LIMIT 400").bind(user.id).all(),
-    db.prepare("SELECT COUNT(*) AS n FROM mistakes WHERE user_id = ? AND fixed = 0").bind(user.id).first(),
-    db.prepare("SELECT subject, total, correct, seconds, ts FROM exams WHERE user_id = ? ORDER BY ts DESC LIMIT 8").bind(user.id).all(),
-    db.prepare("SELECT reset_at FROM pflags WHERE user_id = ?").bind(user.id).first()
-  ]);
-  const dayList = (days.results || []).map((r) => r.day);
-  const answered = (stat && stat.n) || 0;
-  const correct = (stat && stat.ok) || 0;
-  user.username = uname;
-  user.av = avVer;
-  return json({
-    user,
-    username: uname,
-    av: avVer,
-    stats: {
-      answered,
-      correct,
-      accuracy: answered ? Math.round(100 * correct / answered) : 0,
-      streak: streakOf(dayList),
-      daysStudied: dayList.length,
-      openMistakes: (mis && mis.n) || 0
-    },
-    subjects: (bySub.results || []).map((r) => ({ subject: r.subject, answered: r.n, correct: r.ok || 0 })),
-    exams: exams.results || [],
-    resetAt: flags ? flags.reset_at : 0
-  });
+    await ensureProgress(db);
+    const uname = await unameOf(db, user.id);
+    let avVer = 0;
+    try {
+      const avRow = await db.prepare("SELECT ver FROM chat_avatars WHERE user_id = ?").bind(user.id).first();
+      avVer = (avRow && avRow.ver) || 0;
+    } catch (e) { avVer = 0; }
+    const [stat, bySub, days, mis, exams, flags] = await Promise.all([
+      db.prepare("SELECT COUNT(*) AS n, SUM(ok) AS ok FROM qstate WHERE user_id = ?").bind(user.id).first(),
+      db.prepare("SELECT subject, COUNT(*) AS n, SUM(ok) AS ok FROM qstate WHERE user_id = ? AND subject != '' GROUP BY subject ORDER BY n DESC LIMIT 40").bind(user.id).all(),
+      db.prepare("SELECT day FROM streak_days WHERE user_id = ? ORDER BY day DESC LIMIT 400").bind(user.id).all(),
+      db.prepare("SELECT COUNT(*) AS n FROM mistakes WHERE user_id = ? AND fixed = 0").bind(user.id).first(),
+      db.prepare("SELECT subject, total, correct, seconds, ts FROM exams WHERE user_id = ? ORDER BY ts DESC LIMIT 8").bind(user.id).all(),
+      db.prepare("SELECT reset_at FROM pflags WHERE user_id = ?").bind(user.id).first()
+    ]);
+    const dayList = (days.results || []).map((r) => r.day);
+    const answered = (stat && stat.n) || 0;
+    const correct = (stat && stat.ok) || 0;
+    user.username = uname;
+    user.av = avVer;
+    out.username = uname;
+    out.av = avVer;
+    out.stats = { answered, correct, accuracy: answered ? Math.round(100 * correct / answered) : 0, streak: streakOf(dayList), daysStudied: dayList.length, openMistakes: (mis && mis.n) || 0 };
+    out.subjects = (bySub.results || []).map((r) => ({ subject: r.subject, answered: r.n, correct: r.ok || 0 }));
+    out.exams = exams.results || [];
+    out.resetAt = flags ? flags.reset_at : 0;
+  } catch (e) {}
+  return json(out, { headers });
 }
 __name(meGet, "meGet");
 
