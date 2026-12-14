@@ -729,6 +729,43 @@ var SERVABLE = `
   hidden = 0 AND answer != ''
   AND length(trim(a)) > 0 AND length(trim(b)) > 0 AND length(trim(c)) > 0 AND length(trim(d)) > 0`;
 var SERVABLE_ALL = `hidden = 0 AND length(trim(body)) > 0`;
+// A question that points at a figure/table and carries no image can't be answered.
+// Keep it out of practice (and out of the practice counts) instead of showing it broken.
+var FIGREF = `(body LIKE '%\u0627\u0644\u0634\u0643\u0644%' OR body LIKE '%\u0627\u0644\u0623\u0634\u0643\u0627\u0644%' OR body LIKE '%\u0627\u0644\u0631\u0633\u0645%' OR body LIKE '%\u0627\u0644\u062c\u062f\u0648\u0644%' OR body LIKE '%\u0627\u0644\u0645\u062e\u0637\u0637%' OR body LIKE '%\u0627\u0644\u0635\u0648\u0631\u0629%')`;
+var IMGMARK = `(body LIKE '%[\u0635\u0648\u0631\u0629:%.webp]%' OR body LIKE '%[\u0635\u0648\u0631\u0629:%.png]%' OR body LIKE '%[\u0635\u0648\u0631\u0629:%.jpg]%' OR body LIKE '%[\u0635\u0648\u0631\u0629:%.jpeg]%' OR body LIKE '%[\u0635\u0648\u0631\u0629:%.gif]%' OR body LIKE '%[\u0635\u0648\u0631\u0629:%.svg]%')`;
+var Q_IMG = `(COALESCE(figs,'') LIKE '%.webp%' OR COALESCE(figs,'') LIKE '%.png%' OR COALESCE(figs,'') LIKE '%.jpg%' OR COALESCE(figs,'') LIKE '%.jpeg%' OR COALESCE(figs,'') LIKE '%.gif%' OR COALESCE(figs,'') LIKE '%.svg%' OR ${IMGMARK})`;
+var Q_SOLVABLE = `NOT (${FIGREF} AND NOT ${Q_IMG})`;
+var E_IMG = `(COALESCE(image,'') <> '' OR ${IMGMARK})`;
+var E_SOLVABLE = `NOT ((${FIGREF} OR needs_visual = 1) AND NOT ${E_IMG})`;
+// One display name per subject: the bank (exam_items) and practice (questions) spell
+// some subjects differently. Display-level only: no row is renamed or dropped.
+var SUBJ_CANON = {
+  "\u0627\u0644\u0641\u064a\u0632\u064a\u0627\u0621": "\u0641\u064a\u0632\u064a\u0627\u0621",
+  "\u0627\u0644\u0643\u064a\u0645\u064a\u0627\u0621": "\u0643\u064a\u0645\u064a\u0627\u0621",
+  "\u0627\u0644\u0623\u062d\u064a\u0627\u0621": "\u0623\u062d\u064a\u0627\u0621",
+  "\u0627\u0644\u062c\u064a\u0648\u0644\u0648\u062c\u064a\u0627": "\u062c\u064a\u0648\u0644\u0648\u062c\u064a\u0627",
+  "\u0627\u0644\u0625\u062d\u0635\u0627\u0621": "\u0625\u062d\u0635\u0627\u0621",
+  "\u0627\u0644\u062a\u0627\u0631\u064a\u062e": "\u062a\u0627\u0631\u064a\u062e",
+  "\u0627\u0644\u062c\u063a\u0631\u0627\u0641\u064a\u0627": "\u062c\u063a\u0631\u0627\u0641\u064a\u0627",
+  "\u0627\u0644\u0644\u063a\u0629 \u0627\u0644\u0639\u0631\u0628\u064a\u0629": "\u0639\u0631\u0628\u064a",
+  "\u0644\u063a\u0629 \u0639\u0631\u0628\u064a\u0629": "\u0639\u0631\u0628\u064a",
+  "\u0627\u0644\u0644\u063a\u0629 \u0627\u0644\u0625\u0646\u062c\u0644\u064a\u0632\u064a\u0629 (\u0644\u063a\u0629 \u0623\u0648\u0644\u0649)": "\u0625\u0646\u062c\u0644\u064a\u0632\u064a",
+  "\u0627\u0644\u0644\u063a\u0629 \u0627\u0644\u0641\u0631\u0646\u0633\u064a\u0629 (\u0644\u063a\u0629 \u0623\u0648\u0644\u0649)": "\u0641\u0631\u0646\u0633\u0627\u0648\u064a",
+  "\u0627\u0644\u0631\u064a\u0627\u0636\u064a\u0627\u062a \u0627\u0644\u062a\u0637\u0628\u064a\u0642\u064a\u0629 (\u0645\u064a\u0643\u0627\u0646\u064a\u0643\u0627)": "\u0627\u0644\u0631\u064a\u0627\u0636\u064a\u0627\u062a \u0627\u0644\u062a\u0637\u0628\u064a\u0642\u064a\u0629",
+  "\u0641\u0644\u0633\u0641\u0629 \u0648\u0645\u0646\u0637\u0642": "\u0627\u0644\u0641\u0644\u0633\u0641\u0629 \u0648\u0627\u0644\u0645\u0646\u0637\u0642",
+  "\u0639\u0644\u0645 \u0646\u0641\u0633 \u0648\u0627\u062c\u062a\u0645\u0627\u0639": "\u0639\u0644\u0645 \u0627\u0644\u0646\u0641\u0633 \u0648\u0627\u0644\u0627\u062c\u062a\u0645\u0627\u0639",
+  "\u062f\u064a\u0646 \u0625\u0633\u0644\u0627\u0645\u064a": "\u0627\u0644\u062a\u0631\u0628\u064a\u0629 \u0627\u0644\u062f\u064a\u0646\u064a\u0629 \u0627\u0644\u0625\u0633\u0644\u0627\u0645\u064a\u0629",
+  "\u062f\u064a\u0646 \u0645\u0633\u064a\u062d\u064a": "\u0627\u0644\u062a\u0631\u0628\u064a\u0629 \u0627\u0644\u062f\u064a\u0646\u064a\u0629 \u0627\u0644\u0645\u0633\u064a\u062d\u064a\u0629",
+  "\u0627\u0642\u062a\u0635\u0627\u062f": "\u0627\u0644\u0627\u0642\u062a\u0635\u0627\u062f",
+  "\u062a\u0631\u0628\u064a\u0629 \u0648\u0637\u0646\u064a\u0629": "\u0627\u0644\u062a\u0631\u0628\u064a\u0629 \u0627\u0644\u0648\u0637\u0646\u064a\u0629"
+};
+function canonSubj(s) { return SUBJ_CANON[s] || s; }
+function subjAliases(s) {
+  var c = canonSubj(s), out = [c];
+  for (var k in SUBJ_CANON) if (SUBJ_CANON[k] === c && out.indexOf(k) < 0) out.push(k);
+  return out;
+}
+function inPh(arr) { return arr.map(function () { return "?"; }).join(","); }
 function badQW(q) {
   const KEYSW = ["a", "b", "c", "d"];
   let lo = 0;
@@ -747,10 +784,11 @@ function badQW(q) {
 __name(badQW, "badQW");
 async function onRequestGet3({ env, request }) {
   const url = new URL(request.url);
-  const subject = url.searchParams.get("subject") || "\u0641\u064a\u0632\u064a\u0627\u0621";
+  const subject = canonSubj(url.searchParams.get("subject") || "\u0641\u064a\u0632\u064a\u0627\u0621");
+  const names = subjAliases(subject);
   const { results } = await env.DB.prepare(
-    `SELECT id, lesson, COALESCE(src,'verified') AS src FROM questions_all WHERE subject = ? AND ${SERVABLE_ALL}`
-  ).bind(subject).all();
+    `SELECT id, lesson, COALESCE(src,'verified') AS src FROM questions_all WHERE subject IN (${inPh(names)}) AND ${SERVABLE_ALL} AND ${Q_SOLVABLE}`
+  ).bind(...names).all();
   const rows = results || [];
   const seen = {};
   const byLesson = {};
@@ -854,7 +892,7 @@ async function onRequestGet5({ env, request }) {
   const n = Math.max(5, Math.min(60, parseInt(new URL(request.url).searchParams.get("n") || "30", 10) || 30));
   const { results } = await env.DB.prepare(
     `SELECT id, subject, lesson, year, session, body, a, b, c, d, answer, explanation, figs, source_page, COALESCE(src,'verified') AS src
-     FROM questions_all WHERE ${SERVABLE} AND COALESCE(src,'verified') != 'ai' AND answer IN ('a','b','c','d','?')
+     FROM questions_all WHERE ${SERVABLE} AND COALESCE(src,'verified') != 'ai' AND answer IN ('a','b','c','d','?') AND ${Q_SOLVABLE}
      ORDER BY RANDOM() LIMIT ?`
   ).bind(n).all();
   return json({ questions: results || [] });
@@ -880,13 +918,14 @@ __name(onRequestGet6, "onRequestGet");
 async function onRequestGet7({ env, request }) {
   const url = new URL(request.url);
   const lesson = url.searchParams.get("lesson");
-  const subject = url.searchParams.get("subject") || "\u0641\u064A\u0632\u064A\u0627\u0621";
+  const subject = canonSubj(url.searchParams.get("subject") || "\u0641\u064A\u0632\u064A\u0627\u0621");
   if (!lesson)
     return json({ error: "missing_lesson" }, { status: 400 });
+  const names = subjAliases(subject);
   const { results } = await env.DB.prepare(
     `SELECT id, lesson, year, session, body, a, b, c, d, answer, explanation, figs, source_page, COALESCE(src,'verified') AS src, COALESCE(kind,'mcq') AS kind
-     FROM questions_all WHERE subject = ? AND lesson = ? AND ${SERVABLE_ALL} ORDER BY ord, id`
-  ).bind(subject, lesson).all();
+     FROM questions_all WHERE subject IN (${inPh(names)}) AND lesson = ? AND ${SERVABLE_ALL} AND ${Q_SOLVABLE} ORDER BY ord, id`
+  ).bind(...names, lesson).all();
   return json({ lesson, subject, questions: results || [] });
 }
 __name(onRequestGet7, "onRequestGet");
@@ -1374,15 +1413,15 @@ __name(onRequestPost10, "onRequestPost");
 async function bankGet({ env, request }) {
   const u = new URL(request.url);
   const kind = u.searchParams.get("kind") === "exam" ? "exam" : "book";
-  const subject = u.searchParams.get("subject");
+  const subject = canonSubj(u.searchParams.get("subject"));
   const stream = u.searchParams.get("stream") || "";
   const off = Math.max(0, parseInt(u.searchParams.get("offset") || "0", 10) || 0);
   const lim = Math.min(50, Math.max(1, parseInt(u.searchParams.get("limit") || "30", 10) || 30));
   if (!subject)
     return json({ error: "missing_subject" }, { status: 400 });
   try {
-    let sql = "SELECT i.id, i.kind, i.year, i.section, i.subject, i.lesson, i.unit, i.exam_type, i.session, i.source_label, i.page, i.q_type, i.ord, i.image, i.body, i.choices, i.answer_status, i.needs_visual, i.math_review, i.needs_review, CASE WHEN i.answer_status = 'confirmed_official' THEN i.answer ELSE NULL END AS answer, i.ai_answer, i.ai_answer_text, i.ai_explanation, i.ai_confidence, i.ai_label, i.book_answer, i.note FROM exam_items i WHERE i.hidden = 0 AND i.kind = ? AND i.subject = ?";
-    const b = [kind, subject];
+    let sql = "SELECT i.id, i.kind, i.year, i.section, i.subject, i.lesson, i.unit, i.exam_type, i.session, i.source_label, i.page, i.q_type, i.ord, i.image, i.body, i.choices, i.answer_status, i.needs_visual, i.math_review, i.needs_review, CASE WHEN i.answer_status = 'confirmed_official' THEN i.answer ELSE NULL END AS answer, i.ai_answer, i.ai_answer_text, i.ai_explanation, i.ai_confidence, i.ai_label, i.book_answer, i.note FROM exam_items i WHERE i.hidden = 0 AND i.kind = ? AND i.subject IN (" + inPh(subjAliases(subject)) + ")";
+    const b = [kind].concat(subjAliases(subject));
     if (stream) {
       sql += " AND EXISTS (SELECT 1 FROM item_streams s WHERE s.item_id = i.id AND s.stream = ?)";
       b.push(stream);
@@ -1417,7 +1456,13 @@ __name(bankGet, "bankGet");
 async function bankCounts({ env }) {
   try {
     const { results } = await env.DB.prepare("SELECT i.kind AS kind, i.section AS section, i.subject AS subject, s.stream AS stream, COUNT(*) AS n, SUM(i.math_review) AS m FROM exam_items i JOIN item_streams s ON s.item_id = i.id WHERE i.hidden = 0 GROUP BY i.kind, i.section, i.subject, s.stream ORDER BY i.kind, i.section, i.subject").all();
-    return json({ rows: results || [] });
+    const merged = {}, order = [];
+    for (const r of results || []) {
+      const c = canonSubj(r.subject), k = [r.kind, r.section, c, r.stream].join("|");
+      if (!merged[k]) { merged[k] = { kind: r.kind, section: r.section, subject: c, stream: r.stream, n: 0, m: 0 }; order.push(k); }
+      merged[k].n += r.n || 0; merged[k].m += r.m || 0;
+    }
+    return json({ rows: order.map(function (k) { return merged[k]; }) });
   } catch (e) {
     return json({ rows: [] });
   }
@@ -1431,9 +1476,15 @@ async function subjCounts({ env }) {
   if (SC_ROWS && t0 - SC_AT < 300000) return json({ rows: SC_ROWS }, { headers: { "Cache-Control": "public, max-age=120" } });
   try {
     const { results } = await env.DB.prepare(
-      "SELECT subject, CASE WHEN COALESCE(src,'verified') = 'ai' THEN 1 ELSE 0 END AS ai, COUNT(*) AS n FROM questions_all WHERE hidden = 0 AND length(trim(body)) > 0 GROUP BY subject, ai"
+      "SELECT subject, CASE WHEN COALESCE(src,'verified') = 'ai' THEN 1 ELSE 0 END AS ai, COUNT(*) AS n FROM questions_all WHERE hidden = 0 AND length(trim(body)) > 0 AND " + Q_SOLVABLE + " GROUP BY subject, ai"
     ).all();
-    SC_ROWS = results || []; SC_AT = t0;
+    const merged = {}, order = [];
+    for (const r of results || []) {
+      const c = canonSubj(r.subject), k = c + "|" + (r.ai ? 1 : 0);
+      if (!merged[k]) { merged[k] = { subject: c, ai: r.ai, n: 0 }; order.push(k); }
+      merged[k].n += r.n || 0;
+    }
+    SC_ROWS = order.map(function (k) { return merged[k]; }); SC_AT = t0;
     return json({ rows: SC_ROWS }, { headers: { "Cache-Control": "public, max-age=120" } });
   } catch (e) {
     return json({ rows: SC_ROWS || [] });
@@ -1443,9 +1494,9 @@ __name(subjCounts, "subjCounts");
 
 // api/train.js — one-question-at-a-time practice feed (real exam MCQs + bank items)
 var TRAIN_SUBS = { "فيزياء": "فيزياء", "كيمياء": "كيمياء", "أحياء": "أحياء", "جيولوجيا": "جيولوجيا", "لغة عربية": "عربي", "عربي": "عربي" };
-var TQ = "'q:'||id AS uid, 'q' AS pool, 0 AS po, ord AS o2, subject, lesson, year, session, body, NULL AS ch, a AS ca, b AS cb, c AS cc, d AS cd, answer AS ans, CASE WHEN explanation IS NOT NULL AND explanation<>'' THEN explanation ELSE NULL END AS expl, NULL AS image, source_page AS sl, NULL AS note, 0 AS vis, 'key' AS akind";
-var TQE = "'q:'||id AS uid, 'q' AS pool, 0 AS po, ord AS o2, subject, lesson, year, session, body, NULL AS ch, NULL AS ca, NULL AS cb, NULL AS cc, NULL AS cd, NULL AS ans, NULL AS expl, NULL AS image, source_page AS sl, NULL AS note, 0 AS vis, 'essay' AS akind";
-var TE = "'e:'||id AS uid, 'e' AS pool, 1 AS po, ord AS o2, subject, lesson, year, session, body, choices AS ch, NULL AS ca, NULL AS cb, NULL AS cc, NULL AS cd, CASE WHEN answer_status='confirmed_official' THEN answer ELSE NULL END AS ans, ai_explanation AS expl, image, source_label AS sl, note, needs_visual AS vis, CASE WHEN answer_status='confirmed_official' THEN 'key' WHEN ai_answer IS NOT NULL AND ai_answer<>'' THEN 'ai' WHEN book_answer IS NOT NULL AND book_answer<>'' THEN 'book' ELSE NULL END AS akind";
+var TQ = "'q:'||id AS uid, 'q' AS pool, 0 AS po, ord AS o2, subject, lesson, year, session, body, NULL AS ch, a AS ca, b AS cb, c AS cc, d AS cd, answer AS ans, CASE WHEN explanation IS NOT NULL AND explanation<>'' THEN explanation ELSE NULL END AS expl, NULL AS image, figs, source_page AS sl, NULL AS note, 0 AS vis, 'key' AS akind";
+var TQE = "'q:'||id AS uid, 'q' AS pool, 0 AS po, ord AS o2, subject, lesson, year, session, body, NULL AS ch, NULL AS ca, NULL AS cb, NULL AS cc, NULL AS cd, NULL AS ans, NULL AS expl, NULL AS image, figs, source_page AS sl, NULL AS note, 0 AS vis, 'essay' AS akind";
+var TE = "'e:'||id AS uid, 'e' AS pool, 1 AS po, ord AS o2, subject, lesson, year, session, body, choices AS ch, NULL AS ca, NULL AS cb, NULL AS cc, NULL AS cd, CASE WHEN answer_status='confirmed_official' THEN answer ELSE NULL END AS ans, ai_explanation AS expl, image, NULL AS figs, source_label AS sl, note, needs_visual AS vis, CASE WHEN answer_status='confirmed_official' THEN 'key' WHEN ai_answer IS NOT NULL AND ai_answer<>'' THEN 'ai' WHEN book_answer IS NOT NULL AND book_answer<>'' THEN 'book' ELSE NULL END AS akind";
 async function trainGet({ env, request }) {
   const u = new URL(request.url);
   const kindRaw = u.searchParams.get("kind");
@@ -1474,22 +1525,30 @@ async function trainGet({ env, request }) {
         return json({ items: [], more: false, offset: 0, kind, subject });
       sql = "SELECT * FROM (" + parts.join(" UNION ALL ") + ") ORDER BY po, o2, uid";
     } else if (kind === "exam") {
-      const qs = TRAIN_SUBS[subject];
+      const canon = canonSubj(subject);
+      const qs = TRAIN_SUBS[canon];
+      const qNames = subjAliases(canon);
+      if (qs && qNames.indexOf(qs) < 0) qNames.unshift(qs);
+      const eNames = subjAliases(canon);
       const parts = [];
       if (qs) {
-        parts.push("SELECT " + TQ + ", NULL AS book_answer, NULL AS ai_answer, NULL AS ai_answer_text FROM questions WHERE src IN ('verified','unv') AND subject=?");
-        b.push(qs);
+        parts.push("SELECT " + TQ + ", NULL AS book_answer, NULL AS ai_answer, NULL AS ai_answer_text FROM questions WHERE src IN ('verified','unv') AND subject IN (" + inPh(qNames) + ") AND " + Q_SOLVABLE);
+        b = b.concat(qNames);
       }
-      parts.push("SELECT " + TE + ", book_answer, ai_answer, ai_answer_text FROM exam_items WHERE hidden=0 AND kind='exam' AND subject=?");
-      b.push(subject);
+      parts.push("SELECT " + TE + ", book_answer, ai_answer, ai_answer_text FROM exam_items WHERE hidden=0 AND kind='exam' AND subject IN (" + inPh(eNames) + ") AND " + E_SOLVABLE);
+      b = b.concat(eNames);
       sql = "SELECT * FROM (" + parts.join(" UNION ALL ") + ") ORDER BY po, o2, uid LIMIT ? OFFSET ?";
       b.push(lim + 1, off);
     } else if (kind === "essay") {
-      sql = "SELECT " + TQE + " FROM questions_all WHERE COALESCE(kind,'mcq')='essay' AND hidden=0 AND subject=? ORDER BY ord, id LIMIT ? OFFSET ?";
-      b.push(subject, lim + 1, off);
+      const qNames = subjAliases(canonSubj(subject));
+      sql = "SELECT " + TQE + " FROM questions_all WHERE COALESCE(kind,'mcq')='essay' AND hidden=0 AND subject IN (" + inPh(qNames) + ") AND " + Q_SOLVABLE + " ORDER BY ord, id LIMIT ? OFFSET ?";
+      b = b.concat(qNames);
+      b.push(lim + 1, off);
     } else {
-      sql = "SELECT " + TE + ", book_answer, ai_answer, ai_answer_text FROM exam_items WHERE hidden=0 AND kind='book' AND subject=? ORDER BY ord, id LIMIT ? OFFSET ?";
-      b.push(subject, lim + 1, off);
+      const eNames = subjAliases(canonSubj(subject));
+      sql = "SELECT " + TE + ", book_answer, ai_answer, ai_answer_text FROM exam_items WHERE hidden=0 AND kind='book' AND subject IN (" + inPh(eNames) + ") AND " + E_SOLVABLE + " ORDER BY ord, id LIMIT ? OFFSET ?";
+      b = b.concat(eNames);
+      b.push(lim + 1, off);
     }
     const { results } = await env.DB.prepare(sql).bind(...b).all();
     const rows = results || [];
@@ -1701,7 +1760,7 @@ __name(chatPost, "chatPost");
 
 // _middleware.js
 var CACHED = /^\/api\/(lessons|questions|mixed|pastcounts|subjcounts)$/;
-var CACHE_V = "v238";
+var CACHE_V = "v239";
 async function onRequest(ctx) {
   const req = ctx.request, u = new URL(req.url);
   if (req.method !== "GET" || !CACHED.test(u.pathname))
