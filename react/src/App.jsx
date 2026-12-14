@@ -108,7 +108,7 @@ export default function App() {
   const location = useLocation()
   useEffect(() => { window.scrollTo({ top: 0 }) }, [location.pathname])
   const bare = location.pathname === '/' || location.pathname === '/subjects' || location.pathname.startsWith('/s/')
-  const full = location.pathname.startsWith('/practice')
+  const full = location.pathname.startsWith('/practice') || location.pathname === '/notebook'
   return (
     <div id="app" className="min-h-screen">
       {!bare && !full && !location.pathname.startsWith('/chat/t/') && <Header />}
