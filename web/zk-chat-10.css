@@ -395,18 +395,131 @@
 [data-theme="dark"] .cz-day span,[data-theme="dark"] .cz-sys{background:color-mix(in srgb,var(--card) 80%,transparent);
   border-color:color-mix(in srgb,var(--line) 85%,transparent);color:var(--soft)}
 
-/* ---------- حرس الساحة: سطر نظام باسم وشكل ثابت ---------- */
-.cz-guard{align-self:stretch;display:flex;align-items:flex-start;gap:9px;margin:2px 0;
-  background:color-mix(in srgb,var(--card) 90%,transparent);
-  border:1px solid color-mix(in srgb,var(--nile) 13%,var(--line));border-radius:14px;padding:8px 11px}
-.cz-guard img{width:26px;height:26px;border-radius:50%;flex:none;
-  box-shadow:0 0 0 1.5px color-mix(in srgb,var(--gold) 50%,transparent)}
-.cz-guard .cz-gtx{display:flex;flex-direction:column;gap:0;min-width:0}
-.cz-guard b{font-family:"Reem Kufi",Plex,sans-serif;font-size:11.5px;font-weight:700;color:var(--nile);line-height:1.5}
-.cz-guard .cz-gtx>span{font-size:12.5px;line-height:1.8;color:var(--soft)}
-[data-theme="dark"] .cz-guard{background:color-mix(in srgb,var(--card) 66%,transparent);
-  border-color:color-mix(in srgb,var(--line) 92%,transparent)}
-[data-theme="dark"] .cz-guard b{color:color-mix(in srgb,var(--gold) 72%,#FBF3E6)}
-
 /* the thread's own column: messages render here, so a redraw never wipes anything above it */
 .cz-stream{display:flex;flex-direction:column;gap:10px;flex:0 0 auto}
+
+/* ============================================================
+   البروفايل، قائمة الرسالة، الريأكت، الرد، والتنظيم (14 Dec 2026)
+   ============================================================ */
+/* ---------- قائمة الضغط المطول ---------- */
+.cz-mmenu{position:fixed;z-index:60;min-width:198px;max-width:min(320px,calc(100vw - 16px));
+  background:var(--card);border:1px solid color-mix(in srgb,var(--line) 92%,transparent);border-radius:16px;padding:6px;
+  box-shadow:0 24px 44px -28px rgba(24,22,18,.7),0 2px 0 rgba(255,255,255,.6) inset;
+  opacity:0;transform:scale(.92);transition:opacity .14s var(--ease,ease),transform .16s var(--ease,ease)}
+.cz-mmenu.in{opacity:1;transform:none}
+.cz-mmenu button{background:none;border:0;font:inherit;cursor:pointer}
+.cz-mmenu .cz-q{display:flex;gap:2px;justify-content:space-between;padding:2px 2px 6px;
+  border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.cz-mmenu .cz-q.all{flex-wrap:wrap;justify-content:flex-start;max-height:176px;overflow:auto}
+.cz-mmenu .cz-q button{width:34px;height:34px;border-radius:10px;font-size:19px;line-height:1;
+  display:flex;align-items:center;justify-content:center;transition:transform .12s var(--ease,ease)}
+.cz-mmenu .cz-q button:active{background:color-mix(in srgb,var(--nile) 10%,transparent);transform:scale(.9)}
+.cz-mmenu .cz-q .more{color:var(--soft);font-size:17px}
+.cz-mmenu .cz-mitems{display:flex;flex-direction:column;padding-top:4px}
+.cz-mmenu .cz-mitems button{text-align:start;padding:9px 11px;border-radius:10px;font-size:14px;color:var(--ink);font-weight:600}
+.cz-mmenu .cz-mitems button:active{background:color-mix(in srgb,var(--nile) 9%,transparent)}
+.cz-mmenu .cz-mitems .danger{color:var(--pen)}
+[data-theme="dark"] .cz-mmenu{background:#22302E;box-shadow:0 24px 44px -26px rgba(0,0,0,.85),0 1px 0 rgba(255,255,255,.05) inset}
+
+/* ---------- الريأكت تحت الرسالة ---------- */
+.cz-rx{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px;padding:0 4px}
+.cz-msg.me .cz-rx{justify-content:flex-end}
+.cz-rxc{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 8px;border-radius:999px;font-size:13px;
+  background:color-mix(in srgb,var(--card) 92%,transparent);
+  border:1px solid color-mix(in srgb,var(--line) 85%,transparent);color:var(--ink)}
+.cz-rxc b{font-size:11px;font-weight:700;color:var(--soft)}
+.cz-rxc.on{background:color-mix(in srgb,var(--nile) 12%,var(--card));border-color:color-mix(in srgb,var(--nile) 34%,var(--line))}
+.cz-rxc.on b{color:var(--nile)}
+
+/* ---------- الرد ---------- */
+.cz-quote{display:flex;flex-direction:column;gap:1px;margin:-2px 0 6px;padding:5px 9px;border-radius:10px;
+  background:color-mix(in srgb,var(--nile) 7%,transparent);border:1px solid color-mix(in srgb,var(--nile) 14%,transparent)}
+.cz-quote b{font-size:11px;font-weight:700;color:var(--nile)}
+.cz-quote span{font-size:12px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cz-msg.me .cz-quote{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.2)}
+.cz-msg.me .cz-quote b{color:#FBF3E6}
+.cz-msg.me .cz-quote span{color:rgba(251,243,230,.82)}
+.cz-rep{display:flex;align-items:center;gap:7px;max-width:760px;margin:0 auto 6px;padding:6px 10px;border-radius:12px;
+  background:color-mix(in srgb,var(--nile) 8%,var(--card));
+  border:1px solid color-mix(in srgb,var(--nile) 18%,var(--line));font-size:12px}
+.cz-rep[hidden]{display:none}
+.cz-rep .k{color:var(--soft);flex:none}
+.cz-rep b{color:var(--nile);font-weight:700;flex:none}
+.cz-rep .q{color:var(--soft);min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cz-rep #czrepx{width:22px;height:22px;flex:none;border-radius:50%;border:0;
+  background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);font-size:15px;line-height:1}
+
+/* ---------- تجميع الرسايل وتنظيم الثريد ---------- */
+.cz-thread,.cz-stream{gap:12px}
+.cz-msg.grp{margin-top:-5px}
+.cz-msg.grp .cz-bub{border-start-start-radius:12px}
+.cz-dead{color:var(--soft);font-size:13px;background:color-mix(in srgb,var(--card) 65%,transparent);
+  border-style:dashed;box-shadow:none}
+.cz-msg .who{display:inline-flex;align-items:center;gap:6px;padding:0 2px;background:none;border:0;font:inherit;cursor:pointer}
+.cz-msg .who span{font-size:var(--t-2xs,11.5px);color:var(--soft);font-weight:600}
+.cz-day{margin:14px 0 4px}
+.cz-bub{padding:9px 13px;line-height:1.85}
+@media (min-width:1024px){.cz-msg{max-width:66%}}
+
+/* ---------- صفحة البروفايل ---------- */
+.cz-prof{min-height:100vh;padding-bottom:40px}
+.cz-pbar{position:sticky;top:0;z-index:6;display:flex;direction:rtl;align-items:center;gap:10px;padding:10px var(--gutter,18px);
+  background:color-mix(in srgb,var(--paper) 92%,transparent);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.cz-pbar b{font-family:"Reem Kufi",Plex,sans-serif;font-size:16px}
+.cz-pbody{padding:24px var(--gutter,18px)}
+.cz-pcard{display:flex;flex-direction:column;align-items:center;text-align:center}
+.cz-pav{width:96px;height:96px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;
+  font-family:"Reem Kufi",Plex,sans-serif;font-size:34px;font-weight:700;color:var(--nile);background:#FDF5E8;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 55%,transparent),0 18px 30px -22px rgba(24,22,18,.6)}
+.cz-pname{font-family:"Reem Kufi",Plex,sans-serif;font-size:21px;color:var(--ink);margin-top:12px;line-height:1.6}
+.cz-ph{font-size:13px;color:var(--soft);font-weight:600;margin-top:1px}
+.cz-pnums{display:flex;gap:26px;margin-top:16px}
+.cz-pnums span{display:flex;flex-direction:column;align-items:center;font-size:11.5px;color:var(--soft);gap:1px}
+.cz-pnums b{font-family:"Reem Kufi",Plex,sans-serif;font-size:17px;color:var(--ink)}
+.cz-pacts{display:flex;gap:10px;margin-top:20px;width:100%;max-width:320px}
+.cz-fbtn{flex:1;height:44px;border-radius:14px;border:1px solid transparent;background:var(--nile);color:#fff;
+  font-weight:700;font-size:14px}
+.cz-fbtn.on{background:color-mix(in srgb,var(--nile) 10%,var(--card));color:var(--nile);
+  border-color:color-mix(in srgb,var(--nile) 26%,var(--line))}
+.cz-rbtn{height:44px;padding:0 18px;border-radius:14px;border:1px solid var(--line);
+  background:var(--card);color:var(--pen);font-weight:600;font-size:13.5px}
+.cz-pnote{margin-top:10px;font-size:12px;color:var(--soft)}
+.cz-pme{margin-top:16px;font-size:12.5px;color:var(--soft)}
+
+/* ---------- اختيار الأعضاء من المتابعين ---------- */
+.cz-sheet .cz-pick{display:flex;flex-direction:column;gap:4px;max-height:44vh;overflow:auto;margin:6px 0 2px}
+.cz-sheet .cz-pk{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border:1px solid transparent;margin:0}
+.cz-sheet .cz-pk:has(input:checked){background:color-mix(in srgb,var(--nile) 8%,transparent);
+  border-color:color-mix(in srgb,var(--nile) 20%,var(--line))}
+.cz-sheet .cz-pk input{width:18px;height:18px;flex:none;accent-color:var(--nile);margin:0;padding:0}
+.cz-pkav{width:34px;height:34px;border-radius:50%;object-fit:cover;flex:none;display:flex;align-items:center;justify-content:center;
+  background:#FDF5E8;color:var(--nile);font-weight:700;font-size:14px}
+.cz-sheet .cz-pk .t{display:flex;flex-direction:column;min-width:0;text-align:start}
+.cz-sheet .cz-pk .t b{font-size:13.5px;font-weight:700;color:var(--ink)}
+.cz-sheet .cz-pk .t span{font-size:11.5px;color:var(--soft)}
+
+/* ---------- طابور الإبلاغات ---------- */
+.cz-repl{display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow:auto;margin:8px 0}
+.cz-rep1{border:1px solid var(--line);border-radius:12px;padding:10px 11px;background:var(--card)}
+.cz-rep1 .h{font-size:12.5px;color:var(--ink);line-height:1.7}
+.cz-rep1 .h i{font-style:normal;font-weight:700;font-size:11.5px;color:var(--nile)}
+.cz-rep1 .s{font-size:12.5px;color:var(--soft);margin:4px 0 8px;line-height:1.75}
+.cz-rep1 .a{display:flex;gap:6px;flex-wrap:wrap}
+.cz-rep1 .a button{font-size:12px;padding:6px 10px;border-radius:9px;border:1px solid var(--line);
+  background:transparent;color:var(--ink);font-weight:600}
+.cz-rep1 .a button[disabled]{opacity:.5}
+[data-theme="dark"] .cz-pav,[data-theme="dark"] .cz-pkav{background:#22302E;color:color-mix(in srgb,var(--gold) 70%,#FBF3E6)}
+
+/* ---------- زرار الخيارات: تلات نقط على الكمبيوتر ---------- */
+.cz-msg{position:relative}
+.cz-mmore{position:absolute;top:2px;inset-inline-start:-30px;width:26px;height:26px;border:0;border-radius:9px;
+  display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;
+  color:var(--soft);background:color-mix(in srgb,var(--paper) 88%,transparent);
+  opacity:0;pointer-events:none;transition:opacity .14s var(--ease,ease),background .14s var(--ease,ease)}
+.cz-msg.me .cz-mmore{inset-inline-start:auto;inset-inline-end:-30px}
+.cz-msg:hover .cz-mmore,.cz-mmore:focus-visible{opacity:1;pointer-events:auto}
+@media (hover:none) and (min-width:1024px){.cz-mmore{opacity:.45;pointer-events:auto}}
+.cz-mmore:hover{background:color-mix(in srgb,var(--nile) 10%,var(--paper));color:var(--nile)}
+[data-theme="dark"] .cz-mmore{background:color-mix(in srgb,#22302E 90%,transparent)}
+[data-theme="dark"] .cz-mmore:hover{background:color-mix(in srgb,var(--gold) 18%,#22302E);color:#FBF3E6}
