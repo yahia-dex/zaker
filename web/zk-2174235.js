@@ -831,6 +831,7 @@
     h += '<div class="acc-goal" id="goal"></div>';
     h += '<div class="acc-heat"><div class="acc-hh"><b>آخر ٢٨ يوم</b><span id="hsum"></span></div><div class="heat" id="heat"></div></div>';
     h += '<div class="acc-sync" id="sy"><span class="acc-dot"></span><span>تقدمك محفوظ على حسابك.</span></div>';
+    h += '<div class="sec"><h3>التوثيق</h3></div><div id="vfy"></div>';
     h += '<div class="sec"><h3>المواد</h3></div><div class="acc-list" id="sb"><div class="acc-wait"><span class="sp"></span>بنجيب تقدمك…</div></div>';
     h += '<div class="sec"><h3>امتحاناتك</h3></div><div class="acc-list" id="ex"><div class="acc-wait">بنجيب امتحاناتك…</div></div>';
     h += '<div class="sec"><h3>إعدادات</h3></div><div class="acc-acts">' +
@@ -847,6 +848,7 @@
     render(h, { tab: 'me' }); bindHead(app);
     paintProg(); navPaint();
     accSyncLine();
+    try { initVerify(); } catch (e) {}
 
     function localStats() {
       var tot = 0, ok = 0, bys = {};
@@ -3149,5 +3151,112 @@
   try { themeApply(); } catch (e) {}
   window.__zk = { S: S, go: go };
   boot();
+
+
+  /* ---------- توثيق الحساب (14 ديسمبر 2026) ----------
+     الطالب أو المدرس أو المؤسسة يبعتوا طلب من حسابهم، والأدمن يقرر في
+     /admin. مفيش صور هوية ولا مستندات. الشارة بتتخزن في مكان واحد
+     (adm_users.badges) وبتقرا من /api/badges، فالموقع والشات بيشوفوا نفس الحاجة. */
+  var VKIND = { student: 'طالب', teacher: 'مدرس', institution: 'مؤسسة تعليمية' };
+  function vfyStyles() {
+    if (document.getElementById('vfysty')) return;
+    var s = document.createElement('style');
+    s.id = 'vfysty';
+    s.textContent = '.vfy{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 4px}' +
+      '.vfy p{margin:0 0 12px;color:var(--soft);font-size:14px;line-height:1.8}' +
+      '.vfy label{display:block;font-size:12.5px;color:var(--soft);margin:10px 0 5px}' +
+      '.vfy select,.vfy textarea{width:100%;border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;color:var(--ink);outline:0}' +
+      '.vfy textarea{min-height:74px;resize:vertical}' +
+      '.vfy select:focus,.vfy textarea:focus{border-color:var(--nile)}' +
+      '.vfy button{margin-top:12px;width:100%;min-height:44px;border-radius:12px;background:var(--nile);color:#fff;font-weight:600;font-size:14.5px}' +
+      '.vfy button[disabled]{opacity:.5}' +
+      '.vfy .st{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}' +
+      '.vfy .st .dot{width:8px;height:8px;border-radius:50%;display:inline-block}' +
+      '.vfy .st.w .dot{background:var(--gold)}.vfy .st.ok .dot{background:var(--ok)}.vfy .st.no .dot{background:var(--pen)}' +
+      '.vfy .why{margin:8px 0 0;font-size:13px;color:var(--pen)}' +
+      '.vfy .er{margin:8px 0 0;font-size:13px;color:var(--pen)}' +
+      '.vfy .bdg{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;' +
+      'border:1px solid color-mix(in srgb,var(--nile) 40%,transparent);color:var(--nile);background:color-mix(in srgb,var(--nile) 10%,transparent)}' +
+      '.acc-id b{display:inline-block}.acc-id .vfy-name{display:inline-flex;margin-inline-start:7px;vertical-align:middle}';
+    document.head.appendChild(s);
+  }
+  function vfyBadge(t) {
+    return '<span class="bdg">✓ ' + (t || 'موثّق') + '</span>';
+  }
+  function vfyPaint() {
+    var box = document.getElementById('vfy');
+    if (!box) return;
+    vfyStyles();
+    var d = S.vfy || { state: 'loading' };
+    if (d.state === 'loading') { box.innerHTML = '<div class="vfy"><p>بنجيب حالة التوثيق…</p></div>'; return; }
+    var nm = document.querySelector('.acc-id b');
+    if (nm) {
+      var old = document.querySelector('.acc-id .vfy-name');
+      if (old) old.remove();
+      if (d.state === 'approved') {
+        var sp = document.createElement('span');
+        sp.className = 'vfy-name';
+        sp.innerHTML = vfyBadge(VKIND[d.kind] ? 'موثّق · ' + VKIND[d.kind] : 'موثّق');
+        nm.parentNode.insertBefore(sp, nm.nextSibling);
+      }
+    }
+    if (d.state === 'approved') {
+      box.innerHTML = '<div class="vfy"><div class="st ok"><span class="dot"></span>حسابك متوثّق</div>' +
+        '<p style="margin:8px 0 0">' + (VKIND[d.kind] ? 'مسجّل عندنا كـ' + VKIND[d.kind] : '') + (d.decided_at ? ' · اتوافق ' + agoText(d.decided_at) : '') + '</p></div>';
+      return;
+    }
+    if (d.state === 'pending') {
+      box.innerHTML = '<div class="vfy"><div class="st w"><span class="dot"></span>طلبك تحت المراجعة</div>' +
+        '<p style="margin:8px 0 0">طلبت ' + (VKIND[d.kind] || 'توثيق') + (d.at ? ' · ' + agoText(d.at) : '') + '. بنراجعه وبنرد هنا.</p></div>';
+      return;
+    }
+    var rejected = d.state === 'rejected';
+    box.innerHTML = '<div class="vfy">' +
+      (rejected ? '<div class="st no"><span class="dot"></span>طلبك اترفض</div>' + (d.reason ? '<p class="why">السبب: ' + esc(d.reason) + '</p>' : '') +
+        '<p style="margin:10px 0 0">تقدر تبعت طلب تاني بعد ساعة.</p>' : '<p>لو انت مدرس أو مؤسسة تعليمية، ابعت طلب توثيق وهنراجعه. مش محتاجين أي صور أو مستندات.</p>') +
+      '<label for="vfk">انت إيه؟</label><select id="vfk">' +
+      '<option value="student"' + (d.kind === 'student' ? ' selected' : '') + '>طالب</option>' +
+      '<option value="teacher"' + (d.kind === 'teacher' ? ' selected' : '') + '>مدرس</option>' +
+      '<option value="institution"' + (d.kind === 'institution' ? ' selected' : '') + '>مؤسسة تعليمية</option></select>' +
+      '<label for="vfn">سطر عنك</label><textarea id="vfn" maxlength="300" placeholder="مثال: مدرس فيزياء للثانوية العامة، بشرح على يوتيوب من 2019.">' + esc(d.note || '') + '</textarea>' +
+      '<button id="vfs" type="button">ابعت الطلب</button><div class="er" id="vfe" hidden></div></div>';
+    var btn = document.getElementById('vfs');
+    if (btn) btn.onclick = function () {
+      var kind = (document.getElementById('vfk') || {}).value || 'student';
+      var note = ((document.getElementById('vfn') || {}).value || '').trim();
+      var er = document.getElementById('vfe');
+      function bad(m) { if (er) { er.textContent = m; er.hidden = false; } }
+      if (note.length < 3) return bad('اكتب سطر عنك (٣ حروف على الأقل).');
+      btn.disabled = true;
+      fetch('/api/verify', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: kind, note: note }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          if (!res.ok || res.j.error) { btn.disabled = false; return bad(res.j.message || 'مش عارفين نبعت الطلب دلوقتي.'); }
+          S.vfy = { state: 'pending', kind: res.j.kind, note: res.j.note, at: res.j.at, reason: '' };
+          vfyPaint();
+          try { toast('وصلنا طلبك، بنراجعه.'); } catch (e) {}
+        })
+        .catch(function () { btn.disabled = false; bad('مش عارفين نبعت الطلب دلوقتي.'); });
+    };
+  }
+  function agoText(ts) {
+    var s = Math.floor(Date.now() / 1000 - ts);
+    if (s < 60) return 'دلوقتي';
+    if (s < 3600) return 'من ' + Math.floor(s / 60) + ' دقيقة';
+    if (s < 86400) return 'من ' + Math.floor(s / 3600) + ' ساعة';
+    return 'من ' + Math.floor(s / 86400) + ' يوم';
+  }
+  function initVerify() {
+    if (!document.getElementById('vfy')) return;
+    S.vfy = { state: 'loading' };
+    vfyPaint();
+    fetch('/api/verify', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        S.vfy = { state: d.state || 'none', kind: d.kind || '', note: d.note || '', reason: d.reason || '', at: d.at || 0, decided_at: d.decided_at || 0 };
+        vfyPaint();
+      })
+      .catch(function () { S.vfy = { state: 'none' }; vfyPaint(); });
+  }
 
 })();
