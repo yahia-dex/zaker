@@ -1,0 +1,37 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face{font-family:"Reem Kufi";src:url(/fonts/Reem-700.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Plex";src:url(/fonts/IBM-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Plex";src:url(/fonts/IBM-600.woff2) format("woff2");font-weight:500 600;font-display:swap}
+@font-face{font-family:"Plex";src:url(/fonts/IBM-700.woff2) format("woff2");font-weight:700;font-display:swap}
+
+:root{
+  --paper:#f5f0e6;--card:#fffdf8;--ink:#1c1b19;--soft:#6d675c;--line:#ddd4c2;
+  --nile:#0e4a5a;--gold:#c8962a;--pen:#d2452f;--ok:#2b7a58;color-scheme:light;
+  --paper-rgb:245 240 230;--card-rgb:255 253 248;--ink-rgb:28 27 25;--soft-rgb:109 103 92;
+  --line-rgb:221 212 194;--nile-rgb:14 74 90;--gold-rgb:200 150 42;--pen-rgb:210 69 47;--ok-rgb:43 122 88;
+}
+[data-theme="dark"]{
+  --paper:#12171a;--card:#1a2126;--ink:#f0ece0;--soft:#9aa3ad;--line:#2b343b;
+  --nile:#1d6f85;--gold:#e0b355;--pen:#ef6b53;--ok:#3ea377;color-scheme:dark;
+  --paper-rgb:18 23 26;--card-rgb:26 33 38;--ink-rgb:240 236 224;--soft-rgb:154 163 173;
+  --line-rgb:43 52 59;--nile-rgb:29 111 133;--gold-rgb:224 179 85;--pen-rgb:239 107 83;--ok-rgb:62 163 119;
+}
+[data-theme="dark"] .dark-emblem{content:url(/logo/brand-emblem-dark.svg)}
+[data-theme="dark"] .dark-wordmark{content:url(/logo/brand-wordmark-dark.svg)}
+html,body,#root{min-height:100%}
+body{
+  margin:0;background:var(--paper);color:var(--ink);
+  font-family:Plex,system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
+  background-image:radial-gradient(rgba(28,27,25,.045) 1px,transparent 1px);
+  background-size:14px 14px;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none;
+}
+[data-theme="dark"] body{background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1px)}
+h1,h2,h3,h4{font-family:"Reem Kufi",Plex,sans-serif;font-weight:700;line-height:1.45;margin:0}
+.num{font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+*{-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+:focus-visible{outline:2.5px solid var(--gold);outline-offset:2px;border-radius:10px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
