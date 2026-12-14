@@ -1,0 +1,235 @@
+[
+ {
+  "id": "bio2014-gm1-001",
+  "subject": "أحياء",
+  "lesson": "كل الأسئلة",
+  "year": 2014,
+  "session": "الدور الأول",
+  "source_page": "1",
+  "body": "يتصل الطرف العلوى لهيكل رسغ اليد بـ .........",
+  "a": "الطرف العلوى للكعبرة",
+  "b": "الطرف السفلى للكعبرة",
+  "c": "الطرف السفلى للزند",
+  "d": "عظم راحة اليد",
+  "answer": "b",
+  "explanation": "الإجابة من نموذج إجابة الوزارة المرفق بالورقة.",
+  "kind": "mcq",
+  "src": "verified",
+  "prov": {
+   "paper": "https://elearnningcontent.blob.core.windows.net/elearnningcontent/content/sec/semester2/Grade3/last_years_Exams/2014/Biology/Biology_A_sec3_Examin_1_2014.pdf",
+   "page": 1
+  }
+ },
+ {
+  "id": "bio2014-gm1-002",
+  "subject": "أحياء",
+  "lesson": "كل الأسئلة",
+  "year": 2014,
+  "session": "الدور الأول",
+  "source_page": "1",
+  "body": "يبدأ تكوين الجهاز العصبى لجنين الإنسان فى ......... من الحمل.",
+  "a": "الأسبوع الأول",
+  "b": "الشهر الأول",
+  "c": "الأسبوع السادس",
+  "d": "الأسبوع العاشر",
+  "answer": "b",
+  "explanation": "الإجابة من نموذج إجابة الوزارة المرفق بالورقة.",
+  "kind": "mcq",
+  "src": "verified",
+  "prov": {
+   "paper": "https://elearnningcontent.blob.core.windows.net/elearnningcontent/content/sec/semester2/Grade3/last_years_Exams/2014/Biology/Biology_A_sec3_Examin_1_2014.pdf",
+   "page": 1
+  }
+ },
+ {
+  "id": "bio2014-gm1-003",
+  "subject": "أحياء",
+  "lesson": "كل الأسئلة",
+  "year": 2014,
+  "session": "الدور الأول",
+  "source_page": "1",
+  "body": "يقوم إنزيم ......... بإضافة نيوكليوتيدات جديدة إلى النهاية 3' لشريط DNA الجديد.",
+  "a": "الربط",
+  "b": "اللولب",
+  "c": "البلمرة",
+  "d": "دى اكسى ريبونيوكليز",
+  "answer": "c",
+  "explanation": "الإجابة من نموذج إجابة الوزارة المرفق بالورقة.",
+  "kind": "mcq",
+  "src": "verified",
+  "prov": {
+   "paper": "https://elearnningcontent.blob.core.windows.net/elearnningcontent/content/sec/semester2/Grade3/last_years_Exams/2014/Biology/Biology_A_sec3_Examin_1_2014.pdf",
+   "page": 1
+  }
+ },
+ {
+  "id": "bio2014-gm1-004",
+  "subject": "أحياء",
+  "lesson": "كل الأسئلة",
+  "year": 2014,
+  "session": "الدور الأول",
+  "source_page": "2",
+  "body": "السؤال الثاني (أ): اكتب المصطلح العلمي الذي تدل عليه كل عبارة مما يأتي:\n١- جينات تحمل على كروموسومات مختلفة وتتوزع أثناء الانقسام الميوزى توزيعا مستقلًا على الأمشاج.\n٢- طريقة للتكاثر اللاجنسى تستغل فى إكثار نباتات نادرة ذات سلالات متميزة.\n٣- جزيئات DNA دائرية موجودة فى أوليات النواة.\n٤- عظمة رفيعة تتصل بعضلة لوح الكتف.\n٥- انقطاع الاتصال بين الكروماتيدات الداخلية لزوج من الكروموسومات المتماثلة أثناء الطور التمهيدي الأول.",
+  "answer": "",
+  "explanation": "الإجابة الرسمية: ١- الجينات الحرة (المستقلة). ٢- زراعة الأنسجة. ٣- البلازميدات. ٤- الترقوة. ٥- كيازما.",
+  "kind": "essay",
+  "src": "verified",
+  "prov": {
+   "paper": "https://elearnningcontent.blob.core.windows.net/elearnningcontent/content/sec/semester2/Grade3/last_years_Exams/2014/Biology/Biology_A_sec3_Examin_1_2014.pdf",
+   "page": 2
+  }
+ },
+ {
+  "id": "bio2014-gm1-005",
+  "subject": "أحياء",
+  "lesson": "كل الأسئلة",
+  "year": 2014,
+  "session": "الدور الأول",
+  "source_page": "2",
+  "body": "السؤال الثاني (ب) ١: على أسس وراثية كيف يمكن الحصول على كل مما يأتي؟\nأ) نباتات جميعها تحمل صفة سائدة وتنتج من تهجين نباتين يحملان جينات متنحية لنفس الصفة الوراثية.\nب) أنثى دروسوفيلا بيضاء العيون.",
+  "answer": "",
+  "explanation": "الإجابة الرسمية: أ) نبات بسلة الزهور أبيض الأزهار (AAbb) × نبات بسلة الزهور أبيض الأزهار (aaBB) ← الأمشاج Ab و aB ← F1 نباتات بسلة الزهور بنفسجية الأزهار AaBb. ب) ذكر دروسوفيلا أبيض العيون X^r Y × أنثى دروسوفيلا حمراء العيون هجينة X^R X^r ← F1 أنثى دروسوفيلا بيضاء العيون X^r X^r.",
+  "kind": "essay",
+  "src": "verified",
+  "prov": {
+   "paper": "https://elearnningcontent.blob.core.windows.net/elearnningcontent/content/sec/semester2/Grade3/last_years_Exams/2014/Biology/Biology_A_sec3_Examin_1_2014.pdf",
+   "page": 2
+  }
+ },
+ {
+  "id": "bio2014-gm1-006",
+  "subject": "أحياء",
+  "lesson": "كل الأسئلة",
+  "year": 2014,
+  "session": "الدور الأول",
+  "source_page": "2",
+  "body": "السؤال الثاني (ب) ٢: ما أهمية كل مما يأتي؟\nأ) حويصلة جراف. ب) البروتينات التنظيمية غير الهستونية. ج) الجسم الأصفر. د) أهداب قناة فالوب.",
+  "answer": "",
+  "explanation": "الإجابة الرسمية: أ) تفرز هرمون الاستروجين وتحتوى داخلها البويضة. ب) تحدد ما إذا كانت شفرة DNA كود ستستخدم في بناء RNA والبروتينات والإنزيمات أم لا. ج) يفرز هرموني البروجستيرون والاستروجين. د) تعمل على توجيه البويضة نحو الرحم.",
+  "kind": "essay",
+  "src": "verified",
+  "prov": {
+   "paper": "https://elearnningcontent.blob.core.windows.net/elearnningcontent/content/sec/semester2/Grade3/last_years_Exams/2014/Biology/Biology_A_sec3_Examin_1_2014.pdf",
+   "page": 2
+  }
+ },
+ {
+  "id": "bio2014-gm1-007",
+  "subject": "أحياء",
+  "lesson": "كل الأسئلة",
+  "year": 2014,
+  "session": "الدور الأول",
+  "source_page": "2",
+  "body": "السؤال الثاني (ج): اذكر النتائج التى توصلت إليها فرانكلين والتى ساعدت فى معرفة تركيب جزء DNA.",
+  "answer": "",
+  "explanation": "الإجابة الرسمية: ١- جزئ DNA ملتف على شكل لولب. ٢- القواعد تكون متعامدة على طول الخيط. ٣- هيكل سكر-فوسفات يوجد في الجهة الخارجية من اللولب وتوجد القواعد النيتروجينية جهة الداخل. ٤- قطر اللولب يدل على أن DNA يتكون من أكثر من شريط.",
+  "kind": "essay",
+  "src": "verified",
+  "prov": {
+   "paper": "https://elearnningcontent.blob.core.windows.net/elearnningcontent/content/sec/semester2/Grade3/last_years_Exams/2014/Biology/Biology_A_sec3_Examin_1_2014.pdf",
+   "page": 2
+  }
+ },
+ {
+  "id": "bio2014-gm1-008",
+  "subject": "أحياء",
+  "lesson": "كل الأسئلة",
+  "year": 2014,
+  "session": "الدور الأول",
+  "source_page": "3",
+  "body": "السؤال الثالث (أ): فسر كل مما يأتي:\n١- وراثة بعض الأبناء لصفات معًا موجودة فى أحد الأبوين.\n٢- يستخدم اللولب لمنع الحمل.\n٣- إنزيم دى اكسى ريبونيوكليز الفضل فى معرفة أن DNA هو المادة الوراثية.\n٤- التقاف المحالق حول الدعامة.\n٥- يمكن حفظ الأمشاج فى بنوك خاصة لعدة سنوات.",
+  "answer": "",
+  "explanation": null,
+  "kind": "essay",
+  "src": "verified",
+  "prov": {
+   "paper": "https://elearnningcontent.blob.core.windows.net/elearnningcontent/content/sec/semester2/Grade3/last_years_Exams/2014/Biology/Biology_A_sec3_Examin_1_2014.pdf",
+   "page": 3
+  }
+ },
+ {
+  "id": "bio2014-gm1-009",
+  "subject": "أحياء",
+  "lesson": "كل الأسئلة",
+  "year": 2014,
+  "session": "الدور الأول",
+  "source_page": "3",
+  "body": "السؤال الثالث (ب) ٢: إذا كان تتابع القواعد النيتروجينية في قطعة من أحد شريطى جزء DNA هو:\n3'...... GGG CCC GTG ...... 5'\nأ) اكتب تتابع القواعد النيتروجينية في قطعة DNA المتكاملة مع القطعة المذكورة بأعلى.\nب) إذا حدثت طفرة نتج عنها تغيير إحدى قواعد شريط جزء DNA المذكور بأعلى، ما نوع هذه الطفرة؟ وما تأثيرها؟",
+  "answer": "",
+  "explanation": null,
+  "kind": "essay",
+  "src": "verified",
+  "prov": {
+   "paper": "https://elearnningcontent.blob.core.windows.net/elearnningcontent/content/sec/semester2/Grade3/last_years_Exams/2014/Biology/Biology_A_sec3_Examin_1_2014.pdf",
+   "page": 3
+  }
+ },
+ {
+  "id": "bio2014-gm1-010",
+  "subject": "أحياء",
+  "lesson": "كل الأسئلة",
+  "year": 2014,
+  "session": "الدور الأول",
+  "source_page": "3",
+  "body": "السؤال الثالث (ج):\n١- اذكر موقع ووظيفة كل مما يأتي: أ) مبيض الإنسان. ب) غشاء الرهل.\n٢- عرف كل مما يأتي: أ) الحشرات مزدوجة الجنس. ب) العبور.\n٣- اذكر قانون التوزيع الحر للعوامل الوراثية.",
+  "answer": "",
+  "explanation": null,
+  "kind": "essay",
+  "src": "verified",
+  "prov": {
+   "paper": "https://elearnningcontent.blob.core.windows.net/elearnningcontent/content/sec/semester2/Grade3/last_years_Exams/2014/Biology/Biology_A_sec3_Examin_1_2014.pdf",
+   "page": 3
+  }
+ },
+ {
+  "id": "bio2014-gm1-011",
+  "subject": "أحياء",
+  "lesson": "كل الأسئلة",
+  "year": 2014,
+  "session": "الدور الأول",
+  "source_page": "4",
+  "body": "السؤال الخامس (أ): علل لكل مما يأتي:\n١- يختلف التجدد فى الهيدرا عن التجدد فى القشريات.\n٢- تظهر حالة داون على كل من ذكور وإناث الإنسان.\n٣- المحتوى الجينى للسمندل يعادل ٣٠ مرة المحتوى الجينى للإنسان.\n٤- الصلع المبكر أكثر انتشارا بين الرجال عن النساء.\n٥- يظهر فى بعض الفيروسات معدل مرتفع من التغير الوراثى.",
+  "answer": "",
+  "explanation": null,
+  "kind": "essay",
+  "src": "verified",
+  "prov": {
+   "paper": "https://elearnningcontent.blob.core.windows.net/elearnningcontent/content/sec/semester2/Grade3/last_years_Exams/2014/Biology/Biology_A_sec3_Examin_1_2014.pdf",
+   "page": 4
+  }
+ },
+ {
+  "id": "bio2014-gm1-012",
+  "subject": "أحياء",
+  "lesson": "كل الأسئلة",
+  "year": 2014,
+  "session": "الدور الأول",
+  "source_page": "4",
+  "body": "السؤال الخامس (ب): ما الفرق بين كل من:\n١- النيوكليوسوم والنيوكليوتيدة (من حيث التركيب).\n٢- البذرة والجنة.\n٣- مرحلة التضاعف ومرحلة النضج فى عملية تكوين الحيوان المنوى.",
+  "answer": "",
+  "explanation": null,
+  "kind": "essay",
+  "src": "verified",
+  "prov": {
+   "paper": "https://elearnningcontent.blob.core.windows.net/elearnningcontent/content/sec/semester2/Grade3/last_years_Exams/2014/Biology/Biology_A_sec3_Examin_1_2014.pdf",
+   "page": 4
+  }
+ },
+ {
+  "id": "bio2014-gm1-013",
+  "subject": "أحياء",
+  "lesson": "كل الأسئلة",
+  "year": 2014,
+  "session": "الدور الأول",
+  "source_page": "4",
+  "body": "السؤال الخامس (ج) ٢: عند فحص خليتين جنينيتين وُجد أن إحداهما خلية ذكرية وتحتوى جسم بار، والثانية خلية أنثوية وتحتوى على جسم بار. ماذا تستنتج من هذا؟ وما سبب كل من هاتين الحالتين؟",
+  "answer": "",
+  "explanation": null,
+  "kind": "essay",
+  "src": "verified",
+  "prov": {
+   "paper": "https://elearnningcontent.blob.core.windows.net/elearnningcontent/content/sec/semester2/Grade3/last_years_Exams/2014/Biology/Biology_A_sec3_Examin_1_2014.pdf",
+   "page": 4
+  }
+ }
+]
