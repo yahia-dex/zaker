@@ -731,7 +731,7 @@ var SERVABLE = `
 var SERVABLE_ALL = `hidden = 0 AND length(trim(body)) > 0`;
 // A question that points at a figure/table and carries no image can't be answered.
 // Keep it out of practice (and out of the practice counts) instead of showing it broken.
-var FIGREF = `(body LIKE '%\u0627\u0644\u0634\u0643\u0644%' OR body LIKE '%\u0627\u0644\u0623\u0634\u0643\u0627\u0644%' OR body LIKE '%\u0627\u0644\u0631\u0633\u0645%' OR body LIKE '%\u0627\u0644\u062c\u062f\u0648\u0644%' OR body LIKE '%\u0627\u0644\u0645\u062e\u0637\u0637%' OR body LIKE '%\u0627\u0644\u0635\u0648\u0631\u0629%')`;
+var FIGREF = `(body LIKE '%\u0627\u0644\u0634\u0643\u0644%' OR body LIKE '%\u0627\u0644\u0623\u0634\u0643\u0627\u0644%' OR body LIKE '%\u0627\u0644\u0631\u0633\u0645%' OR body LIKE '%\u0627\u0644\u062c\u062f\u0648\u0644%' OR body LIKE '%\u0627\u0644\u0645\u062e\u0637\u0637%' OR body LIKE '%\u0627\u0644\u0635\u0648\u0631\u0629%' OR body LIKE '%[\u0634\u0643\u0644:%' OR body LIKE '%[\u062c\u062f\u0648\u0644:%' OR body LIKE '%[\u0631\u0633\u0645:%' OR body LIKE '%[\u0645\u062e\u0637\u0637:%')`;
 var IMGMARK = `(body LIKE '%[\u0635\u0648\u0631\u0629:%.webp]%' OR body LIKE '%[\u0635\u0648\u0631\u0629:%.png]%' OR body LIKE '%[\u0635\u0648\u0631\u0629:%.jpg]%' OR body LIKE '%[\u0635\u0648\u0631\u0629:%.jpeg]%' OR body LIKE '%[\u0635\u0648\u0631\u0629:%.gif]%' OR body LIKE '%[\u0635\u0648\u0631\u0629:%.svg]%')`;
 var Q_IMG = `(COALESCE(figs,'') LIKE '%.webp%' OR COALESCE(figs,'') LIKE '%.png%' OR COALESCE(figs,'') LIKE '%.jpg%' OR COALESCE(figs,'') LIKE '%.jpeg%' OR COALESCE(figs,'') LIKE '%.gif%' OR COALESCE(figs,'') LIKE '%.svg%' OR ${IMGMARK})`;
 var Q_SOLVABLE = `NOT (${FIGREF} AND NOT ${Q_IMG})`;
