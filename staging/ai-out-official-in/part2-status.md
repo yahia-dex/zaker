@@ -69,6 +69,26 @@ Notes that apply to these four:
 
 Part 2 total: 455 rows across 19 papers.
 
+## 2c. English 2016
+
+The English 2016 ministry trial models ship with their own answer keys, so these are the first rows in
+this work whose answers are the ministry's own rather than derived: `src='verified'`.
+
+| # | Paper | Rows | Ids |
+|---|---|---|---|
+| 20 | English 2016 trial model 1 | 20 mcq | `en2016-tm1-001..020` |
+| 21 | English 2016 trial model 2 | 19 mcq | `en2016-tm2-001..019` |
+| 22 | English 2016 trial model 3 | 20 mcq | `en2016-tm3-001..020` |
+| 23 | English 2016 trial model 4 | 20 mcq | `en2016-tm4-001..020` |
+
+Each batch is 16 vocabulary and structure items plus 4 reading-comprehension items, and each reading
+row carries its passage so it stands on its own. Model 2 question 13 is left out: the printed paper
+drops options a and b, so there are no four options to store even though the key gives the answer.
+The open-ended parts of these papers (situations, mini-dialogues, find-the-mistake, novel questions,
+writing, translation) are not imported.
+
+Part 2 total: 534 rows across 23 papers.
+
 ## 3. Gaps that cannot be filled from the papers he has
 
 **A. The archive holds no paper at all for these subject-years**, so nothing can be extracted:
@@ -90,7 +110,7 @@ options. Transcribing it would mean guessing at missing words, so it was skipped
 **C. The year is a duplicate, not a gap.** Statistics 2022 is the same file as 2023; economics 2022
 is the same file as 2023. Nothing to add.
 
-**D. Still open, fillable but not yet done:** the 2016 model papers for English, Arabic, philosophy,
+**D. Still open, fillable but not yet done:** the 2016 model papers for Arabic, philosophy,
 history, geography, geology, psychology and economics; the pure maths and applied maths models for
 2016 and 2017; Spanish 2017 (the actual first-round exam, `b4_2017`, 17 pages); national education 2025
 exists as an answer key only.
