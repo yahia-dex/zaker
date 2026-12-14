@@ -24,3 +24,18 @@
 ## ملاحظة عن المعاينة
 
 المشروع والنسخ التجريبية تقرأ نفس قاعدة البيانات، فليس هناك قاعدة preview منفصلة. لذلك المعاينة هنا ملفات SQL + صفحة ثابتة، وليست موقعًا حيًّا.
+
+## Biology 2016 (all four official trial models + the mid-year trial)
+
+| paper | rows | mcq | essay | answers |
+|---|---|---|---|---|
+| trial model 1 | 13 | 4 | 9 | derived (no key ships with the paper) |
+| trial model 2 | 13 | 3 | 10 | derived |
+| trial model 3 | 14 | 3 | 11 | derived |
+| trial model 4 | 15 | 4 | 11 | derived |
+| mid-year trial | 19 | 8 | 11 | derived |
+
+Session is «نموذج تجريبي», year 2016. Figure blocks, matching tables, and any item whose
+numbers the scan mangles were left out rather than guessed. One exact duplicate across
+models was dropped. Files: part2_bio2016_model{1,2,3,4}_insert.sql and part2_bio2016_mid_insert.sql,
+each with its rollback in the same file.
