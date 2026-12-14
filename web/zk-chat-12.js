@@ -460,7 +460,7 @@
       '<div class="cz-gcap"><span class="cz-gchev" aria-hidden="true">' + IC.chev + '</span>' +
       '<span class="cz-gtxt"><b id="czttl">…</b><span class="cz-sub" id="cztsub"></span></span></div></div>' +
       '<button class="cz-gbtn" id="czmenu" aria-label="خيارات">' + IC.more + '</button></div></div>' +
-      '<div class="cz-thread" id="czthread"><div class="cz-empty">بنفتح المحادثة…</div></div>' +
+      '<div class="cz-thread" id="czthread"><div class="cz-stream" id="czstream"><div class="cz-empty">بنفتح المحادثة…</div></div></div>' +
       '<form class="cz-form" id="czform"><div class="in"><button type="button" class="at" id="czimg" aria-label="صورة">' + IC.img + '</button>' +
       '<button type="button" class="at" id="czfile" aria-label="ملف">' + IC.file + '</button>' +
       '<textarea id="czin" rows="1" placeholder="اكتب رسالة…"></textarea>' +
@@ -470,12 +470,24 @@
     $('#czback').onclick = function () { location.hash = '#/chat'; };
     $('#czmenu').onclick = sheetThreadMenu;
     wireComposer();
-    loadThread(id).then(function () { startPoll(); });
+    loadThread(id).then(function () { roomCover(); startPoll(); });
+  }
+  function roomCover() {
+    var t = $('#czthread'); if (!t) return;
+    if (!S.thread || S.thread.kind !== 'room') return;
+    if (t.querySelector('.cz-cover')) return;
+    var d = document.createElement('div');
+    d.className = 'cz-cover';
+    d.innerHTML = '<img src="/room/cover-600.webp" srcset="/room/cover-600.webp 600w,/room/cover-1080.webp 1080w" ' +
+      'sizes="(min-width:1024px) 760px, 100vw" width="1080" height="720" alt="ساحة ذاكر" decoding="async">' +
+      '<span class="cz-covdim"></span>' +
+      '<span class="cz-covtxt"><b>' + esc(S.thread.title || 'ساحة ذاكر') + '</b><span>المكان العام لكل طلبة المنصة</span></span>';
+    t.insertBefore(d, t.firstChild);
   }
   function loadThread(id) {
     return getJSON('/api/chat/msgs?thread=' + encodeURIComponent(id)).then(function (d) {
       if (!d || d.error) {
-        var t = $('#czthread');
+        var t = $('#czstream');
         if (t) t.innerHTML = '<div class="cz-empty">المحادثة دي مش متاحة.</div>';
         return;
       }
@@ -488,7 +500,8 @@
     });
   }
   function drawThread(scroll) {
-    var t = $('#czthread'); if (!t) return;
+    var t = $('#czthread'); var stream = $('#czstream');
+    if (!t || !stream) return;
     var ttl = $('#czttl');
     if (ttl) {
       var other = S.members.filter(function (m) { return m.id !== S.me.id; })[0] || {};
@@ -504,7 +517,7 @@
       }
     }
     if (!S.msgs.length) {
-      t.innerHTML = '<div class="cz-empty"><b>' + esc(S.thread && S.thread.kind === 'group' ? 'المجموعة جاهزة' : 'ابعت أول رسالة') + '</b>' +
+      stream.innerHTML = '<div class="cz-empty"><b>' + esc(S.thread && S.thread.kind === 'group' ? 'المجموعة جاهزة' : 'ابعت أول رسالة') + '</b>' +
         (S.thread && S.thread.kind === 'group' ? 'قولوا إيه اللي عايزين تراجعوه النهاردة، ولو حبيت اكتب «زيكا» في آخر الرسالة وهو يرد عليكم.' : 'اسأل عن درس، ابعت صورة سؤال، أو ابعت ملف.') + '</div>';
       return;
     }
@@ -521,7 +534,7 @@
       if (m.k === 'sys') { html += '<div class="cz-sys">' + esc(m.b) + '</div>'; return; }
       html += bubble(m, me);
     });
-    t.innerHTML = html;
+    stream.innerHTML = html;
     $$('img[data-fade]', t).forEach(function (im) {
       if (im.complete) im.classList.add('in');
       else im.addEventListener('load', function () { im.classList.add('in'); }, { once: true });
