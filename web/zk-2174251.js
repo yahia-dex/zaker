@@ -875,6 +875,7 @@
     h += '<div class="acc-heat"><div class="acc-hh"><b>آخر ٢٨ يوم</b><span id="hsum"></span></div><div class="heat" id="heat"></div></div>';
     h += '<div class="acc-sync" id="sy"><span class="acc-dot"></span><span>تقدمك محفوظ على حسابك.</span></div>';
     h += '<div class="sec"><h3>التوثيق</h3></div><div id="vfy"></div>';
+    h += '<div class="sec"><h3>خطتك</h3></div><div id="pln"></div>';
     h += '<div class="sec"><h3>المواد</h3></div><div class="acc-list" id="sb"><div class="acc-wait"><span class="sp"></span>بنجيب تقدمك…</div></div>';
     h += '<div class="sec"><h3>امتحاناتك</h3></div><div class="acc-list" id="ex"><div class="acc-wait">بنجيب امتحاناتك…</div></div>';
     h += '<div class="sec"><h3>إعدادات</h3></div><div class="acc-acts">' +
@@ -892,6 +893,7 @@
     paintProg(); navPaint();
     accSyncLine();
     try { initVerify(); } catch (e) {}
+    try { initPlan(); } catch (e) {}
 
     function localStats() {
       var tot = 0, ok = 0, bys = {};
@@ -3120,6 +3122,212 @@
       examIntro({ sn: sn, title: 'اختبار سريع · ' + sn, qs: set, secs: set.length * 30, back: '#/quick', color: '#c8962a', nk: nk, note: '٣٠ ثانية للسؤال. لو الوقت خلص، الورقة بتتسلّم لوحدها وبتشوف درجتك وغلطاتك.' });
     }).catch(function () { toast('النت واقف، جرّب تاني'); go('#/quick'); });
   }
+  /* ---------- الخطط: مجاني وPlus (14 ديسمبر 2026) ----------
+     الصفحة بتشرح الخطتين، والدفع يدوي: تحويل على إنستاباي أو فودافون كاش،
+     والطالب بيبعت رقم العملية، والأدمن بيفعّل الحساب من لوحة الإدارة.
+     المجاني كامل ومفتوح، وPlus بيضيف المساعد والتحليل. */
+  var PL = { d: null, term: 'm', rail: 'instapay', open: 0, busy: 0, err: '' };
+  /* بيانات التحويل: دي أمثلة واضحة لحد ما تتحط بيانات الحساب الحقيقية.
+     السطر ده هو المكان الوحيد اللي بيتغير فيه العنوان والرقم. */
+  var PL_PAY = { instapay: 'example@instapay', vodafone: '01000000000', holder: 'يحيى رضا', demo: 1 };
+  /* PLAN_LOCK: مقفولة دلوقتي. لو اتفتحت، أدوات Plus بتتقفل على حساب المجاني
+     من أي مكان بيستخدم plusOk(). مفيش أي حاجة متقفولة في النسخة دي. */
+  var PLAN_LOCK = 0;
+  function plusOk() { return !PLAN_LOCK || S.plan === 'plus'; }
+  var PL_FREE = [
+    'بنك أسئلة الامتحانات كامل من 2014 لـ 2026',
+    'كل المواد وكل الدروس',
+    'سنة كل سؤال ومصدره',
+    'حل درس درس أو سنة سنة',
+    'امتحانات كاملة بوقت',
+    'تصحيح فوري ودرجة',
+    'أضعف الدروس عندك',
+    'تقدير درجتك المتوقعة',
+    'سجل نتايج بسيط',
+    'نسخة الثانوية الأزهرية'
+  ];
+  var PL_PLUS = [
+    'مساعد مذاكرة بالذكاء الاصطناعي',
+    'خطة مذاكرة على مستواك',
+    'تحليل لكل مادة وكل درس',
+    'مقارنة تقدمك مع الوقت',
+    'أسئلة متعلّمة للمراجعة',
+    'امتحانات مخصصة من نقاط ضعفك',
+    'توقعات أدق لدرجتك',
+    'تقارير PDF',
+    'تقدّمك متزامن على كل الأجهزة',
+    'من غير إعلانات',
+    'تنبيهات مذاكرة ذكية',
+    'لوحة أداء كاملة'
+  ];
+  var PL_MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  function plDay(ts) { var d = new Date(ts * 1000); return d.getDate() + ' ' + PL_MON[d.getMonth()] + ' ' + d.getFullYear(); }
+  function plTick() { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>'; }
+  function plMoney() { return PL.term === 'q' ? 129 : 49; }
+  function plList(arr) { return '<ul class="pl-list">' + arr.map(function (t) { return '<li>' + plTick() + '<span>' + esc(t) + '</span></li>'; }).join('') + '</ul>'; }
+  function plCardFree() {
+    var me = PL.d && PL.d.plan === 'free';
+    return '<div class="pl-card"><div class="pl-top"><span class="pl-lab">المجاني</span>' + (me ? '<span class="pl-tag on">خطتك دلوقتي</span>' : '') + '</div>' +
+      '<div class="pl-amt"><b>0</b><span>جنيه</span></div><div class="pl-hint">مجاني للأبد، من غير كارت ومن غير حد أقصى للأسئلة.</div>' +
+      '<p class="pl-sub">كل الأسئلة والدروس مفتوحة. مفيش سؤال بيتقفل على حد.</p>' +
+      plList(PL_FREE) + '</div>';
+  }
+  function plCardPlus() {
+    var me = PL.d && PL.d.plan === 'plus';
+    var q = PL.term === 'q';
+    return '<div class="pl-card plus"><div class="pl-top"><span class="pl-lab">Plus</span>' + (me ? '<span class="pl-tag on">خطتك دلوقتي</span>' : '') + '</div>' +
+      '<div class="pl-amt"><b>' + (q ? 129 : 49) + '</b><span>' + (q ? 'جنيه لـ 3 شهور' : 'جنيه في الشهر') + '</span></div>' +
+      '<div class="pl-hint">' + (q ? 'يعني 43 جنيه في الشهر، توفير 18 جنيه.' : 'أو 129 جنيه لـ 3 شهور، توفير 18 جنيه.') + '</div>' +
+      '<p class="pl-sub">كل اللي في المجاني، وكمان:</p>' +
+      plList(PL_PLUS) + '</div>';
+  }
+  function plStateBox() {
+    var d = PL.d || {};
+    if (d.plan === 'plus' && d.until) {
+      return '<div class="pl-state ok"><b>خطتك Plus</b><p>مفعّلة لحد ' + plDay(d.until) + '. كل حاجة في الصفحة دي مفتوحة لك.</p>' +
+        '<button class="pl-b" id="plmore" type="button">مدّد الاشتراك</button></div>';
+    }
+    var r = d.req;
+    if (r && r.state === 'pending') {
+      return '<div class="pl-state wait"><b>طلبك وصل</b><p>سجّلنا تحويل ' + r.amount + ' جنيه على ' + (r.method === 'instapay' ? 'إنستاباي' : 'فودافون كاش') + ' برقم ' + esc(r.ref) + '. بنتأكد منه وبنفعّل حسابك، عادة في نفس اليوم.</p>' +
+        '<p class="pl-mini">لو استنيت أكتر من يوم، ابعتلنا في الشات.</p></div>';
+    }
+    if (r && r.state === 'rejected') {
+      return '<div class="pl-state no"><b>الطلب اللي فات اترفض</b><p>' + esc(r.reason || 'مش قادرين نتأكد من التحويل.') + '</p><p class="pl-mini">تقدر تبعت رقم عملية تاني من تحت.</p></div>';
+    }
+    return '';
+  }
+  function plRailBox() {
+    var insta = PL.rail === 'instapay';
+    var addr = insta ? PL_PAY.instapay : PL_PAY.vodafone;
+    var h = '<div class="pl-railbox">' +
+      '<p class="pl-rl">' + (insta ? 'حوّل على عنوان إنستاباي' : 'حوّل على رقم فودافون كاش') + '</p>';
+    if (addr) {
+      h += '<div class="pl-addr"><b dir="ltr">' + esc(addr) + '</b>' + (PL_PAY.demo ? '<span class="pl-demo">مثال</span>' : '') +
+        '<button class="pl-copy" type="button" data-copy="' + esc(addr) + '">انسخ</button></div>' +
+        '<p class="pl-mini">باسم ' + esc(PL_PAY.holder) + '. اتأكد إن الاسم اللي بيظهر لك هو ده قبل ما تأكد التحويل.</p>' +
+        (PL_PAY.demo ? '<p class="pl-demo-note">العنوان والرقم اللي فوق أمثلة للتجربة، مش بيانات حساب حقيقي. متحوّلش عليها.</p>' : '');
+    } else {
+      h += '<div class="pl-addr empty"><b>بيانات التحويل لسه مش متسجلة</b></div>' +
+        '<p class="pl-mini">هنتأكد من البيانات ونكتبها هنا. متحوّلش لحد غير لما تظهر.</p>';
+    }
+    h += '<p class="pl-mini">بعد التحويل اكتب رقم العملية تحت، وهو اللي بنعرف بيه إنك دفعت.</p></div>';
+    return h;
+  }
+  function plForm() {
+    var err = PL.err ? '<div class="pl-err" role="alert">' + esc(PL.err) + '</div>' : '';
+    return '<div class="pl-form"><h3>أنا دفعت</h3>' +
+      '<label for="plref">رقم العملية أو المرجع</label><input id="plref" dir="ltr" autocomplete="off" placeholder="مثال: 66321849" maxlength="60">' +
+      '<label for="plsender">الرقم اللي حوّلت منه (اختياري)</label><input id="plsender" dir="ltr" autocomplete="off" inputmode="tel" maxlength="20">' +
+      '<label for="plnote">ملاحظة (اختياري)</label><input id="plnote" maxlength="200" placeholder="اسم تاني حوّلت بيه، أو وقت التحويل">' +
+      err +
+      '<button class="pl-go" id="plgo" type="button">' + (PL.busy ? 'بنبعت…' : 'أنا دفعت') + '</button>' +
+      '<p class="pl-mini">الطلب بيتراجع باليد، عادة في نفس اليوم. مش بنخصم منك حاجة تلقائي، ولو التحويل مش واضح بنرد عليك.</p></div>';
+  }
+  function plPaint() {
+    var box = document.getElementById('pl');
+    if (!box) return;
+    var d = PL.d;
+    if (!d) { box.innerHTML = '<div class="sk" style="height:120px"></div><div class="sk" style="height:120px;margin-top:12px"></div>'; return; }
+    var h = '';
+    if (!d.signed) {
+      h += '<div class="pl-note"><b>سجّل حسابك الأول</b><p>التفعيل بيتربط بحسابك عشان تلاقي Plus على أي جهاز. الحساب مجاني.</p><button class="pl-b" id="placc" type="button">افتح حسابك</button></div>';
+    }
+    h += '<div class="pl-term" role="group" aria-label="مدة الاشتراك">' +
+      '<button type="button" data-term="m" class="' + (PL.term === 'm' ? 'on' : '') + '" aria-pressed="' + (PL.term === 'm') + '">شهري</button>' +
+      '<button type="button" data-term="q" class="' + (PL.term === 'q' ? 'on' : '') + '" aria-pressed="' + (PL.term === 'q') + '">3 شهور · توفير 18 جنيه</button></div>';
+    h += plCardFree();
+    h += plCardPlus();
+    h += plStateBox();
+    if (d.signed && (PL.open || (d.req && d.req.state === 'rejected'))) {
+      h += '<div class="pl-pay"><h3>الدفع</h3><p class="pl-sub">الدفع بإنستاباي أو فودافون كاش، وبعد ما نتأكد من التحويل بنفعّل حسابك.</p>' +
+        '<div class="pl-rails" role="group" aria-label="طريقة الدفع">' +
+        '<button type="button" data-rail="instapay" class="' + (PL.rail === 'instapay' ? 'on' : '') + '" aria-pressed="' + (PL.rail === 'instapay') + '">إنستاباي</button>' +
+        '<button type="button" data-rail="vodafone" class="' + (PL.rail === 'vodafone' ? 'on' : '') + '">فودافون كاش</button></div>' +
+        plRailBox() + plForm() + '</div>';
+    } else if (d.signed && d.plan === 'free' && !(d.req && d.req.state === 'pending')) {
+      h += '<button class="pl-cta" id="plopen" type="button">فعّل Plus بـ ' + plMoney() + ' جنيه</button>';
+    }
+    box.innerHTML = h;
+    var acc = document.getElementById('placc');
+    if (acc) acc.onclick = function () { go('#/account'); };
+    $$('[data-term]').forEach(function (b) {
+      b.onclick = function () { PL.term = b.dataset.term; plPaint(); };
+    });
+    $$('[data-rail]').forEach(function (b) {
+      b.onclick = function () { PL.rail = b.dataset.rail; PL.err = ''; plPaint(); };
+    });
+    var op = document.getElementById('plopen'), mo = document.getElementById('plmore');
+    function openPay() { PL.open = 1; plPaint(); var f = document.getElementById('plref'); if (f) { try { f.focus(); } catch (e) {} } var py = document.querySelector('.pl-pay'); if (py && py.scrollIntoView) py.scrollIntoView({ block: 'center' }); }
+    if (op) op.onclick = openPay;
+    if (mo) mo.onclick = openPay;
+    $$('[data-copy]').forEach(function (b) {
+      b.onclick = function () {
+        var v = b.getAttribute('data-copy');
+        try {
+          navigator.clipboard.writeText(v).then(function () { toast('اتنسخ'); }, function () { toast(v); });
+        } catch (e) { toast(v); }
+      };
+    });
+    var gob = document.getElementById('plgo');
+    if (gob) gob.onclick = function () {
+      if (PL.busy) return;
+      var ref = ((document.getElementById('plref') || {}).value || '').trim();
+      var sender = ((document.getElementById('plsender') || {}).value || '').trim();
+      var note = ((document.getElementById('plnote') || {}).value || '').trim();
+      if (ref.length < 4) { PL.err = 'اكتب رقم العملية أو المرجع (4 حروف على الأقل).'; plPaint(); return; }
+      PL.busy = 1; PL.err = '';
+      plPaint();
+      post('/api/plan', { plan: PL.term, method: PL.rail, ref: ref, sender: sender, note: note }).then(function (r) {
+        PL.busy = 0;
+        if (r && r.ok) {
+          PL.d = PL.d || {};
+          PL.d.req = { id: 0, plan: r.plan, months: r.months, amount: r.amount, method: PL.rail, ref: ref, state: 'pending', created_at: r.at || 0 };
+          PL.open = 0;
+          toast('وصلنا طلبك');
+          plPaint();
+        } else {
+          PL.err = (r && r.message) || 'مش قادرين نبعت الطلب دلوقتي.';
+          plPaint();
+        }
+      }).catch(function () { PL.busy = 0; PL.err = 'النت قطع، جرّب تاني.'; plPaint(); });
+    };
+  }
+  function loadPlan() {
+    jget('/api/plan').then(function (d) { PL.d = d || { plan: 'free', signed: false }; S.plan = PL.d.plan || 'free'; plPaint(); })
+      .catch(function () { PL.d = { plan: 'free', signed: false, req: null, price: { m: 49, q: 129 } }; PL.err = ''; plPaint(); });
+  }
+  function vPlans() {
+    var h = head('خطط ذاكر', '#/');
+    h += '<div class="lead">ذاكر مجاني بالكامل. Plus اختياري، للطالب اللي عايز مساعد شخصي وتحليل أعمق لنتايجه.</div><div class="pl" id="pl"></div>';
+    render(h, { tab: 'plans' }); bindHead(app);
+    loadPlan();
+  }
+  /* بطاقة الخطة في صفحة الحساب */
+  function plAccountPaint() {
+    var box = document.getElementById('pln');
+    if (!box) return;
+    var d = PL.d;
+    if (!d) { box.innerHTML = '<div class="acc-wait"><span class="sp"></span>بنجيب خطتك…</div>'; return; }
+    if (d.plan === 'plus' && d.until) {
+      box.innerHTML = '<div class="acc-plan"><div class="acc-plan-h"><b>Plus</b><span>لحد ' + plDay(d.until) + '</span></div>' +
+        '<p>مساعد المذاكرة، الخطة الشخصية، التحليل والتقارير مفتوحة على حسابك.</p>' +
+        '<button class="acc-plan-b" id="plmng" type="button">إدارة الاشتراك</button></div>';
+    } else {
+      box.innerHTML = '<div class="acc-plan"><div class="acc-plan-h"><b>المجاني</b><span>كل الأسئلة والدروس مفتوحة</span></div>' +
+        '<p>Plus بيضيف مساعد مذاكرة، خطة على مستواك، وتحليل أعمق لنتايجك.</p>' +
+        '<button class="acc-plan-b" id="plmng" type="button">شوف Plus</button></div>';
+    }
+    var b = document.getElementById('plmng');
+    if (b) b.onclick = function () { go('#/plans'); };
+  }
+  function initPlan() {
+    if (!document.getElementById('pln')) return;
+    plAccountPaint();
+    jget('/api/plan').then(function (d) { PL.d = d || { plan: 'free', signed: false }; S.plan = PL.d.plan || 'free'; plAccountPaint(); })
+      .catch(function () { PL.d = { plan: 'free', signed: false }; plAccountPaint(); });
+  }
+
   function vWeak() {
     var agg = {};
     for (var id in S.q) { var r = S.q[id]; if (r && r.s && r.k) { var k = r.s + '|' + r.k; var a = agg[k] || (agg[k] = { sn: r.s, k: r.k, n: 0, ok: 0 }); a.n++; if (r.ok) a.ok++; } }
@@ -3157,6 +3365,7 @@
     if (a === 'reset') return vReset(p[1] || '');
     if (a === 'confirm') return vConfirm(p[1] || '');
     if (a === 'friday') { if (p[1] === 'demo' && p[2]) { location.hash = '#/friday/demo/' + p[2]; } return p[2] ? loadFriday(decodeURIComponent(p[2])) : vFriday(); }
+    if (a === 'plans') return vPlans();
     if (a === 'weak') return vWeak();
     if (a === 'mixed') return vMixed();
     if (a === 'past') return vPast();

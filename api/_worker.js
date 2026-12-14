@@ -3344,6 +3344,129 @@ function admClock(ts) {
     return new Date(ts * 1000).toLocaleString("ar-EG", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" });
   } catch (e) { return ""; }
 }
+/* ---------- الخطط: مجاني وPlus (14 ديسمبر 2026) ----------
+   Plus بيتفعّل يدوي. الطالب بيحوّل على إنستاباي أو فودافون كاش، بيبعت رقم
+   العملية، والأدمن بيوافق من اللوحة. مفيش بوابة دفع ولا استقطاع تلقائي،
+   فالحالة كلها في جدولين: plans (خطة كل حساب وآخر يوم فيها) وplan_reqs
+   (الطلبات اللي مستنية قرار). الجدولان بيتعملوا لوحدهم أول استخدام. */
+var PLANS_PRICE = { m: 49, q: 129 };
+var PLAN_MONTHS = { m: 1, q: 3 };
+var PLAN_METHODS = ["instapay", "vodafone"];
+var PLANS_READY = false;
+var PLANS_DDL = [
+  "CREATE TABLE IF NOT EXISTS plans (user_id TEXT PRIMARY KEY, plan TEXT NOT NULL DEFAULT 'free', until INTEGER NOT NULL DEFAULT 0, since INTEGER NOT NULL DEFAULT 0, src TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL DEFAULT 0)",
+  "CREATE TABLE IF NOT EXISTS plan_reqs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, plan TEXT NOT NULL, months INTEGER NOT NULL DEFAULT 1, amount INTEGER NOT NULL DEFAULT 0, method TEXT NOT NULL DEFAULT '', ref TEXT NOT NULL DEFAULT '', sender TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL DEFAULT 0, decided_at INTEGER NOT NULL DEFAULT 0, decided_by TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '')",
+  "CREATE INDEX IF NOT EXISTS idx_plan_reqs_state ON plan_reqs(state, created_at)"
+];
+async function plansEnsure(db) {
+  if (PLANS_READY) return;
+  try {
+    await db.batch(PLANS_DDL.map(function (s) { return db.prepare(s); }));
+    PLANS_READY = true;
+  } catch (e) { /* قاعدة قديمة أو مقفولة: الخطة تفضل مجاني */ }
+}
+async function planOf(db, uid) {
+  if (!uid) return { plan: "free", until: 0, since: 0 };
+  try {
+    var r = await db.prepare("SELECT plan, until, since FROM plans WHERE user_id = ?").bind(uid).first();
+    if (!r) return { plan: "free", until: 0, since: 0 };
+    var until = Number(r.until || 0), plan = String(r.plan || "free");
+    if (plan !== "free" && until && until <= admNow()) plan = "free";
+    return { plan: plan, until: until, since: Number(r.since || 0) };
+  } catch (e) { return { plan: "free", until: 0, since: 0 }; }
+}
+async function planGet({ request, env }) {
+  var me = await chatMe(request, env);
+  await plansEnsure(env.DB);
+  if (!me) return json({ signed: false, plan: "free", until: 0, since: 0, req: null, price: PLANS_PRICE });
+  var p = await planOf(env.DB, me.id);
+  var r = null;
+  try {
+    r = await env.DB.prepare("SELECT id, plan, months, amount, method, ref, state, created_at, decided_at, reason FROM plan_reqs WHERE user_id = ? ORDER BY id DESC LIMIT 1").bind(me.id).first();
+  } catch (e) { r = null; }
+  return json({
+    signed: true, plan: p.plan, until: p.until, since: p.since, price: PLANS_PRICE,
+    req: r ? { id: Number(r.id), plan: r.plan, months: Number(r.months || 1), amount: Number(r.amount || 0), method: r.method || "", ref: r.ref || "", state: r.state, created_at: Number(r.created_at || 0), decided_at: Number(r.decided_at || 0), reason: r.reason || "" } : null
+  });
+}
+async function planPost({ request, env }) {
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized", message: "ادخل حسابك الأول عشان نربط التفعيل بحسابك." }, { status: 401 });
+  await plansEnsure(env.DB);
+  var b = {};
+  try { b = await request.json(); } catch (e) { b = {}; }
+  var plan = String(b.plan || "");
+  if (!PLAN_MONTHS[plan]) return json({ error: "bad_plan", message: "اختار الخطة الأول." }, { status: 400 });
+  var method = String(b.method || "");
+  if (PLAN_METHODS.indexOf(method) < 0) return json({ error: "bad_method", message: "اختار طريقة الدفع." }, { status: 400 });
+  var ref = String(b.ref || "").trim().slice(0, 60);
+  if (ref.length < 4) return json({ error: "bad_ref", message: "اكتب رقم العملية أو المرجع (٤ حروف على الأقل)." }, { status: 400 });
+  var sender = String(b.sender || "").trim().slice(0, 40);
+  var note = String(b.note || "").trim().slice(0, 200);
+  var now = admNow();
+  var pend = await env.DB.prepare("SELECT id FROM plan_reqs WHERE user_id = ? AND state = 'pending'").bind(me.id).first();
+  if (pend) return json({ error: "pending", message: "عندك طلب مستني المراجعة، هيتفعّل قريب." }, { status: 409 });
+  var last = await env.DB.prepare("SELECT created_at FROM plan_reqs WHERE user_id = ? ORDER BY id DESC LIMIT 1").bind(me.id).first();
+  if (last && now - Number(last.created_at || 0) < 60) return json({ error: "slow", message: "استنى دقيقة وجرّب تاني." }, { status: 429 });
+  await env.DB.prepare("INSERT INTO plan_reqs (user_id, plan, months, amount, method, ref, sender, note, state, created_at) VALUES (?,?,?,?,?,?,?,?,'pending',?)")
+    .bind(me.id, plan, PLAN_MONTHS[plan], PLANS_PRICE[plan], method, ref, sender, note, now).run();
+  await admLog(env.DB, me.id, me.name || "", "plan_request", me.id, me.name || "", plan + " · " + PLANS_PRICE[plan] + " ج · " + method + " · " + ref);
+  return json({ ok: true, state: "pending", plan: plan, months: PLAN_MONTHS[plan], amount: PLANS_PRICE[plan], at: now });
+}
+async function admPlanList(db, q) {
+  await plansEnsure(db);
+  var state = String(q.get("state") || "pending");
+  var sql = "SELECT r.id, r.user_id AS uid, r.plan, r.months, r.amount, r.method, r.ref, r.sender, r.note, r.state, r.created_at, r.decided_at, r.reason, u.name, u.email, un.uname, av.ver AS av" +
+    " FROM plan_reqs r JOIN users u ON u.id = r.user_id" +
+    " LEFT JOIN unames un ON un.user_id = r.user_id LEFT JOIN chat_avatars av ON av.user_id = r.user_id" +
+    (state === "all" ? "" : " WHERE r.state = 'pending'") +
+    " ORDER BY r.created_at DESC LIMIT 100";
+  var r = await db.prepare(sql).all();
+  var rows = (r.results || []).map(function (x) {
+    x.id = Number(x.id); x.months = Number(x.months || 1); x.amount = Number(x.amount || 0);
+    x.created_at = Number(x.created_at || 0); x.decided_at = Number(x.decided_at || 0);
+    return x;
+  });
+  var pend = await db.prepare("SELECT COUNT(*) AS n FROM plan_reqs WHERE state = 'pending'").first();
+  var act = await db.prepare("SELECT COUNT(*) AS n FROM plans WHERE plan != 'free' AND until > CAST(strftime('%s','now') AS INTEGER)").first();
+  var money = await db.prepare("SELECT COALESCE(SUM(amount),0) AS n FROM plan_reqs WHERE state = 'approved' AND decided_at >= ?").bind(admNow() - 30 * 86400).first();
+  return {
+    requests: rows, state: state,
+    pending: Number((pend && pend.n) || 0),
+    active: Number((act && act.n) || 0),
+    last30: Number((money && money.n) || 0)
+  };
+}
+async function admPlanAction(db, me, b) {
+  await plansEnsure(db);
+  var id = parseInt(b.id, 10) || 0;
+  if (!id) return { error: "no_id" };
+  var r = await db.prepare("SELECT id, user_id, plan, months, amount, state FROM plan_reqs WHERE id = ?").bind(id).first();
+  if (!r) return { error: "not_found" };
+  if (String(r.state) !== "pending") return { error: "decided", message: "الطلب ده اتقرر قبل كده." };
+  var who = await admTargetName(db, r.user_id);
+  var now = admNow();
+  if (b.decision === "approve") {
+    var cur = await db.prepare("SELECT until, since FROM plans WHERE user_id = ?").bind(r.user_id).first();
+    var base = cur && Number(cur.until || 0) > now ? Number(cur.until) : now;
+    var until = base + (Number(r.months) || 1) * 30 * 86400;
+    var since = cur && Number(cur.since || 0) ? Number(cur.since) : now;
+    await db.prepare("INSERT INTO plans (user_id, plan, until, since, src, updated_at) VALUES (?, 'plus', ?, ?, 'manual', ?) ON CONFLICT(user_id) DO UPDATE SET plan = 'plus', until = excluded.until, since = excluded.since, src = excluded.src, updated_at = excluded.updated_at")
+      .bind(r.user_id, until, since, now).run();
+    await db.prepare("UPDATE plan_reqs SET state = 'approved', decided_at = ?, decided_by = ?, reason = '' WHERE id = ?").bind(now, me.id, id).run();
+    await admLog(db, me.id, me.name, "plan_approve", r.user_id, who, r.plan + " · " + Number(r.amount || 0) + " ج · لحد " + admClock(until));
+    return { ok: true, state: "approved", until: until };
+  }
+  if (b.decision === "reject") {
+    var why = String(b.reason || "").trim().slice(0, 200);
+    if (why.length < 3) return { error: "bad_reason", message: "اكتب سبب الرفض (٣ حروف على الأقل)." };
+    await db.prepare("UPDATE plan_reqs SET state = 'rejected', decided_at = ?, decided_by = ?, reason = ? WHERE id = ?").bind(now, me.id, why, id).run();
+    await admLog(db, me.id, me.name, "plan_reject", r.user_id, who, why);
+    return { ok: true, state: "rejected", reason: why };
+  }
+  return { error: "bad_decision" };
+}
+
 /* ---------- API ---------- */
 async function admGet({ request, env }) { return admApi(request, env); }
 async function admPost({ request, env }) { return admApi(request, env); }
@@ -3367,6 +3490,7 @@ async function admApi(request, env) {
   if (path === "announce") return json(await admAnnounceList(db));
   if (path === "badges") return json(await admBadgeList(db));
   if (path === "verify") return json(await admVerifyList(db, q));
+  if (path === "plans") return json(await admPlanList(db, q));
   }
   if (request.method === "POST") {
     var b = {}, raw = "", perr = "";
@@ -3378,10 +3502,12 @@ async function admApi(request, env) {
     if (path === "report") return json(await admReportAction(db, me, b));
     if (path === "announce") return json(await admAnnounceAction(db, me, b));
     if (path === "verify") return json(await admVerifyAction(db, me, b));
+    if (path === "plan") return json(await admPlanAction(db, me, b));
   }
   return json({ error: "not_found" }, { status: 404 });
 }
 async function admOverview(db) {
+  await plansEnsure(db);
   var now = admNow();
   var day = Math.floor((now + 7200) / 86400) * 86400 - 7200;
   var head = await db.prepare(
@@ -3395,7 +3521,9 @@ async function admOverview(db) {
     " (SELECT COUNT(*) FROM chat_reports WHERE state = 'open') AS reportsOpen," +
     " (SELECT COUNT(*) FROM adm_users WHERE banned = 1) AS banned," +
     " (SELECT COUNT(*) FROM adm_users WHERE muted_until > ?) AS muted," +
-    " (SELECT COUNT(*) FROM adm_verify WHERE state = 'pending') AS verifyOpen"
+    " (SELECT COUNT(*) FROM adm_verify WHERE state = 'pending') AS verifyOpen," +
+    " (SELECT COUNT(*) FROM plan_reqs WHERE state = 'pending') AS plansOpen," +
+    " (SELECT COUNT(*) FROM plans WHERE plan != 'free' AND until > CAST(strftime('%s','now') AS INTEGER)) AS plus"
   ).bind(day, now - 7 * 86400, day, now - 7 * 86400, now).first() || {};
   var sr = await db.prepare(
     "SELECT 'm' AS k, CAST((created_at + 7200) / 86400 AS INTEGER) AS d, COUNT(*) AS n FROM chat_msgs WHERE created_at >= ? GROUP BY d" +
@@ -3421,6 +3549,7 @@ async function admOverview(db) {
     users: n("users"), usersToday: n("usersToday"), usersWeek: n("usersWeek"),
     msgs: n("msgs"), msgsToday: n("msgsToday"), activeWeek: n("activeWeek"), groups: n("groups"),
     reportsOpen: n("reportsOpen"), banned: n("banned"), muted: n("muted"), verifyOpen: n("verifyOpen"),
+    plansOpen: n("plansOpen"), plus: n("plus"),
     series: series, latest: latest.results || [], reports: reps.results || [], now: now
   };
 }
@@ -3454,6 +3583,7 @@ async function admUsers(db, q) {
 }
 async function admUser(db, id) {
   if (!id) return { error: "no_id" };
+  await plansEnsure(db);
   var u = await db.prepare(
     "SELECT u.id, u.name, u.email, u.created_at, u.google_sub," +
     " (SELECT role FROM adm_users WHERE user_id = u.id) AS role," +
@@ -3468,7 +3598,9 @@ async function admUser(db, id) {
     " (SELECT COUNT(*) FROM chat_reports WHERE target = u.id AND state = 'open') AS openReports," +
     " (SELECT COUNT(*) FROM chat_members WHERE user_id = u.id) AS threads," +
     " (SELECT COUNT(*) FROM chat_room_mods WHERE user_id = u.id) AS roomMod," +
-    " (SELECT COUNT(*) FROM qstate WHERE user_id = u.id) AS answered" +
+    " (SELECT COUNT(*) FROM qstate WHERE user_id = u.id) AS answered," +
+    " (SELECT plan FROM plans WHERE user_id = u.id) AS plan," +
+    " (SELECT until FROM plans WHERE user_id = u.id) AS planUntil" +
     " FROM users u WHERE u.id = ?"
   ).bind(id).first();
   if (!u) return { error: "not_found" };
@@ -3479,6 +3611,7 @@ async function admUser(db, id) {
     muted_until: Number(u.muted_until || 0), banned: Number(u.banned || 0), note: u.note || "",
     msgs: Number(u.msgs || 0), lastAt: Number(u.lastAt || 0), openReports: Number(u.openReports || 0),
     threads: Number(u.threads || 0), roomMod: Number(u.roomMod || 0) > 0, answered: Number(u.answered || 0),
+    plan: String(u.plan || "free"), planUntil: Number(u.planUntil || 0),
     now: admNow()
   };
 }
@@ -3680,6 +3813,25 @@ async function admUserAction(db, me, b) {
       .bind(id, JSON.stringify(badges), admNow(), admNow()).run();
     await admLog(db, me.id, me.name, on ? "badge_on" : "badge_off", id, who, bd);
     return { ok: true, badges: badges };
+  }
+  if (b.action === "plan") {
+    await plansEnsure(db);
+    var months = Math.max(0, Math.min(24, parseInt(b.months || "0", 10) || 0));
+    var pnow = admNow();
+    var cur = await db.prepare("SELECT until, since FROM plans WHERE user_id = ?").bind(id).first();
+    var psince = cur && Number(cur.since || 0) ? Number(cur.since) : pnow;
+    if (!months) {
+      await db.prepare("INSERT INTO plans (user_id, plan, until, since, src, updated_at) VALUES (?, 'free', 0, ?, 'panel', ?) ON CONFLICT(user_id) DO UPDATE SET plan = 'free', until = 0, src = 'panel', updated_at = excluded.updated_at")
+        .bind(id, psince, pnow).run();
+      await admLog(db, me.id, me.name, "plan_off", id, who, "رجّع مجاني");
+      return { ok: true, plan: "free", until: 0 };
+    }
+    var pbase = cur && Number(cur.until || 0) > pnow ? Number(cur.until) : pnow;
+    var puntil = pbase + months * 30 * 86400;
+    await db.prepare("INSERT INTO plans (user_id, plan, until, since, src, updated_at) VALUES (?, 'plus', ?, ?, 'panel', ?) ON CONFLICT(user_id) DO UPDATE SET plan = 'plus', until = excluded.until, since = excluded.since, src = excluded.src, updated_at = excluded.updated_at")
+      .bind(id, puntil, psince, pnow).run();
+    await admLog(db, me.id, me.name, "plan_on", id, who, months + " شهر · لحد " + admClock(puntil));
+    return { ok: true, plan: "plus", until: puntil };
   }
   if (b.action === "mute") {
     var min = Math.max(0, Math.min(60 * 24 * 365, parseInt(b.minutes || "0", 10) || 0));
@@ -4259,6 +4411,8 @@ var routes = [
   { routePath: "/api/badges", mountPath: "/api", method: "GET", middlewares: [], modules: [badgesGet] },
   { routePath: "/api/verify", mountPath: "/api", method: "GET", middlewares: [], modules: [verifyGet] },
   { routePath: "/api/verify", mountPath: "/api", method: "POST", middlewares: [], modules: [verifyPost] },
+  { routePath: "/api/plan", mountPath: "/api", method: "GET", middlewares: [], modules: [planGet] },
+  { routePath: "/api/plan", mountPath: "/api", method: "POST", middlewares: [], modules: [planPost] },
   { routePath: "/api/announce", mountPath: "/api", method: "GET", middlewares: [], modules: [announceGet] },
   { routePath: "/api", mountPath: "/api", method: "", middlewares: [admGate], modules: [] }
 ];

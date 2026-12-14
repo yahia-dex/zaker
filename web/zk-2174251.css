@@ -874,3 +874,83 @@ body.gate-full{padding-inline-start:0}
 .g2-f>span{color:#4f5856}
 .top .chip.zero .zl{font-size:12.5px;color:#4a5160}
 :root[data-theme="dark"] .acc-k span,:root[data-theme="dark"] .cprk,:root[data-theme="dark"] .aboutlink,:root[data-theme="dark"] .A{color:#a7b0bd}
+
+/* ============================================================
+   الخطط: المجاني وPlus (14 ديسمبر 2026)
+   صفحة #/plans + بطاقة الخطة في صفحة الحساب.
+   نفس اللغة: ورق كريمي، تركواز للفعل، ذهبي لـ Plus. من غير ظلال تقيلة
+   ولا شرايط جانبية ولا إيموجي.
+   ============================================================ */
+.pl{margin:0 18px}
+.pl-term{display:flex;gap:6px;margin:0 0 12px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.pl-term button{flex:1;min-height:44px;border-radius:11px;font:inherit;font-size:13.5px;font-weight:600;color:var(--soft);padding:0 6px;transition:background 160ms var(--ease),color 160ms var(--ease)}
+.pl-term button.on{background:var(--nile);color:#fff}
+:root[data-theme="dark"] .pl-term button.on{background:#2C7670}
+.pl-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 16px 8px;margin:0 0 12px}
+.pl-card.plus{border-color:color-mix(in srgb,var(--gold) 50%,var(--line))}
+.pl-top{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.pl-lab{font-family:"Reem Kufi",Plex,sans-serif;font-size:16px;font-weight:700;letter-spacing:.2px}
+.pl-card.plus .pl-lab{color:var(--gold)}
+.pl-tag{font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--soft)}
+.pl-tag.on{color:var(--nile);border-color:color-mix(in srgb,var(--nile) 40%,transparent);background:color-mix(in srgb,var(--nile) 9%,transparent)}
+.pl-amt{display:flex;align-items:baseline;gap:7px;margin:2px 0 0}
+.pl-amt b{font-family:"Reem Kufi",Plex,sans-serif;font-size:31px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums}
+.pl-amt span{font-size:14px;color:var(--soft)}
+.pl-hint{margin:4px 0 0;font-size:12.5px;color:var(--gold);font-weight:600}
+.pl-card:not(.plus) .pl-hint{color:var(--soft);font-weight:500}
+.pl-sub{margin:10px 0 6px;font-size:13.5px;line-height:1.75;color:var(--soft)}
+.pl-list{list-style:none;margin:0;padding:0}
+.pl-list li{display:flex;gap:9px;align-items:flex-start;padding:5px 0;font-size:14px;line-height:1.65}
+.pl-list svg{flex:none;width:16px;height:16px;margin-top:4px;color:var(--nile);opacity:.9}
+.pl-card.plus .pl-list svg{color:var(--gold)}
+.pl-cta{display:block;width:100%;min-height:50px;margin:4px 0 12px;border-radius:14px;background:var(--gold);color:#201a08;font:inherit;font-size:15.5px;font-weight:700}
+.pl-cta:active{transform:translateY(1px)}
+.pl-b{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:12px;border:1.5px solid var(--nile);color:var(--nile);font:inherit;font-size:14px;font-weight:600;background:transparent}
+.pl-note{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px 16px;margin:0 0 12px}
+.pl-note b{display:block;font-size:15px;margin-bottom:4px}
+.pl-note p{margin:0 0 10px;font-size:13.5px;line-height:1.7;color:var(--soft)}
+.pl-state{border-radius:16px;padding:15px 16px;margin:0 0 12px;border:1px solid var(--line);background:var(--card)}
+.pl-state b{display:block;font-size:15px;margin-bottom:4px}
+.pl-state p{margin:0;font-size:13.5px;line-height:1.75;color:var(--soft)}
+.pl-state.ok{border-color:color-mix(in srgb,var(--gold) 55%,var(--line))}
+.pl-state.ok b{color:var(--gold)}
+.pl-state.wait b{color:var(--nile)}
+.pl-state.no b{color:var(--pen)}
+.pl-state .pl-b{margin-top:11px}
+.pl-mini{margin:8px 0 0!important;font-size:12.5px;color:var(--soft);line-height:1.7}
+.pl-pay{margin:14px 0 0;padding:16px 16px 18px;background:var(--card);border:1px solid var(--line);border-radius:18px}
+.pl-pay h3{margin:0 0 4px;font-family:"Reem Kufi",Plex,sans-serif;font-size:17px}
+.pl-pay>.pl-sub{margin:0 0 12px}
+.pl-rails{display:flex;gap:8px;margin:0 0 12px}
+.pl-rails button{flex:1;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:transparent;font:inherit;font-size:14px;font-weight:600;color:var(--soft)}
+.pl-rails button.on{border-color:var(--nile);color:var(--nile);background:color-mix(in srgb,var(--nile) 8%,transparent)}
+.pl-railbox{padding:13px 14px;border-radius:14px;background:var(--paper2);margin:0 0 14px}
+.pl-rl{margin:0 0 8px;font-size:12.5px;color:var(--soft)}
+.pl-addr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pl-addr b{font-size:16px;font-weight:700;letter-spacing:.3px;font-variant-numeric:tabular-nums}
+.pl-addr.empty b{font-size:13.5px;font-weight:600;color:var(--soft)}
+.pl-demo{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--pen) 12%,transparent);color:var(--pen);border:1px solid color-mix(in srgb,var(--pen) 35%,transparent)}
+.pl-copy{margin-inline-start:auto;min-height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--card);font:inherit;font-size:12.5px;font-weight:600;color:var(--ink)}
+.pl-demo-note{margin:8px 0 0!important;font-size:12.5px;line-height:1.7;color:var(--pen)}
+.pl-form{margin:0}
+.pl-form h3{margin:0 0 8px;font-family:"Reem Kufi",Plex,sans-serif;font-size:16px}
+.pl-form label{display:block;font-size:12.5px;color:var(--soft);margin:10px 0 5px}
+.pl-form input{width:100%;min-height:46px;border:1px solid var(--line);background:var(--paper);border-radius:11px;padding:10px 12px;font:inherit;font-size:15px;color:var(--ink);outline:0}
+.pl-form input:focus{border-color:var(--nile)}
+.pl-form input[dir="ltr"]{text-align:left}
+.pl-err{margin:10px 0 0;font-size:13px;color:var(--pen)}
+.pl-go{display:block;width:100%;min-height:50px;margin:14px 0 0;border-radius:14px;background:var(--nile);color:#fff;font:inherit;font-size:15.5px;font-weight:700}
+.pl-go[disabled]{opacity:.55}
+:root[data-theme="dark"] .pl-go{background:#2C7670}
+/* بطاقة الخطة في صفحة الحساب */
+.acc-plan{margin:0 18px 6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 15px}
+.acc-plan-h{display:flex;align-items:baseline;gap:8px;margin:0 0 4px}
+.acc-plan-h b{font-family:"Reem Kufi",Plex,sans-serif;font-size:16px}
+.acc-plan-h span{font-size:12.5px;color:var(--soft)}
+.acc-plan p{margin:0 0 10px;font-size:13px;line-height:1.7;color:var(--soft)}
+.acc-plan-b{min-height:40px;padding:0 14px;border-radius:11px;border:1.5px solid var(--nile);background:transparent;color:var(--nile);font:inherit;font-size:13.5px;font-weight:600}
+@media (min-width:720px){
+  .pl{max-width:760px;margin:0 auto}
+  .pl-term{max-width:420px;margin-inline:auto;margin-bottom:16px}
+  .pl-card{padding:20px 20px 12px}
+}

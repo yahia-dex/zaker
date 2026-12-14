@@ -31,14 +31,15 @@
     eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>',
     teacher: '<path d="M3 9.5 12 5l9 4.5-9 4.5z"/><path d="M7 12v4.5c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5V12"/>',
-    shield: '<path d="M12 3.5 5 6v5.5c0 4.3 3 7.4 7 9 4-1.6 7-4.7 7-9V6z"/><path d="m9 12 2 2 4-4"/>'
+    shield: '<path d="M12 3.5 5 6v5.5c0 4.3 3 7.4 7 9 4-1.6 7-4.7 7-9V6z"/><path d="m9 12 2 2 4-4"/>',
+    card: '<rect x="3" y="5.5" width="18" height="13" rx="2.6"/><path d="M3 10h18"/><path d="M7 14.5h3"/>'
   };
   function ic(n, c) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"' + (c ? ' class="' + c + '"' : "") + ">" + (P[n] || "") + "</svg>";
   }
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
-  var S = { me: null, route: "", q: "", role: "", rstate: "open", vstate: "pending", thread: "", threadTitle: "", t0: 0 };
+  var S = { me: null, route: "", q: "", role: "", rstate: "open", vstate: "pending", pstate: "pending", thread: "", threadTitle: "", t0: 0 };
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -122,17 +123,18 @@
     { k: "overview", t: "نظرة عامة", i: "grid" },
     { k: "users", t: "المستخدمين", i: "users" },
     { k: "verify", t: "التوثيق", i: "shield" },
+    { k: "plans", t: "الاشتراكات", i: "card" },
     { k: "reports", t: "البلاغات", i: "flag" },
     { k: "badges", t: "الشارات", i: "award" },
     { k: "announce", t: "الإعلانات", i: "mega" },
     { k: "log", t: "سجل التعديلات", i: "log" }
   ];
-  var COUNTS = { reports: 0, verify: 0 };
+  var COUNTS = { reports: 0, verify: 0, plans: 0 };
 
   function paintShell() {
     var m = S.me;
     $("#nav").innerHTML = NAV.map(function (n) {
-      var cv = n.k === "reports" ? COUNTS.reports : n.k === "verify" ? COUNTS.verify : 0;
+      var cv = n.k === "reports" ? COUNTS.reports : n.k === "verify" ? COUNTS.verify : n.k === "plans" ? COUNTS.plans : 0;
       var c = cv ? '<span class="ct">' + cv + "</span>" : "";
       return '<button type="button" data-nav="' + n.k + '">' + ic(n.i) + "<span>" + n.t + "</span>" + c + "</button>";
     }).join("");
@@ -165,6 +167,7 @@
     if (S.route === "overview") return renderOverview(v);
     if (S.route === "users") return renderUsers(v);
     if (S.route === "verify") return renderVerify(v);
+    if (S.route === "plans") return renderPlans(v);
     if (S.route === "reports") return renderReports(v);
     if (S.route === "badges") return renderBadges(v);
     if (S.route === "announce") return renderAnnounce(v);
@@ -183,7 +186,7 @@
   function renderOverview(v) {
     loading(v);
     api("overview").then(function (d) {
-      COUNTS.reports = d.reportsOpen; COUNTS.verify = d.verifyOpen || 0;
+      COUNTS.reports = d.reportsOpen; COUNTS.verify = d.verifyOpen || 0; COUNTS.plans = d.plansOpen || 0;
       paintShell();
       var maxM = 1;
       d.series.forEach(function (s) { if (s.msgs > maxM) maxM = s.msgs; });
@@ -210,6 +213,7 @@
         kpi("chat", "الرسايل", num(d.msgs), "النهاردة " + num(d.msgsToday)) +
         kpi("flag", "بلاغات مفتوحة", num(d.reportsOpen), "محتاجة قرار", d.reportsOpen > 0) +
         kpi("shield", "طلبات توثيق", num(d.verifyOpen || 0), "مستنية قرار", (d.verifyOpen || 0) > 0) +
+        kpi("card", "طلبات Plus", num(d.plansOpen || 0), "مستنية تأكيد التحويل · " + num(d.plus || 0) + " مشترك", (d.plansOpen || 0) > 0) +
         kpi("users", "تفاعل الأسبوع", num(d.activeWeek), "حساب كتب رسالة · " + num(d.groups) + " مجموعة") +
         "</div>" +
         '<div class="two">' +
@@ -285,12 +289,19 @@
         "<dt>الرسايل</dt><dd>" + num(d.msgs) + "</dd>" +
         "<dt>محادثات</dt><dd>" + num(d.threads) + (d.roomMod ? ' · <span class="pill role-mod">مشرف ساحة</span>' : "") + "</dd>" +
         "<dt>أسئلة محلولة</dt><dd>" + num(d.answered) + "</dd>" +
+        "<dt>الخطة</dt><dd>" + (d.plan === "plus" ? '<span class="pill ok">Plus</span> لحد ' + full(d.planUntil) : '<span class="pill">المجاني</span>') + "</dd>" +
         "<dt>بلاغات ضده</dt><dd>" + (d.openReports ? '<span class="pill danger">' + num(d.openReports) + " مفتوح</span>" : "مفيش") + "</dd>" +
         (muted ? "<dt>مكتوم لحد</dt><dd>" + full(d.muted_until) + "</dd>" : "") +
         (d.banned ? '<dt>الحالة</dt><dd><span class="pill danger">محظور</span></dd>' : "") +
         "</dl>" +
         '<div class="sect">الدور</div><div class="acts-grid">' + roleBtns + "</div>" +
         '<div class="sect">الشارات</div><div class="acts-grid">' + badgeBtns + "</div>" +
+        '<div class="sect">الخطة</div><div class="acts-grid">' +
+        '<button class="b ghost sm" data-uplan="1">Plus شهر</button>' +
+        '<button class="b ghost sm" data-uplan="3">Plus 3 شهور</button>' +
+        '<button class="b ghost sm" data-uplan="12">Plus سنة</button>' +
+        '<button class="b ghost sm" data-uplan="0">رجّع مجاني</button>' +
+        "</div>" +
         '<div class="sect">الكتم</div><div class="acts-grid">' +
         '<button class="b ghost sm" data-umute="60">ساعة</button>' +
         '<button class="b ghost sm" data-umute="1440">24 ساعة</button>' +
@@ -367,6 +378,62 @@
       if (why.length < 3) { toast("اكتب سبب الرفض", "bad"); return; }
       dlg.hidden = true;
       api("verify", { id: id, decision: "reject", reason: why }).then(function () { toast("اترفض", "good"); render(); }).catch(function (e) { toast(e.message, "bad"); });
+    };
+  }
+
+  /* ---------- الاشتراكات (14 ديسمبر 2026) ----------
+     الطالب بيحوّل على إنستاباي أو فودافون كاش وبيبعت رقم العملية،
+     والأدمن بيأكد التحويل من هنا فالحساب يبقى Plus. */
+  var PK = { m: "شهري", q: "3 شهور" };
+  var PM = { instapay: "إنستاباي", vodafone: "فودافون كاش" };
+  function renderPlans(v) {
+    loading(v);
+    api("plans?state=" + encodeURIComponent(S.pstate)).then(function (d) {
+      COUNTS.plans = d.pending; paintShell();
+      var chips = [["pending", "مستنية (" + num(d.pending) + ")"], ["all", "الكل"]].map(function (r) {
+        return '<button type="button" data-pstate="' + r[0] + '" aria-pressed="' + (S.pstate === r[0]) + '">' + r[1] + "</button>";
+      }).join("");
+      var cards = d.requests.map(function (r) {
+        var pend = r.state === "pending";
+        var st = pend ? '<span class="pill warn">مستني</span>' : r.state === "approved" ? '<span class="pill ok">اتفعّل</span>' : '<span class="pill danger">اترفض</span>';
+        return '<div class="card"><div class="hd"><h2>' + (r.uname ? '<bdi dir="ltr">@' + esc(r.uname) + "</bdi>" : esc(r.name || "طالب")) + " · " + num(r.amount) + " جنيه</h2><span class=\"sp\"></span>" + st +
+          '<span class="when">' + ago(r.created_at) + "</span></div>" +
+          '<div class="bd pad">' +
+          '<dl class="kv">' +
+          "<dt>الخطة</dt><dd>" + (PK[r.plan] || r.plan) + " · " + num(r.months) + " شهر</dd>" +
+          "<dt>الطريقة</dt><dd>" + (PM[r.method] || r.method || "—") + "</dd>" +
+          "<dt>رقم العملية</dt><dd><bdi dir=\"ltr\">" + esc(r.ref || "—") + "</bdi></dd>" +
+          (r.sender ? "<dt>حوّل من</dt><dd><bdi dir=\"ltr\">" + esc(r.sender) + "</bdi></dd>" : "") +
+          "<dt>الحساب</dt><dd>" + esc(r.name || "") + " · " + esc(r.email || "") + "</dd>" +
+          (r.state !== "pending" && r.decided_at ? "<dt>اتقرر</dt><dd>" + ago(r.decided_at) + (r.reason ? " · " + esc(r.reason) : "") + "</dd>" : "") +
+          "</dl>" +
+          (r.note ? '<div class="body-txt" style="background:var(--paper2);border-radius:10px;padding:10px 12px;margin-top:8px">' + esc(r.note) + "</div>" : "") +
+          (pend ? '<div class="acts-grid" style="margin-top:12px">' +
+            '<button class="b sm" data-pdec="approve" data-id="' + r.id + '">' + ic("check") + "أكّد التحويل وفعّل</button>" +
+            '<button class="b danger sm" data-pdec="reject" data-id="' + r.id + '">' + ic("x") + "رفض</button>" +
+            "</div>" : "") +
+          "</div></div>";
+      }).join("") || '<div class="card"><div class="empty">' + ic("card") + "<div>مفيش طلبات اشتراك هنا.</div></div></div>";
+      v.innerHTML = '<div class="kpis">' +
+        kpi("card", "مستنية تأكيد", num(d.pending), "محتاجة قرار", d.pending > 0) +
+        kpi("users", "مشتركين Plus", num(d.active), "حسابات مفعّلة دلوقتي") +
+        kpi("grid", "آخر 30 يوم", num(d.last30) + " جنيه", "من الطلبات اللي اتفعّلت") +
+        "</div>" +
+        '<div class="card"><div class="chips">' + chips + "</div></div>" + cards;
+    }).catch(function (e) { fail(v, e); });
+  }
+  function planRejectBox(id, name) {
+    var dlg = $("#dlg");
+    $("#dlg-in").innerHTML = "<h3>رفض طلب الاشتراك</h3><p>" + esc(name) + " هيشوف سبب الرفض في صفحة الخطط.</p>" +
+      '<div class="fld"><input id="preason" placeholder="السبب (مثال: التحويل مش موجود بالرقم ده)" autocomplete="off"></div>' +
+      '<div class="acts"><button class="b danger" id="dlg-ok">ارفض</button><button class="b ghost" id="dlg-no">إلغاء</button></div>';
+    dlg.hidden = false;
+    $("#dlg-no").onclick = function () { dlg.hidden = true; };
+    $("#dlg-ok").onclick = function () {
+      var why = (($("#preason") || {}).value || "").trim();
+      if (why.length < 3) { toast("اكتب سبب الرفض", "bad"); return; }
+      dlg.hidden = true;
+      api("plan", { id: id, decision: "reject", reason: why }).then(function () { toast("اترفض", "good"); render(); }).catch(function (e) { toast(e.message, "bad"); });
     };
   }
 
@@ -500,13 +567,32 @@
 
   /* ---------- events ---------- */
   document.addEventListener("click", function (e) {
-    var t = e.target.closest ? e.target.closest("[data-nav],[data-user],[data-report],[data-rid-act],[data-vstate],[data-vdec],[data-urole],[data-ubadge],[data-umute],[data-uban],[data-udelete],[data-unote],[data-ann-toggle],[data-ann-del],[data-rstate],[data-role],[data-close]") : null;
+    var t = e.target.closest ? e.target.closest("[data-nav],[data-user],[data-report],[data-rid-act],[data-vstate],[data-vdec],[data-urole],[data-ubadge],[data-umute],[data-uban],[data-udelete],[data-unote],[data-ann-toggle],[data-ann-del],[data-rstate],[data-role],[data-close],[data-pstate],[data-pdec],[data-uplan]") : null;
     if (!t) return;
 
     if (t.hasAttribute("data-close")) { closeSheet(); return; }
     if (t.hasAttribute("data-nav")) { location.hash = "#/" + t.getAttribute("data-nav"); $("#rail").classList.remove("open"); $("#scrim").hidden = true; return; }
     if (t.hasAttribute("data-rstate")) { S.rstate = t.getAttribute("data-rstate"); render(); return; }
     if (t.hasAttribute("data-vstate")) { S.vstate = t.getAttribute("data-vstate"); render(); return; }
+    if (t.hasAttribute("data-pstate")) { S.pstate = t.getAttribute("data-pstate"); render(); return; }
+    if (t.hasAttribute("data-pdec")) {
+      var pdec = t.getAttribute("data-pdec"), pid = t.getAttribute("data-id");
+      if (pdec === "approve") {
+        confirmBox("تأكيد التحويل", "الحساب هيبقى Plus على طول، والمدة بتتزاد على آخر يوم عنده.", "فعّل").then(function (ok) {
+          if (!ok) return;
+          api("plan", { id: pid, decision: "approve" }).then(function () { toast("اتفعّل", "good"); render(); }).catch(function (er) { toast(er.message, "bad"); });
+        });
+      } else {
+        var pnm = (t.closest(".card") || {}).querySelector ? (t.closest(".card").querySelector("h2") || {}).textContent : "";
+        planRejectBox(pid, pnm || "الحساب");
+      }
+      return;
+    }
+    if (t.hasAttribute("data-uplan")) {
+      var um = parseInt(t.getAttribute("data-uplan"), 10) || 0;
+      userAction({ action: "plan", months: um }, um ? "الحساب بقى Plus " + um + " شهر" : "رجّع مجاني");
+      return;
+    }
     if (t.hasAttribute("data-role")) { S.role = t.getAttribute("data-role"); render(); return; }
     if (t.hasAttribute("data-user")) { openUser(t.getAttribute("data-user")); return; }
     if (t.hasAttribute("data-report")) { location.hash = "#/reports"; return; }
