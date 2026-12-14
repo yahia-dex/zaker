@@ -1417,28 +1417,24 @@
     var qn = 0, qok = 0; for (var qi in S.q) { qn++; if (S.q[qi].ok) qok++; }
     var tn = todayN(), goal = S.goal || 10, left = Math.max(0, goal - tn);
     var goalPct = goal ? Math.min(100, Math.round(tn / goal * 100)) : 0;
-    var last = S.last;
-    var accTxt = qn ? ar(Math.round(qok / qn * 100)) + '٪' : 'لسه';
-    var hero;
+    var last = S.last, resume;
     if (last && qn) {
-      hero = '<div class="hk">متابعة من حيث وقفت</div><div class="ht">' + esc(last.title) + '</div>' +
-        '<button class="btn gold block" id="resume">كمّل الدرس</button>';
+      resume = '<section class="bresume">' + bring(goalPct) + '<div class="btxt"><div class="bk">متابعة من حيث وقفت</div><h2>' + esc(last.title) + '</h2><div class="bs num">' + esc(last.sn) + ' · ' + (left ? 'فاضل ' + ar(left) + ' على هدف النهاردة' : 'خلّصت هدف النهاردة') + '</div></div></section>' +
+        '<button class="btn gold bcta" id="resume">كمّل الدرس</button>';
     } else {
-      hero = '<div class="hk">' + (left ? 'هدف النهاردة ' + ar(goal) + ' أسئلة' : 'هدف النهاردة خلص') + '</div>' +
-        '<div class="ht">ابدأ سؤال دلوقتي</div><button class="btn gold block" id="pick">ابدأ سؤال</button>';
+      resume = '<section class="bresume"><span class="bic">' + IC.lamp + '</span><div class="btxt"><div class="bk">أول خطوة</div><h2>ابدأ أول سؤال</h2><div class="bs num">هدفك النهاردة ' + ar(goal) + ' أسئلة بس</div></div></section>' +
+        '<button class="btn gold bcta" id="pick">اختار المادة</button>';
     }
-    var status = '<div class="hstat">' +
-      '<span><b class="num">' + ar(tn) + '/' + ar(goal) + '</b>النهاردة</span>' +
-      '<span><b class="num">' + accTxt + '</b>نسبة الصح</span>' +
-      '<span><b class="num">' + ar(streak()) + '</b>يوم متتالي</span></div>' +
-      '<div class="hgoal" aria-hidden="true"><i style="width:' + goalPct + '%"></i></div>';
-    var zika = '<a class="hzika" href="#/chat/zika"><span class="hz-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12.5c0 3.6-3.6 6.5-8 6.5a9.6 9.6 0 0 1-2.6-.35L5 20.5l1-3.1A6.6 6.6 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z"></path></svg></span>' +
-      '<span class="hz-t"><b>زيكا</b><small>مساعدك في المنهج · اسأل عن أي درس أو سؤال</small></span><span class="hz-c">' + IC.fwd + '</span></a>';
+    var stats = '<div class="bstat3"><div><b class="num">' + ar(tn) + '</b><small>سؤال النهاردة</small></div><div><b class="num">' + (qn ? ar(Math.round(qok / qn * 100)) + '٪' : 'لسه') + '</b><small>نسبة الصح</small></div><div><b class="num">' + ar(streak()) + '</b><small>يوم متتالي</small></div></div>';
     var hint = S.track ? '' : '<button class="tracklink" id="picktrack"><span class="tl-i">' + IC.books + '</span><span class="tl-t"><b>اختار شعبتك</b><small>عشان نعرض لك موادك الأساسية بس</small></span><span class="tl-c">' + IC.fwd + '</span></button>';
     var subs = S.track ? coreList() : SUBJECTS.slice(0, 6);
     var grid = subs.map(function (s) { return '<button class="bsub-i" data-s="' + s.n + '"><span class="bsub-h"><b>' + esc(s.n) + '</b><span class="bsub-pc num"></span></span><span class="bsub-ct" id="mt-' + s.n + '"><span class="cnt num">…</span><span class="dn num" hidden></span></span><span class="pb"><i></i></span></button>'; }).join('');
-    render(topbar() + '<div class="hello"><h1>' + g + (S.name ? '، ' + esc(S.name) : '') + '</h1><small>' + daysFull[d.getDay()] + ' ' + ar(d.getDate()) + ' ' + months[d.getMonth()] + '</small></div>' +
-      '<div class="hstart">' + hero + status + '</div>' + zika + hint +
+    render(topbar() + '<div class="hello"><h1>' + g + (S.name ? '، ' + esc(S.name) : '') + '</h1><small>' + daysFull[d.getDay()] + ' ' + ar(d.getDate()) + ' ' + months[d.getMonth()] + '</small></div>' + '<div class="bhero"><div class="bcol">' + resume + '</div>' + stats + '</div>' + hint +
+      '<div class="sec"><h3>الأدوات</h3><a href="#/tools">الكل</a></div><div class="trow">' +
+      '<button class="tbtn" data-go="#/focus"><span style="color:#0e7c74">' + FI.focus + '</span>تركيز</button>' +
+      '<button class="tbtn" data-go="#/notebook"><span style="color:#0e7c74">' + FI.book + '</span>الغلطات</button>' +
+      '<button class="tbtn" data-go="#/exam"><span style="color:#0e7c74">' + FI.exam + '</span>امتحان</button>' +
+      '<button class="tbtn" data-go="#/plan"><span style="color:#0e7c74">' + FI.cal + '</span>خطتي</button></div>' +
       '<div class="sec"><h3>موادك' + (S.track ? ' · ' + trackName() : '') + '</h3><a href="#/subjects">كل المواد</a></div><div class="bsub">' + grid + '</div>', { tab: 'home', still: true });
     if ($('#resume')) $('#resume').onclick = function () { openNodeByKey(last.sn, last.key); };
     if ($('#pick')) $('#pick').onclick = function () { go('#/subjects'); };

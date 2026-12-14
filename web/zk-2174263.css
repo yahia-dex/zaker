@@ -908,20 +908,3 @@ body.gate-full{padding-inline-start:0}
   .nav .nvme .nvt{display:none}
 }
 
-/* home: one action + one status line, no boxed stat trio */
-.hstart{margin:2px 0 12px;padding:16px 16px 14px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
-.hstart .hk{font-size:12.5px;color:var(--soft)}
-.hstart .ht{font-family:"Reem Kufi",Plex,sans-serif;font-size:20px;font-weight:700;margin:2px 0 12px;color:var(--ink);line-height:1.5}
-.hstat{display:flex;gap:10px;justify-content:space-between;margin-top:14px}
-.hstat span{font-size:11.5px;color:var(--soft);line-height:1.7}
-.hstat b{display:block;font-size:17px;color:var(--ink);font-family:"Reem Kufi",Plex,sans-serif;font-weight:700}
-.hgoal{height:5px;border-radius:99px;background:color-mix(in srgb,var(--nile) 13%,transparent);overflow:hidden;margin-top:8px}
-.hgoal i{display:block;height:100%;border-radius:99px;background:var(--nile)}
-.hzika{display:flex;align-items:center;gap:11px;padding:11px 13px;border-radius:16px;background:var(--card);border:1px solid var(--line);text-decoration:none;color:inherit;margin:0 0 10px}
-.hzika .hz-i{width:32px;height:32px;border-radius:11px;display:grid;place-items:center;color:var(--nile);background:color-mix(in srgb,var(--nile) 10%,transparent);flex:0 0 auto}
-.hzika .hz-i svg{width:17px;height:17px}
-.hzika .hz-t{display:flex;flex-direction:column;min-width:0;line-height:1.35}
-.hzika .hz-t b{font-size:13.5px;font-weight:600;color:var(--ink)}
-.hzika .hz-t small{font-size:11.5px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hzika .hz-c{margin-inline-start:auto;color:var(--soft);display:flex}
-.hzika .hz-c svg{width:16px;height:16px}
