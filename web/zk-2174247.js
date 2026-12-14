@@ -201,6 +201,7 @@
 
   /* ---------- icons ---------- */
   var IC = {
+    fwd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
     img: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.6"/><circle cx="8.8" cy="10.2" r="1.6"/><path d="M3.6 17.4 9 12.2l3.9 3.5 3-2.6 4.5 4.3"/></svg>',
     sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg>',
     moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',
@@ -846,7 +847,7 @@
     st = st || progStats();
     var answered = st.answered || 0, correct = st.correct || 0, acc = answered ? Math.round(100 * correct / answered) : 0;
     var k = $('#kpis');
-    if (k) k.innerHTML = accKpi(answered, 'أسئلة محلولة') + accKpi(answered ? acc + '٪' : '·', 'نسبة الصح') +
+    if (k) k.innerHTML = accKpi(answered, 'أسئلة محلولة') + accKpi(answered ? acc + '٪' : 'لسه', 'نسبة الصح') +
       accKpi(st.streak || 0, 'أيام متتالية') + accKpi(st.days || 0, 'أيام مذاكرة');
     var nx = $('#nx');
     if (nx) {
@@ -1413,7 +1414,7 @@
     var hint = S.track ? '' : '<button class="tracklink" id="picktrack"><span class="tl-i">' + IC.books + '</span><span class="tl-t"><b>اختار شعبتك</b><small>عشان نعرض لك موادك الأساسية بس</small></span><span class="tl-c">' + IC.back + '</span></button>';
     var subs = S.track ? coreList() : SUBJECTS.slice(0, 6);
     var grid = subs.map(function (s) { return '<button class="bsub-i" data-s="' + s.n + '"><span class="bsub-h"><b>' + esc(s.n) + '</b><span class="bsub-pc num"></span></span><span class="bsub-ct" id="mt-' + s.n + '"><span class="cnt num">…</span><span class="dn num" hidden></span></span><span class="pb"><i></i></span></button>'; }).join('');
-    render(topbar(1) + '<div class="hello"><h1>' + g + (S.name ? '، ' + esc(S.name) : '') + '</h1><small>' + daysFull[d.getDay()] + ' ' + ar(d.getDate()) + ' ' + months[d.getMonth()] + '</small></div>' + '<div class="bhero"><div class="bcol">' + resume + '</div>' + stats + '</div>' + hint +
+    render(topbar() + '<div class="hello"><h1>' + g + (S.name ? '، ' + esc(S.name) : '') + '</h1><small>' + daysFull[d.getDay()] + ' ' + ar(d.getDate()) + ' ' + months[d.getMonth()] + '</small></div>' + '<div class="bhero"><div class="bcol">' + resume + '</div>' + stats + '</div>' + hint +
       '<div class="sec"><h3>الأدوات</h3><a href="#/tools">الكل</a></div><div class="trow">' +
       '<button class="tbtn" data-go="#/focus"><span style="color:#0e7c74">' + FI.focus + '</span>تركيز</button>' +
       '<button class="tbtn" data-go="#/notebook"><span style="color:#0e7c74">' + FI.book + '</span>الغلطات</button>' +
@@ -1486,7 +1487,7 @@
       var list = g.list.map(function (n) { return SUBJECTS.filter(function (x) { return x.n === n; })[0]; }).filter(Boolean);
       if (!list.length) return;
       h += '<div class="btrackhead"><h2>' + g.n + '</h2>' + (g.mine.indexOf(S.track) >= 0 ? '<span class="btag">شعبتك</span>' : '') + '</div><div class="brows">' +
-        list.map(function (s) { return '<button class="brow" data-s="' + s.n + '"><span class="n ic">' + gl(s.g) + '</span><span class="b"><b>' + esc(s.n) + '</b><small class="num" id="mt-' + s.n + '"><span class="cnt num">…</span><span class="dn num" hidden></span><span class="pc num" hidden></span></small></span><span class="hg">' + IC.back + '</span></button>'; }).join('') + '</div>';
+        list.map(function (s) { return '<button class="brow" data-s="' + s.n + '"><span class="n ic">' + gl(s.g) + '</span><span class="b"><b>' + esc(s.n) + '</b><small class="num" id="mt-' + s.n + '"><span class="cnt num">…</span><span class="dn num" hidden></span><span class="pc num" hidden></span></small></span><span class="hg">' + IC.fwd + '</span></button>'; }).join('') + '</div>';
     });
     render(topbar() + '<div class="hello"><h1>المواد</h1><small>اختار المادة وبعدها الدرس</small></div>' + h, { tab: 'subjects' });
     $$('.brow').forEach(function (b) { b.onclick = function () { go('#/s/' + enc(b.dataset.s)); }; });
@@ -1984,7 +1985,7 @@
     var any = false;
     SUBJECTS.forEach(function (s) {
       if (!by[s.n]) return; any = true;
-      h += '<button class="hcard" data-sn="' + esc(s.n) + '"><span class="hi" style="background:' + s.c + '">' + ar(by[s.n]) + '</span><span class="hx"><b>' + esc(s.n) + '</b><small>' + ar(by[s.n]) + ' سؤال غلطت فيهم</small></span><span class="hg">' + IC.back + '</span></button>';
+      h += '<button class="hcard" data-sn="' + esc(s.n) + '"><span class="hi" style="background:' + s.c + '">' + ar(by[s.n]) + '</span><span class="hx"><b>' + esc(s.n) + '</b><small>' + ar(by[s.n]) + ' سؤال غلطت فيهم</small></span><span class="hg">' + IC.fwd + '</span></button>';
     });
     if (!any) h += '<div class="empty">مفيش غلطات متسجلة. حل أسئلة الأول.</div>';
     render(h, { tab: 'tools' }); bindHead(app);
@@ -2019,7 +2020,7 @@
   }
   function vExamPick() {
     var h = head('امتحان تجريبي', '#/tools') + '<div class="lead">امتحان بوقت من أسئلة الامتحانات الحقيقية. اختار المادة.</div>';
-    SUBJECTS.forEach(function (s) { h += '<button class="hcard" data-sn="' + esc(s.n) + '"><span class="hi" style="background:' + s.c + '">' + gl(s.g).replace('<svg', '<svg width="22" height="22"') + '</span><span class="hx"><b>' + esc(s.n) + '</b><small>25 سؤال · 37 دقيقة</small></span><span class="hg">' + IC.back + '</span></button>'; });
+    SUBJECTS.forEach(function (s) { h += '<button class="hcard" data-sn="' + esc(s.n) + '"><span class="hi" style="background:' + s.c + '">' + gl(s.g).replace('<svg', '<svg width="22" height="22"') + '</span><span class="hx"><b>' + esc(s.n) + '</b><small>25 سؤال · 37 دقيقة</small></span><span class="hg">' + IC.fwd + '</span></button>'; });
     render(h, { tab: 'tools' }); bindHead(app);
     $$('.hcard').forEach(function (b) { b.onclick = function () { buildExam(b.dataset.sn); }; });
   }
@@ -2412,9 +2413,9 @@
       var mk = left === 0 ? 'done' : (todayT.length - left ? 'some' : (daysLeft() < 20 && pend.length / daysLeft() > 2 ? 'late' : 'start'));
       var h = '<div class="big"><div class="kpi"><b class="num">' + ar(daysLeft()) + '</b><small>يوم للامتحان</small></div><div class="kpi"><b class="num">' + ar(pend.length) + '</b><small>درس فاضل</small></div><div class="kpi"><b class="num">' + ar(todayT.length - left) + '/' + ar(todayT.length) + '</b><small>مهام النهاردة</small></div></div>' + motLine(mk);
       h += '<div class="sec"><h3>مهام النهاردة</h3><span style="font-size:13px;color:var(--soft)">' + esc(P.exam) + '</span></div>';
-      if (todayT.length) { h += '<div class="pad">' + todayT.map(function (t, i) { var s = sub(t.sn); return '<button class="hcard' + (t.done ? ' dn' : '') + '" data-sn="' + esc(t.sn) + '" data-k="' + esc(t.key) + '"><span class="hi" style="background:' + (t.done ? '#2b7a58' : s.c) + '">' + (t.done ? IC.check.replace('<svg', '<svg width="20" height="20"') : ar(i + 1)) + '</span><span class="hx"><b>' + esc(t.title) + '</b><small>' + esc(t.sn) + '</small></span><span class="hg">' + IC.back + '</span></button>'; }).join('') + '</div>'; }
+      if (todayT.length) { h += '<div class="pad">' + todayT.map(function (t, i) { var s = sub(t.sn); return '<button class="hcard' + (t.done ? ' dn' : '') + '" data-sn="' + esc(t.sn) + '" data-k="' + esc(t.key) + '"><span class="hi" style="background:' + (t.done ? '#2b7a58' : s.c) + '">' + (t.done ? IC.check.replace('<svg', '<svg width="20" height="20"') : ar(i + 1)) + '</span><span class="hx"><b>' + esc(t.title) + '</b><small>' + esc(t.sn) + '</small></span><span class="hg">' + IC.fwd + '</span></button>'; }).join('') + '</div>'; }
       else h += '<div class="pad"><div class="empty">مفيش مهام. كل الدروس اللي اخترتها خلصت.</div></div>';
-      if (due) h += '<div class="sec"><h3>مراجعة</h3></div><div class="pad"><button class="hcard" data-go="#/night"><span class="hi" style="background:#d2452f">' + FI.moon + '</span><span class="hx"><b>راجع ' + ar(due) + ' سؤال غلطت فيهم</b><small>' + esc(mot('wrong')) + '</small></span><span class="hg">' + IC.back + '</span></button></div>';
+      if (due) h += '<div class="sec"><h3>مراجعة</h3></div><div class="pad"><button class="hcard" data-go="#/night"><span class="hi" style="background:#d2452f">' + FI.moon + '</span><span class="hx"><b>راجع ' + ar(due) + ' سؤال غلطت فيهم</b><small>' + esc(mot('wrong')) + '</small></span><span class="hg">' + IC.fwd + '</span></button></div>';
       h += '<div class="sec"><h3>مستواك في كل مادة</h3></div><div class="pad">' + P.subs.map(function (sn) { var a = subAcc(sn), L = levelOf(a); return '<div class="lvr"><b>' + esc(sn) + '</b><span class="lvt" style="background:' + L.c + '">' + L.t + '</span><small>' + (a.n ? ar(a.acc) + '٪ دقة من ' + ar(a.n) + ' إجابة' : 'ابدأ أي درس') + '</small></div>'; }).join('') + '</div>';
       h += '<div class="pad" style="margin-top:16px"><button class="btn ghost block" data-go="#/growth">أنا بتحسن؟ قبل وبعد</button></div><div class="pad" style="margin-top:10px"><button class="btn ghost block" id="pedit">عدّل الخطة</button></div>';
       $('#pl').innerHTML = h; bindHead(app); bindTools($('#pl'));
@@ -3102,7 +3103,7 @@
   function vQuickPick() {
     var h = head('اختبار سريع', '#/tools') + '<div class="lead">١٠ أسئلة في ٥ دقايق، ٣٠ ثانية للسؤال. الأسئلة بتتجمّع من أضعف دروسك. اختار المادة.</div>';
     SUBJECTS.forEach(function (s) {
-      h += '<button class="hcard" data-sn="' + esc(s.n) + '"><span class="hi" style="background:' + s.c + '">' + gl(s.g).replace('<svg', '<svg width="22" height="22"') + '</span><span class="hx"><b>' + esc(s.n) + '</b><small>١٠ أسئلة · ٥ دقايق</small></span><span class="hg">' + IC.back + '</span></button>';
+      h += '<button class="hcard" data-sn="' + esc(s.n) + '"><span class="hi" style="background:' + s.c + '">' + gl(s.g).replace('<svg', '<svg width="22" height="22"') + '</span><span class="hx"><b>' + esc(s.n) + '</b><small>١٠ أسئلة · ٥ دقايق</small></span><span class="hg">' + IC.fwd + '</span></button>';
     });
     render(h, { tab: 'tools' }); bindHead(app);
     $$('.hcard').forEach(function (b) { b.onclick = function () { buildQuick(b.dataset.sn); }; });
@@ -3130,7 +3131,7 @@
     if (!list.length) h += '<div class="empty">لسه محلتش سؤالين في أي درس. ابدأ بـ«اختبار سريع» أو من بنك الأسئلة، وهنا هتلاقي أضعف الدروس.</div>';
     else list.slice(0, 15).forEach(function (a) {
       var pct = Math.round(100 * a.ok / a.n);
-      h += '<button class="hcard" data-sn="' + esc(a.sn) + '" data-k="' + esc(a.k) + '"><span class="hi" style="background:' + sub(a.sn).c + '">' + ar(pct) + '٪</span><span class="hx"><b>' + esc(titleOf(a.sn, a.k)) + '</b><small>' + esc(a.sn) + ' · ' + ar(a.ok) + ' صح من ' + ar(a.n) + '</small></span><span class="hg">' + IC.back + '</span></button>';
+      h += '<button class="hcard" data-sn="' + esc(a.sn) + '" data-k="' + esc(a.k) + '"><span class="hi" style="background:' + sub(a.sn).c + '">' + ar(pct) + '٪</span><span class="hx"><b>' + esc(titleOf(a.sn, a.k)) + '</b><small>' + esc(a.sn) + ' · ' + ar(a.ok) + ' صح من ' + ar(a.n) + '</small></span><span class="hg">' + IC.fwd + '</span></button>';
     });
     render(h, { tab: 'tools' }); bindHead(app);
     $$('.hcard').forEach(function (b) { b.onclick = function () { go('#/train/' + encodeURIComponent(b.dataset.sn) + '/' + encodeURIComponent(b.dataset.k)); }; });
