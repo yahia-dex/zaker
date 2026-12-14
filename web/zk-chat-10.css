@@ -544,3 +544,21 @@
 .cz-mmore:hover{background:color-mix(in srgb,var(--nile) 10%,var(--paper));color:var(--nile)}
 [data-theme="dark"] .cz-mmore{background:color-mix(in srgb,#22302E 90%,transparent)}
 [data-theme="dark"] .cz-mmore:hover{background:color-mix(in srgb,var(--gold) 18%,#22302E);color:#FBF3E6}
+
+/* ---------- طلبات المحادثة ---------- */
+.cz-seg{display:flex;gap:6px;padding:4px var(--gutter,18px) 8px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.cz-seg button{flex:1;height:38px;border:0;background:none;font:inherit;font-weight:600;font-size:13.5px;color:var(--soft);
+  border-radius:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.cz-seg button.on{color:var(--nile);background:color-mix(in srgb,var(--nile) 9%,transparent)}
+.cz-segn{font-style:normal;font-size:11px;font-weight:700;color:#fff;background:var(--nile);border-radius:999px;padding:1px 6px;line-height:1.5}
+.cz-rqt{font-size:10.5px;font-weight:700;color:#8a6212;background:color-mix(in srgb,var(--gold) 18%,transparent);border-radius:7px;padding:1px 7px}
+.cz-reqbar{display:flex;flex-direction:column;gap:6px;margin:10px var(--gutter,18px) 0;padding:12px 14px;border-radius:14px;
+  background:color-mix(in srgb,var(--gold) 10%,var(--card));border:1px solid color-mix(in srgb,var(--gold) 34%,var(--line))}
+.cz-reqbar b{font-size:14px;color:var(--ink)}
+.cz-reqbar span{font-size:12.5px;color:var(--soft);line-height:1.7}
+.cz-reqbar .a{display:flex;gap:8px;margin-top:2px}
+.cz-reqbar .a button{flex:1;height:38px;border-radius:11px;border:1px solid transparent;font:inherit;font-weight:700;font-size:13px;cursor:pointer}
+.cz-reqbar .a .go{background:var(--nile);color:#fff}
+.cz-reqbar .a .cancel{background:transparent;border-color:color-mix(in srgb,var(--line) 90%,transparent);color:var(--ink)}
+[data-theme="dark"] .cz-reqbar{background:color-mix(in srgb,var(--gold) 14%,#1b2523);border-color:color-mix(in srgb,var(--gold) 30%,#2a3634)}
+[data-theme="dark"] .cz-reqbar b{color:#F3E3BF}

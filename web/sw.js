@@ -1,5 +1,5 @@
 // Cache worker: instant repeat loads. Versioned assets and fonts are cache-first; lessons/questions and pages revalidate in the background; accounts and AI calls always hit the network.
-var V = 'mh-1797314000';
+var V = 'mh-1797314200';
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== V; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); }));

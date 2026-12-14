@@ -182,9 +182,44 @@
   function openList() {
     S.cur = ''; S.msgs = []; S.thread = null;
     mount('<div class="cz-top"><h1>الشات</h1><button class="cz-ico" id="cznew" aria-label="محادثة جديدة">' + IC.plus + '</button></div>' +
+      '<div class="cz-seg" id="czseg"></div>' +
       '<div id="czlist" class="cz-body"><div class="cz-empty">بنحمّل المحادثات…</div></div>');
     $('#cznew').onclick = sheetNew;
-    loadList().then(function () { startPoll(); });
+    if (!S.seg) S.seg = 'in';
+    drawSeg();
+    loadList().then(function () { startPoll(); loadReq(true); });
+  }
+  function drawSeg() {
+    var s = $('#czseg'); if (!s) return;
+    s.innerHTML = '<button type="button" class="' + (S.seg === 'req' ? '' : 'on') + '" data-seg="in">الرسايل</button>' +
+      '<button type="button" class="' + (S.seg === 'req' ? 'on' : '') + '" data-seg="req">الطلبات' + (S.reqCount ? '<i class="cz-segn">' + S.reqCount + '</i>' : '') + '</button>';
+    $$('[data-seg]', s).forEach(function (b) {
+      b.onclick = function () {
+        S.seg = b.dataset.seg;
+        drawSeg();
+        if (S.seg === 'req') loadReq(false); else loadList();
+      };
+    });
+  }
+  function loadReq(silent) {
+    return getJSON('/api/chat/requests').then(function (d) {
+      S.reqs = (d && d.reqs) || [];
+      S.reqCount = S.reqs.length;
+      if (silent) { drawSeg(); return; }
+      drawSeg();
+      var l = $('#czlist'); if (!l) return;
+      if (!S.reqs.length) {
+        l.innerHTML = '<div class="cz-empty"><b>مفيش طلبات</b>أي حد مش بتتابعه وبيبعتلك أول مرة، رسالته تيجي هنا بدل الإنبوكس. تقدر تقبلها أو تحذفها.</div>';
+        return;
+      }
+      l.innerHTML = '<ul class="cz-list">' + S.reqs.map(function (r) {
+        return '<li><button class="cz-row" data-req="' + esc(r.id) + '">' + avBox(r.from.h || '', r.from.av || 0, r.from.h || r.from.name, '') +
+          '<span class="m"><b' + (r.from.h ? ' dir="ltr"' : '') + '>' + esc(r.from.h ? '@' + r.from.h : r.from.name) + '</b>' +
+          '<span>' + esc(plain(r.last) || 'طلب محادثة') + '</span></span>' +
+          '<span class="r">' + (r.at ? '<time>' + esc(timeOf(r.at)) + '</time>' : '') + '<span class="cz-rqt">طلب</span></span></button></li>';
+      }).join('') + '</ul>';
+      $$('[data-req]', l).forEach(function (b) { b.onclick = function () { location.hash = '#/chat/t/' + b.dataset.req; }; });
+    }).catch(function () {});
   }
   var listTries = 0;
   function loadList() {
@@ -203,6 +238,7 @@
     });
   }
   function drawList() {
+    if (S.seg === 'req') return;
     var l = $('#czlist'); if (!l) return;
     var rows = S.threads.map(function (t) {
       var un = S.unread[t.id] || 0;
@@ -435,6 +471,35 @@
   }
 
   /* ---------- thread ---------- */
+  function drawReqBar() {
+    var old = document.getElementById('czreq'); if (old) old.remove();
+    var t = S.thread, ta = $('#czin');
+    if (ta) { ta.disabled = false; ta.placeholder = 'اكتب رسالة…'; }
+    if (!t || !t.reqTo) return;
+    var mine = S.me && t.reqTo === S.me.id;
+    var el = document.createElement('div');
+    el.id = 'czreq';
+    el.className = 'cz-reqbar';
+    if (mine) {
+      el.innerHTML = '<b>طلب محادثة</b><span>لو قبلت، المحادثة هتتفتح وتفضل مفتوحة. لو حذفت، الطلب هيختفي.</span>' +
+        '<div class="a"><button type="button" class="go" id="reqok">قبول</button><button type="button" class="cancel" id="reqno">حذف الطلب</button></div>';
+    } else {
+      el.innerHTML = '<b>الطلب مستني قبول</b><span>رسايلك هتوصل له أول ما يقبل المحادثة.</span>';
+    }
+    var th = document.getElementById('czthread');
+    if (th) th.insertBefore(el, th.firstChild);
+    else { var top = document.getElementById('czgtop'); if (top && top.parentNode) top.parentNode.insertBefore(el, top.nextSibling); }
+    if (mine && ta) { ta.disabled = true; ta.placeholder = 'اقبل الطلب الأول عشان ترد'; }
+    if ($('#reqok')) $('#reqok').onclick = function () {
+      postJSON('/api/chat/req', { thread: S.cur, act: 'accept' }).then(function (r) {
+        if (r && r.ok) { S.thread.reqTo = ''; drawReqBar(); toast('اتقبلت، المحادثة اتفتحت.'); }
+        else toast((r && r.message) || 'معرفتش أقبل.');
+      });
+    };
+    if ($('#reqno')) $('#reqno').onclick = function () {
+      postJSON('/api/chat/req', { thread: S.cur, act: 'decline' }).then(function () { toast('الطلب اتشال.'); location.hash = '#/chat'; });
+    };
+  }
   function openThread(id) {
     S.cur = id; S.msgs = []; S.members = []; S.thread = null;
     mount('<div class="cz-gtop" id="czgtop"><div class="cz-gbar">' +
@@ -464,6 +529,7 @@
         return;
       }
       S.thread = d.thread; S.members = d.members || []; S.msgs = d.msgs || [];
+      drawReqBar();
       if (!S.me) S.me = { id: d.me };
       if (!S.username && d.myName) S.username = d.myName;
       S.lastId = Math.max(S.lastId, (S.msgs.length ? S.msgs[S.msgs.length - 1].id : 0));
@@ -971,7 +1037,7 @@
           } else if (!tid) fresh++;
         });
         if (fresh && tid) { drawThread(true); markRead(); }
-        if (fresh && !tid) { loadList(); }
+        if (fresh && !tid) { loadList(); loadReq(S.seg !== 'req'); }
         setTimeout(loop, 60);
       }).catch(function () { setTimeout(function () { if (gen === pollGen) loop(); }, 3000); });
     })();
