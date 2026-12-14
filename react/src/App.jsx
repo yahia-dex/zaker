@@ -14,6 +14,7 @@ import Account from './pages/Account'
 import About from './pages/About'
 import { useTheme, useSession } from './lib/store'
 import { Icon } from './components/icons'
+import LiveNav from './components/LiveNav'
 
 const tabs = [
   { to: '/', label: 'الرئيسية', icon: 'home' },
@@ -137,7 +138,7 @@ export default function App() {
           </motion.div>
         </AnimatePresence>
       </main>
-      <BottomBar />
+      <LiveNav />
     </div>
   )
 }
