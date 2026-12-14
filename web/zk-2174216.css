@@ -771,3 +771,17 @@ body.gate-full{padding-inline-start:0}
   .nvd .nvme .nvt small{display:block;font-size:11.5px;color:var(--soft);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .nvd .nvr{display:none}
 }
+
+/* ---------- the rail stays on the right in Arabic ----------
+   zk-chat-10.css carries a desktop block (body{padding-left:104px},
+   .nav{left:0;width:104px}) that flips the rail to the left. In RTL the rail
+   belongs on the right, so those declarations are answered here and the rail
+   keeps its own width and rhythm; the chat column still centres itself in
+   whatever the rail leaves. */
+@media (min-width:1024px){
+  html body,html body:has(.cz.is-thread){padding-left:0;padding-right:var(--railw);padding-inline-start:var(--railw)}
+  html body .nav{left:auto;right:0;width:var(--railw);align-items:stretch;padding:32px 16px 20px;
+    border-inline-end:0;border-inline-start:1px solid var(--line);box-shadow:none;
+    background:color-mix(in srgb,var(--paper2) 45%,var(--paper))}
+  html body .nav .nv{padding:0}
+}

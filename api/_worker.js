@@ -1680,7 +1680,7 @@ __name(chatPost, "chatPost");
 
 // _middleware.js
 var CACHED = /^\/api\/(lessons|questions|mixed|pastcounts|subjcounts)$/;
-var CACHE_V = "v228";
+var CACHE_V = "v229";
 async function onRequest(ctx) {
   const req = ctx.request, u = new URL(req.url);
   if (req.method !== "GET" || !CACHED.test(u.pathname))
@@ -1829,7 +1829,7 @@ async function chatEnsure(db) {
 var CHAT_ROOM = "c-room";
 var CHAT_ROOM_TITLE = "ساحة ذاكر";
 var CHAT_ROOM_OWNER = "test";
-var CHAT_ROOM_QA = ["nour_phy"];
+var CHAT_ROOM_QA = [];
 var CHAT_ROOM_WELCOME = "أهلاً بيك في ساحة ذاكر. المكان العام لكل طلبة المنصة: اسأل، جاوب، وشارك مذاكرة. اكتب «زيكا» في آخر رسالتك وهو يرد عليك.\u200F";
 var CHAT_ROOM_RULES = "قوانين الساحة: احترام متبادل، ممنوع السب، وممنوع أي كلام مش دراسي. لو حد ضايقك، بلّغ عن رسالته أو احظره.\u200F";
 async function chatRoomBoot(db) {
@@ -1837,10 +1837,24 @@ async function chatRoomBoot(db) {
   var ins = await db.prepare("INSERT OR IGNORE INTO chat_threads (id, kind, title, dm_key, created_by, created_at, last_at, last_text, last_user) VALUES (?, 'room', ?, '', 'system', ?, 0, '', '')").bind(CHAT_ROOM, CHAT_ROOM_TITLE, now).run();
   var mod = await db.prepare("SELECT user_id FROM unames WHERE uname = ?").bind(CHAT_ROOM_OWNER).first();
   if (mod) await db.prepare("INSERT OR IGNORE INTO chat_room_mods (user_id, added_at, added_by) VALUES (?, ?, 'system')").bind(mod.user_id, now).run();
+  var qaIds = [];
   for (var qi = 0; qi < CHAT_ROOM_QA.length; qi++) {
     var qm = await db.prepare("SELECT user_id FROM unames WHERE uname = ?").bind(CHAT_ROOM_QA[qi]).first();
-    if (qm) await db.prepare("INSERT OR IGNORE INTO chat_room_mods (user_id, added_at, added_by) VALUES (?, ?, 'qa')").bind(qm.user_id, now).run();
+    if (qm) {
+      qaIds.push(qm.user_id);
+      await db.prepare("INSERT OR IGNORE INTO chat_room_mods (user_id, added_at, added_by) VALUES (?, ?, 'qa')").bind(qm.user_id, now).run();
+    }
   }
+  // keep qa-granted mods in sync with the list, so taking a name out demotes it
+  try {
+    var qaCur = await db.prepare("SELECT user_id FROM chat_room_mods WHERE added_by = 'qa'").all();
+    var qaRows = (qaCur && qaCur.results) || [];
+    for (var qj = 0; qj < qaRows.length; qj++) {
+      if (qaIds.indexOf(qaRows[qj].user_id) < 0) {
+        await db.prepare("DELETE FROM chat_room_mods WHERE user_id = ?").bind(qaRows[qj].user_id).run();
+      }
+    }
+  } catch (e) {}
   if (!(ins && ins.meta && ins.meta.changes)) return;
   await db.prepare("INSERT INTO chat_msgs (thread_id, user_id, body, kind, file_id, created_at) VALUES (?, 'zika', ?, 'ai', NULL, ?)").bind(CHAT_ROOM, CHAT_ROOM_WELCOME, now).run();
   await chatSys(db, CHAT_ROOM, CHAT_ROOM_RULES);
