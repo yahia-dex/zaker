@@ -19,10 +19,12 @@
 
   var ZK_BADGE = '/zika/head-128.webp';
   var ZK_POSE = '/zika/pose-192.webp';
+  var ZK_ST = { idle: 'pose-idle', think: 'pose-think', answer: 'pose-answer', happy: 'pose-happy', idea: 'pose-idea' };
+  function zkPose(st, size) { return '/zika/' + (ZK_ST[st] || ZK_ST.idle) + '-' + (size || 192) + '.webp'; }
   var S = {
     me: null, code: '', username: '', threads: [], unread: {}, blocked: [],
     cur: '', msgs: [], lastId: 0, members: [], thread: null,
-    zika: [], zikaBusy: 0, pending: null, sending: 0
+    zika: [], zikaBusy: 0, zikaState: 'idle', pending: null, sending: 0
   };
   var pollGen = 0, renderLock = 0;
 
@@ -680,7 +682,7 @@
     }).join('') + '</div>';
     var onlyIntro = S.zika.length <= 1;
     if (onlyIntro) {
-      html += '<div class="cz-hero"><img src="' + ZK_POSE + '" alt="زيكا" width="132" height="158">' +
+      html += '<div class="cz-hero"><img id="czzpose" class="zkp zk-st-' + (S.zikaBusy ? 'think' : (S.zikaState || 'idle')) + '" src="' + zkPose(S.zikaBusy ? 'think' : (S.zikaState || 'idle'), 384) + '" alt="زيكا" width="132" height="158">' +
         '<b>أنا زيكا</b><span>مساعدك في ذاكر. بشرحلك الدرس، بحل معاك السؤال اللي قدامك، وبعمللك خطة مذاكرة صغيرة. مش إجابة رسمية من الوزارة.</span></div>';
     }
     S.zika.forEach(function (m) {
@@ -693,7 +695,7 @@
           '<div class="cz-bub">' + esc(plain(m.content)) + '</div></div></div>';
       }
     });
-    if (S.zikaBusy) html += '<div class="cz-airow"><img class="zkav" src="' + ZK_BADGE + '" alt="" width="26" height="26"><div class="cz-think">زيكا بيفكر…</div></div>';
+    if (S.zikaBusy) html += '<div class="cz-airow"><img class="zkav zk-st-think" src="' + zkPose('think', 96) + '" alt="" width="26" height="26"><div class="cz-think">زيكا بيفكر…</div></div>';
     b.innerHTML = html;
     var firstMap = ['اشرحلي الدرس اللي أنا واقف عنده بطريقة بسيطة', 'امتحني ٣ أسئلة قصيرة على اللي ذاكرته', 'اعمللي خطة مذاكرة لليلة النهاردة', 'اشرحلي أشهر غلطة في الدرس ده وإزاي أتجنبها'];
     var nextMap = [['امتحني على اللي شرحته دلوقتي ب٣ أسئلة', 'اشرحه أبسط من كده، كأني أول مرة أسمع عنه', 'هاتلي مثال تاني مختلف'],
@@ -713,7 +715,7 @@
     if (!t) return;
     ta.value = ''; ta.style.height = 'auto';
     S.zika.push({ role: 'user', content: t });
-    S.zikaBusy = 1; drawZika(true); zikaSave();
+    S.zikaBusy = 1; S.zikaState = 'think'; drawZika(true); zikaSave();
     var msgs = S.zika.filter(function (m) { return m.role === 'user' || m.role === 'assistant'; }).slice(-8)
       .map(function (m) { return { role: m.role, content: m.content }; });
     var qid = '';
@@ -721,7 +723,7 @@
     var done = 0;
     var guard = setTimeout(function () {
       if (done) return;
-      done = 1; S.zikaBusy = 0;
+      done = 1; S.zikaBusy = 0; S.zikaState = 'happy';
       S.zika.push({ role: 'assistant', content: 'زيكا بطّأ شوية، جرّب تبعت تاني.' });
       drawZika(true); zikaSave();
     }, 30000);
@@ -733,7 +735,7 @@
       drawZika(true); zikaSave();
     }).catch(function () {
       if (done) return; done = 1; clearTimeout(guard);
-      S.zikaBusy = 0; S.zika.push({ role: 'assistant', content: 'النت قطع، جرّب تاني.' }); drawZika(true); zikaSave();
+      S.zikaBusy = 0; S.zikaState = 'think'; S.zika.push({ role: 'assistant', content: 'النت قطع، جرّب تاني.' }); drawZika(true); zikaSave();
     });
   }
 
