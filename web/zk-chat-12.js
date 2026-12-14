@@ -7,6 +7,7 @@
   'use strict';
 
   var IC = {
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>',
     chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
     chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12.5c0 3.6-3.6 6.5-8 6.5a9.6 9.6 0 0 1-2.6-.35L5 20.5l1-3.1A6.6 6.6 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z"/></svg>',
@@ -181,13 +182,57 @@
   /* ---------- list ---------- */
   function openList() {
     S.cur = ''; S.msgs = []; S.thread = null;
-    mount('<div class="cz-top"><h1>الشات</h1><button class="cz-ico" id="cznew" aria-label="محادثة جديدة">' + IC.plus + '</button></div>' +
+    mount('<div class="cz-top"><h1>الشات</h1>' +
+      '<button class="cz-me" id="czmeprof" aria-label="بروفايلي">' + avBox(S.username || '', (S.me && S.me.av) || 0, S.username || S.name || 'أنا', 'sm') + '</button>' +
+      '<button class="cz-ico" id="cznew" aria-label="محادثة جديدة">' + IC.plus + '</button></div>' +
+      '<div class="cz-sbox"><span class="cz-sico">' + IC.search + '</span>' +
+      '<input id="czfind" type="search" placeholder="ابحث عن أي طالب بالاسم أو @اليوزر" autocomplete="off" enterkeyhint="search">' +
+      '<button type="button" class="cz-sx" id="czfindx" aria-label="مسح البحث" hidden>×</button></div>' +
       '<div class="cz-seg" id="czseg"></div>' +
       '<div id="czlist" class="cz-body"><div class="cz-empty">بنحمّل المحادثات…</div></div>');
     $('#cznew').onclick = sheetNew;
+    $('#czmeprof').onclick = function () {
+      if (S.username) location.hash = '#/chat/u/' + encodeURIComponent(S.username);
+      else sheetUname();
+    };
+    var fin = $('#czfind'), ftmr = 0;
+    if (fin) {
+      fin.addEventListener('input', function () {
+        clearTimeout(ftmr);
+        var q = fin.value.trim();
+        var x = $('#czfindx'); if (x) x.hidden = !q;
+        if (!q) { S.search = ''; drawList(); return; }
+        ftmr = setTimeout(function () { doFind(q); }, 180);
+      });
+      var fx = $('#czfindx');
+      if (fx) fx.onclick = function () { fin.value = ''; S.search = ''; fx.hidden = true; drawList(); fin.focus(); };
+    }
     if (!S.seg) S.seg = 'in';
     drawSeg();
     loadList().then(function () { startPoll(); loadReq(true); });
+  }
+  function doFind(q) {
+    var l = $('#czlist'); if (!l) return;
+    S.search = q;
+    l.innerHTML = '<div class="cz-empty">بندوّر…</div>';
+    getJSON('/api/chat/find?q=' + encodeURIComponent(q)).then(function (d) {
+      if (S.search !== q) return;
+      var box = $('#czlist'); if (!box) return;
+      var ppl = (d && d.people) || [];
+      if (!ppl.length) {
+        box.innerHTML = '<div class="cz-empty"><b>مفيش حد بالاسم ده</b>جرّب اسم تاني أو @اليوزر بالظبط.</div>';
+        return;
+      }
+      box.innerHTML = '<div class="cz-findh">نتايج البحث</div><ul class="cz-list">' + ppl.map(function (p) {
+        return '<li><button class="cz-row" data-u="' + esc(p.h || p.id) + '">' + avBox(p.h || '', p.av || 0, p.h || p.name, '') +
+          '<span class="m"><b' + (p.h ? ' dir="ltr"' : '') + '>' + esc(p.h ? '@' + p.h : p.name) + '</b>' +
+          '<span>' + esc(p.name) + (p.followsMe ? ' · بيتابعك' : '') + '</span></span>' +
+          '<span class="r">' + (p.iFollow ? '<span class="cz-rqt">بتتابعه</span>' : '') + '</span></button></li>';
+      }).join('') + '</ul>';
+      $$('[data-u]', box).forEach(function (b) {
+        b.onclick = function () { location.hash = '#/chat/u/' + encodeURIComponent(b.dataset.u); };
+      });
+    }).catch(function () { var box = $('#czlist'); if (box) box.innerHTML = '<div class="cz-empty">النت قطع، جرّب تاني.</div>'; });
   }
   function drawSeg() {
     var s = $('#czseg'); if (!s) return;
@@ -238,7 +283,7 @@
     });
   }
   function drawList() {
-    if (S.seg === 'req') return;
+    if (S.seg === 'req' || S.search) return;
     var l = $('#czlist'); if (!l) return;
     var rows = S.threads.map(function (t) {
       var un = S.unread[t.id] || 0;

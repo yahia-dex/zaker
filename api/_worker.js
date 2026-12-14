@@ -2587,6 +2587,33 @@ async function chatMembersPost({ request, env }) {
   return json({ ok: true, added: added });
 }
 
+async function chatFindGet({ request, env }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  var db = env.DB;
+  var u = new URL(request.url);
+  var q = String(u.searchParams.get("q") || "").trim().replace(/^@+/, "").toLowerCase().slice(0, 40);
+  if (!q) return json({ people: [] });
+  if (!(await chatRate(db, "find:" + me.id, 60, 90))) return json({ error: "slow_down", message: "بحث كتير، استنى شوية." }, { status: 429 });
+  var like = q.replace(/[%_\\]/g, "");
+  var rows = await db.prepare("SELECT u.id, u.name, un.uname, av.ver AS av FROM users u LEFT JOIN unames un ON un.user_id = u.id LEFT JOIN chat_avatars av ON av.user_id = u.id WHERE u.id <> ? AND (lower(un.uname) LIKE ? OR u.name LIKE ?) ORDER BY CASE WHEN lower(un.uname) = ? THEN 0 WHEN lower(un.uname) LIKE ? THEN 1 ELSE 2 END, u.name ASC LIMIT 15").bind(me.id, like + "%", "%" + like + "%", q, like + "%").all();
+  var ids = (rows.results || []).map(function (r) { return r.id; });
+  var rel = [];
+  if (ids.length) {
+    var ph = ids.map(function () { return "?"; }).join(",");
+    var rr = await db.prepare("SELECT follower, following FROM chat_follows WHERE follower = ? OR following = ?").bind(me.id, me.id).all();
+    rel = rr.results || [];
+  }
+  var iF = {}, fM = {};
+  rel.forEach(function (r) { if (r.follower === me.id) iF[r.following] = 1; if (r.following === me.id) fM[r.follower] = 1; });
+  return json({
+    people: (rows.results || []).map(function (r) {
+      return { id: r.id, name: r.name || "طالب", h: r.uname || "", av: r.av || 0, iFollow: !!iF[r.id], followsMe: !!fM[r.id] };
+    })
+  });
+}
+
 async function chatRequestsGet({ request, env }) {
   await chatEnsure(env.DB);
   var me = await chatMe(request, env);
@@ -3190,6 +3217,7 @@ var routes = [
   { routePath: "/api/chat/msg-del", mountPath: "/api/chat", method: "POST", middlewares: [], modules: [chatMsgDelPost] },
   { routePath: "/api/chat/reports", mountPath: "/api/chat", method: "GET", middlewares: [], modules: [chatReportsGet] },
   { routePath: "/api/chat/report-close", mountPath: "/api/chat", method: "POST", middlewares: [], modules: [chatReportClosePost] },
+  { routePath: "/api/chat/find", mountPath: "/api/chat", method: "GET", middlewares: [], modules: [chatFindGet] },
   { routePath: "/api/chat/requests", mountPath: "/api/chat", method: "GET", middlewares: [], modules: [chatRequestsGet] },
   { routePath: "/api/chat/req", mountPath: "/api/chat", method: "POST", middlewares: [], modules: [chatReqPost] },
   {

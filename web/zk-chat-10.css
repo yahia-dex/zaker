@@ -584,3 +584,16 @@
 [data-theme="dark"] .cz-reqbar b{color:#F3E3BF}
 @media (min-width:720px){.cz-pgrid{grid-template-columns:repeat(3,1fr)}.cz-pcover{height:180px}}
 @media (min-width:1024px){.cz-pgrid{grid-template-columns:repeat(4,1fr)}}
+
+/* ---------- بحث الطلبة + بروفايلي ---------- */
+.cz-me{width:34px;height:34px;flex:none;border-radius:50%;border:0;padding:0;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.cz-me .cz-avt{width:34px;height:34px;font-size:12px}
+.cz-sbox{display:flex;align-items:center;gap:8px;margin:2px var(--gutter,18px) 8px;padding:0 12px;height:40px;
+  border-radius:12px;border:1px solid color-mix(in srgb,var(--line) 92%,transparent);background:var(--card)}
+.cz-sbox:focus-within{border-color:color-mix(in srgb,var(--nile) 34%,var(--line))}
+.cz-sico{display:flex;color:var(--soft);flex:none}
+.cz-sico svg{width:16px;height:16px}
+.cz-sbox input{flex:1;min-width:0;border:0;background:none;outline:none;font:inherit;font-size:13.5px;color:var(--ink)}
+.cz-sbox input::placeholder{color:var(--soft)}
+.cz-sx{flex:none;border:0;background:none;font-size:18px;line-height:1;color:var(--soft);cursor:pointer;padding:0 2px}
+.cz-findh{font-size:11.5px;font-weight:700;color:var(--soft);padding:10px var(--gutter,18px) 2px}
