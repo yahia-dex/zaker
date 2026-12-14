@@ -312,7 +312,7 @@ h1,h2,h3{font-family:"Reem Kufi",Plex,sans-serif;margin:0;font-weight:700;line-h
 .rules{margin:0 18px;display:grid;gap:9px}
 .rules>div{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--soft)}
 .rules b{color:var(--gold);font-family:"Reem Kufi";font-size:17px;line-height:1.2}
-.nbk{background:var(--card);border:1px solid var(--line);border-right:3px solid var(--pen);border-radius:14px;padding:12px 14px;margin:0 0 10px}
+.nbk{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px}
 .nbh{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .nbs{font-size:11.5px;font-weight:700;color:#fff;border-radius:6px;padding:2px 8px}
 .tagcw{font-size:11px;font-weight:700;color:var(--pen);border:1px solid var(--pen);border-radius:6px;padding:1px 6px}
@@ -498,7 +498,9 @@ sup{font-size:.68em;line-height:0;vertical-align:super;font-family:inherit}
 .nbpts li{font-family:Ruqaa,"Reem Kufi",serif;font-size:17px;line-height:28px;color:#4d5560;min-height:28px}
 .nbpts li:before{content:"✎ ";color:#7b8794;font-size:12px}
 .nbl{position:relative;margin-top:6px;font-size:11px;color:#8b929b;font-family:Plex,sans-serif}
-.chimgb{background:transparent;border:0;font-size:18px;padding:0 4px;cursor:pointer;line-height:1}
+.chimgb{background:transparent;border:0;padding:0;cursor:pointer;line-height:1;width:38px;height:38px;display:grid;place-items:center;color:var(--ink2);border-radius:10px}
+.chimgb svg{width:20px;height:20px}
+.chimgb:active{background:rgba(14,74,90,.08)}
 .mmapwrap,.paperwrap{width:100%!important;max-width:100%!important;align-self:stretch!important}
 .mmap,.nbpad{width:100%;box-sizing:border-box}
 .mmb{width:100%;box-sizing:border-box}
@@ -868,3 +870,7 @@ body.noscr{overflow:hidden}
 .exdots button{width:44px;height:44px}
 .chh button{width:44px;height:44px}
 .nd.next .c:after{animation:none}
+
+/* polish: keep the copyright at the bottom on short screens */
+#app>.scr{display:flex;flex-direction:column;min-height:calc(100dvh - var(--bar) - 40px)}
+#app>.scr>.cpr{margin-top:auto}

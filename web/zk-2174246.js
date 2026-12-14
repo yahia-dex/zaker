@@ -201,6 +201,7 @@
 
   /* ---------- icons ---------- */
   var IC = {
+    img: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.6"/><circle cx="8.8" cy="10.2" r="1.6"/><path d="M3.6 17.4 9 12.2l3.9 3.5 3-2.6 4.5 4.3"/></svg>',
     sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg>',
     moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',
     expand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M15 20h5v-5M9 20H4v-5"/></svg>',
@@ -422,7 +423,7 @@
       io.observe(el);
     } catch (e) { el.classList.add('in'); }
   }
-  function render(h, opt) { opt = opt || {}; app.innerHTML = '<div class="scr' + (opt.still ? ' still' : '') + '">' + h + '<div class="cpr"><span class="cprk">© 2026</span> <span class="sig">يحيى رضا</span><span class="cprk"> · جميع الحقوق محفوظة</span></div></div>'; document.body.classList.toggle('noNav', !!opt.noNav); document.body.classList.toggle('gate-full', h.indexOf('class="gate2"') !== -1); cprReveal(app.querySelector('.cpr')); navEl.hidden = !!opt.noNav; $$('#nav a, #navd a').forEach(function (a) { a.classList.toggle('on', a.dataset.t === opt.tab); }); navPaint(); window.scrollTo(0, 0); a11y(app); setTimeout(fitFoot, 0); var ac = $('#acc'); if (ac) ac.onclick = function () { go('#/account'); }; typeset(app); }
+  function render(h, opt) { opt = opt || {}; app.innerHTML = '<div class="scr' + (opt.still ? ' still' : '') + '">' + h + '<div class="cpr"><span class="cprk">© 2026</span> <span class="sig">يحيى رضا</span><span class="cprk"> · جميع الحقوق محفوظة</span></div></div>'; document.body.classList.toggle('noNav', !!opt.noNav); document.body.classList.toggle('gate-full', h.indexOf('class="gate2"') !== -1); cprReveal(app.querySelector('.cpr')); navEl.hidden = !!opt.noNav; $$('#nav a, #navd a').forEach(function (a) { var on = a.dataset.t === opt.tab; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); navPaint(); window.scrollTo(0, 0); a11y(app); setTimeout(fitFoot, 0); var ac = $('#acc'); if (ac) ac.onclick = function () { go('#/account'); }; typeset(app); }
   function go(h) { location.hash = h; }
   function toast(t) { var e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 2200); }
   function isIOS() { var u = navigator.userAgent; return /iPhone|iPad|iPod/.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
@@ -863,7 +864,7 @@
   }
   function vAccount() {
     if (!S.user) return vAccountGuest();
-    var h = head('حسابك', '#/');
+    var h = topbar() + '<div class="hello"><h1>حسابك</h1><small>تقدّمك وبياناتك</small></div>';
     h += '<div class="acc-me">' +
       '<button class="acc-ava num" id="acav" type="button" aria-label="صورة الحساب">' + avHtml() + '</button>' +
       '<div class="acc-id"><b>' + esc(S.user.name || 'من غير اسم') + '</b><span class="acc-un" id="unh" dir="ltr"' + (S.user.username ? '' : ' hidden') + '>' + (S.user.username ? '@' + esc(S.user.username) : '') + '</span><span class="acc-mail" dir="ltr">' + esc(S.user.email || '') + '</span><small id="jnd">' + (S.user.at ? 'معانا من ' + esc(monthYear(S.user.at)) : '') + '</small></div>' +
@@ -1100,7 +1101,7 @@
     $('#cab').onclick = function () { go('#/about'); };
   }
   function vAccountGuest() {
-    var h = head('حسابك', '#/');
+    var h = topbar() + '<div class="hello"><h1>حسابك</h1><small>تقدّمك وبياناتك</small></div>';
     h += '<div class="guestbar"><span class="gbadge">ضيف</span><span>تقدمك محفوظ على الجهاز ده بس. اعمل حساب مجاني، وتقدمك يتحفظ معاك على أي موبايل.</span></div>';
     h += '<div class="sec"><h3>تقدّمك على الجهاز ده</h3></div>';
     h += '<div class="acc-kpis" id="kpis"></div>';
@@ -1348,7 +1349,7 @@
   function coreList() { var ids = (TRACK_SUBS[S.track] || TRACK_SUBS.sci).slice(0, 4); return ids.concat(['عربي', 'إنجليزي']).map(function (n) { return sub(n); }); }
   function streakChip() {
     var n = streak();
-    if (!n) return '<div class="chip zero" title="أيام متتالية">' + IC.flame + '<span class="zl">ابدأ سلسلة النهاردة</span></div>';
+    if (!n) return '<div class="chip zero" title="أيام متتالية">' + IC.flame + '<span class="zl">ابدأ سلسلة</span></div>';
     return '<div class="chip num" title="أيام متتالية">' + IC.flame + ar(n) + '</div>';
   }
   function bring(p) {
@@ -1412,7 +1413,7 @@
     var hint = S.track ? '' : '<button class="tracklink" id="picktrack"><span class="tl-i">' + IC.books + '</span><span class="tl-t"><b>اختار شعبتك</b><small>عشان نعرض لك موادك الأساسية بس</small></span><span class="tl-c">' + IC.back + '</span></button>';
     var subs = S.track ? coreList() : SUBJECTS.slice(0, 6);
     var grid = subs.map(function (s) { return '<button class="bsub-i" data-s="' + s.n + '"><span class="bsub-h"><b>' + esc(s.n) + '</b><span class="bsub-pc num"></span></span><span class="bsub-ct" id="mt-' + s.n + '"><span class="cnt num">…</span><span class="dn num" hidden></span></span><span class="pb"><i></i></span></button>'; }).join('');
-    render(topbar(1) + '<div class="hello"><small>' + daysFull[d.getDay()] + ' ' + ar(d.getDate()) + ' ' + months[d.getMonth()] + '</small><h1>' + g + (S.name ? '، ' + esc(S.name) : '') + '</h1></div>' + '<div class="bhero"><div class="bcol">' + resume + '</div>' + stats + '</div>' + hint +
+    render(topbar(1) + '<div class="hello"><h1>' + g + (S.name ? '، ' + esc(S.name) : '') + '</h1><small>' + daysFull[d.getDay()] + ' ' + ar(d.getDate()) + ' ' + months[d.getMonth()] + '</small></div>' + '<div class="bhero"><div class="bcol">' + resume + '</div>' + stats + '</div>' + hint +
       '<div class="sec"><h3>الأدوات</h3><a href="#/tools">الكل</a></div><div class="trow">' +
       '<button class="tbtn" data-go="#/focus"><span style="color:#0e7c74">' + FI.focus + '</span>تركيز</button>' +
       '<button class="tbtn" data-go="#/notebook"><span style="color:#0e7c74">' + FI.book + '</span>الغلطات</button>' +
@@ -1624,10 +1625,10 @@
     var _kd = qk(q);
     var opts = (_kd === 'fill' || _kd === 'match' || _kd === 'essay') ? tkBox(_kd, '') : KEYS.map(function (k, i) { if (q[k] == null || q[k] === '') return ''; return '<button class="op" data-k="' + k + '"><span class="bub">' + LET[i] + '</span><span class="tx">' + optHtml(q[k]) + '</span></button>'; }).join('');
     var lbl = run.mode === 'mixed' || !run.n.title ? (q._s || '') : run.n.title;
-    render('<div class="play' + (calm ? ' calm' : '') + '" style="--sc:' + c + '"><div class="pt"><button class="x" id="x">' + IC.close + '</button><div class="segs">' + segs + '</div>' + (exam ? '<span class="ct num" id="tm">' + mmss(run.secs - (Date.now() - run.t0) / 1000) + '</span>' : '<span class="ct num">' + ar(run.i + 1) + '/' + ar(tot) + '</span>') + '</div><div class="sheetq">' + (calm ? '' : '<div class="qh">' + srcStamp(q) + '<span>' + esc(lbl.length > 26 ? lbl.slice(0, 26) + '…' : lbl) + '</span></div>') + '<div class="qb">' + (qk(q) === 'match' ? matchBody(stripFigMarkers(q.body)) : qbParas(q.body)) + figBlock(q) + '</div><div class="opts" id="opts">' + opts + '</div></div><div class="grow"></div><div class="foot" id="foot"><button class="btn gold block" id="ck" disabled>' + (exam ? 'التالي' : 'تحقق') + '</button><div class="skrow"><button class="skip" id="sk">' + (exam ? 'سيب السؤال ده' : calm ? 'عدّي السؤال ده' : 'معرفش، عدّي') + '</button>' + (calm ? '<button class="skip" id="pz">استراحة</button>' : '') + '</div></div></div>', { noNav: true });
+    render('<div class="play' + (calm ? ' calm' : '') + '" style="--sc:' + c + '"><div class="pt"><button class="x" id="x">' + IC.close + '</button><div class="segs">' + segs + '</div>' + (exam ? '<span class="ct num" id="tm">' + mmss(run.secs - (Date.now() - run.t0) / 1000) + '</span>' : '<span class="ct num">' + ar(run.i + 1) + '/' + ar(tot) + '</span>') + '</div><div class="sheetq">' + (calm ? '' : '<div class="qh">' + srcStamp(q) + '<span>' + esc(lbl.length > 26 ? lbl.slice(0, 26) + '…' : lbl) + '</span></div>') + '<div class="qb">' + (qk(q) === 'match' ? matchBody(stripFigMarkers(q.body)) : qbParas(q.body)) + figBlock(q) + '</div><div class="opts" id="opts" role="group" aria-label="الإجابات">' + opts + '</div></div><div class="grow"></div><div class="foot" id="foot"><button class="btn gold block" id="ck" disabled>' + (exam ? 'التالي' : 'تحقق') + '</button><div class="skrow"><button class="skip" id="sk">' + (exam ? 'سيب السؤال ده' : calm ? 'عدّي السؤال ده' : 'معرفش، عدّي') + '</button>' + (calm ? '<button class="skip" id="pz">استراحة</button>' : '') + '</div></div></div>', { noNav: true });
     if (exam) { exT = setInterval(function () { var left = run.secs - (Date.now() - run.t0) / 1000, el = $('#tm'); if (!el) { clearInterval(exT); return; } if (left <= 0) { clearInterval(exT); run.i = run.qs.length; vEnd(); return; } el.textContent = mmss(left); }, 500); }
     $('#x').onclick = function () { sheet('<h2>تخرج من الجولة؟</h2><div class="sub">اللي حليته اتحفظ.</div><button class="btn block" id="yes">اخرج</button><button class="skip" id="no">كمّل</button>', function (el) { $('#yes', el).onclick = function () { closeSheet(); clearInterval(exT); var b = run.back; run = null; go(b); }; $('#no', el).onclick = closeSheet; }); };
-    $$('.op').forEach(function (b) { b.onclick = function () { if (run.checked) return; run.sel = b.dataset.k; $$('.op').forEach(function (x) { x.classList.toggle('sel', x === b); x.setAttribute('aria-checked', x === b ? 'true' : 'false'); }); $('#ck').disabled = false; }; });
+    $$('.op').forEach(function (b) { b.onclick = function () { if (run.checked) return; run.sel = b.dataset.k; $$('.op').forEach(function (x) { x.classList.toggle('sel', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); $('#ck').disabled = false; }; });
     if ($('#tk')) { $('#tk').oninput = function () { var v = String(this.value || '').trim(); $('#ck').disabled = !v; $('#ck').textContent = (_kd === 'essay') ? '\u0634\u0648\u0641 \u0627\u0644\u0625\u062c\u0627\u0628\u0629' : '\u062a\u062d\u0642\u0642'; }; }
     $('#ck').onclick = function () { check(q); };
     $('#sk').onclick = function () { run.sel = '-'; check(q, true); };
@@ -1638,7 +1639,7 @@
     clearInterval(exT);
     var r = run, q = r.qs[r.i]; if (!q) return finishExam();
     render('<div class="play" style="--sc:'+r.s.c+'"><div class="pt"><button class="x" id="submitex">سلّم</button><div style="flex:1;text-align:center">'+ar(r.i+1)+' / '+ar(r.qs.length)+'</div><span class="ct num" id="tm"></span></div><div class="exdots">'+r.qs.map(function(x,i){return '<button data-i="'+i+'" class="'+(r.ans[x.id]?'answered ':'')+(i===r.i?'current':'')+'">'+ar(i+1)+'</button>';}).join('')+'</div><div class="sheetq"><div class="qh">'+srcStamp(q)+'<span>'+esc(q._s||r.sn)+'</span></div><div class="qb">'+(qk(q)==='match'?matchBody(stripFigMarkers(q.body)):qbParas(q.body))+figBlock(q)+'</div><div class="opts">'+(function(){var kd=qk(q);if(kd!=='mcq'&&kd!=='truefalse')return tkBox(kd,r.ans[q.id]&&r.ans[q.id]!=='-'?r.ans[q.id]:'');return KEYS.map(function(k,i){return q[k]?'<button class="op'+(r.ans[q.id]===k?' sel':'')+'" data-k="'+k+'"><span class="bub">'+LET[i]+'</span><span class="tx">'+iso(q[k])+'</span></button>':'';}).join('');})()+'</div></div><div class="grow"></div><div class="foot"><button class="btn gold block" id="nextx">'+(r.i===r.qs.length-1?'سلّم الامتحان':'التالي')+'</button>'+(r.i?'<button class="skip" id="prevx">السابق</button>':'')+'</div></div>',{noNav:true});
-    $$('.op').forEach(function(b){b.onclick=function(){r.ans[q.id]=b.dataset.k; $$('.op').forEach(function(x){x.classList.toggle('sel',x===b);x.setAttribute('aria-checked',x===b?'true':'false');});};});
+    $$('.op').forEach(function(b){b.onclick=function(){r.ans[q.id]=b.dataset.k; $$('.op').forEach(function(x){x.classList.toggle('sel',x===b);x.setAttribute('aria-pressed',x===b?'true':'false');});};});
     if($('#tk')){var _t=$('#tk');_t.oninput=function(){var v=String(this.value||'');r.ans[q.id]=v;var d=$$('.exdots button')[r.i];if(d)d.classList.toggle('answered',!!v.trim());};}
     $$('.exdots button').forEach(function(b){b.onclick=function(){r.i=+b.dataset.i;examQ();};});
     $('#nextx').onclick=function(){if(r.i===r.qs.length-1) confirmExam(); else {r.i++;examQ();}};
@@ -1678,7 +1679,7 @@
       var fT = $('#foot'); if (!fT) return;
       var hT = _k === 'essay' ? 'شوف إجابتك' : okT ? '\u062a\u0645\u0627\u0645 \u0643\u062f\u0647' : skp ? '\u0639\u0627\u062f\u064a\u060c \u0634\u0648\u0641 \u0627\u0644\u0625\u062c\u0627\u0628\u0629' : '\u0642\u0631\u064a\u0628\u060c \u0634\u0648\u0641 \u0627\u0644\u0625\u062c\u0627\u0628\u0629';
       var lT = run.i === run.qs.length - 1;
-      fT.outerHTML = '<div class="fb ' + (okT ? 'ok' : 'no') + '" id="fb"><h3>' + hT + '</h3>' + (_k === 'essay' ? '<div class="ex"><span class="lab">إجابتك</span>' + (val ? iso(val) : '<span class="muted">سيبتها</span>') + '</div>' : '') + (model ? '<div class="ex"><span class="lab">\u0627\u0644\u0625\u062c\u0627\u0628\u0629 \u0627\u0644\u0646\u0645\u0648\u0630\u062c\u064a\u0629</span>' + iso(model) + '</div>' : '') + (q.explanation && _k !== 'essay' ? '<div class="ex"><span class="lab">\u0644\u064a\u0647\u061f</span>' + iso(q.explanation) + '</div>' : '') + '<div class="fbt"><button class="why" id="ask">\u0627\u0633\u0623\u0644 \u0627\u0644\u0645\u0633\u0627\u0639\u062f</button></div><div id="exb"></div><button class="btn block" id="nx">' + (lT ? '\u062e\u0644\u0651\u0635\u062a' : '\u0627\u0644\u062a\u0627\u0644\u064a') + '</button></div>';
+      fT.outerHTML = '<div class="fb ' + (okT ? 'ok' : 'no') + '" id="fb" role="status" aria-live="polite"><h3>' + hT + '</h3>' + (_k === 'essay' ? '<div class="ex"><span class="lab">إجابتك</span>' + (val ? iso(val) : '<span class="muted">سيبتها</span>') + '</div>' : '') + (model ? '<div class="ex"><span class="lab">\u0627\u0644\u0625\u062c\u0627\u0628\u0629 \u0627\u0644\u0646\u0645\u0648\u0630\u062c\u064a\u0629</span>' + iso(model) + '</div>' : '') + (q.explanation && _k !== 'essay' ? '<div class="ex"><span class="lab">\u0644\u064a\u0647\u061f</span>' + iso(q.explanation) + '</div>' : '') + '<div class="fbt"><button class="why" id="ask">\u0627\u0633\u0623\u0644 \u0627\u0644\u0645\u0633\u0627\u0639\u062f</button></div><div id="exb"></div><button class="btn block" id="nx">' + (lT ? '\u062e\u0644\u0651\u0635\u062a' : '\u0627\u0644\u062a\u0627\u0644\u064a') + '</button></div>';
       $('#ask').onclick = function () { var b = $('#exb'); b.innerHTML = '<div class="ex"><span class="lab">\u0627\u0644\u0645\u0633\u0627\u0639\u062f</span>\u0628\u0641\u0643\u0631 \u0645\u0639\u0627\u0643\u2026 \u062b\u0648\u0627\u0646\u064a</div>'; post('/api/ask', { qid: q.id }).then(function (d) { var t = d.answer ? String(d.answer).replace(/[\u3000-\u9fff\uac00-\ud7af\u0400-\u04ff]/g, '') : (d.message || '\u0627\u0644\u0645\u0633\u0627\u0639\u062f \u0645\u0634 \u0645\u062a\u0627\u062d \u062f\u0644\u0648\u0642\u062a\u064a\u060c \u062c\u0631\u0651\u0628 \u062a\u0627\u0646\u064a.'); b.innerHTML = '<div class="ex"><span class="lab">\u0627\u0644\u0645\u0633\u0627\u0639\u062f \u00b7 \u0630\u0643\u0627\u0621 \u0627\u0635\u0637\u0646\u0627\u0639\u064a\u060c \u0645\u0645\u0643\u0646 \u064a\u063a\u0644\u0637</span>' + iso(esc(t)).replace(/\n/g, '<br>') + '</div>'; }).catch(function () { b.innerHTML = '<div class="ex">\u0627\u0644\u0646\u062a \u0642\u0637\u0639\u060c \u062c\u0631\u0651\u0628 \u062a\u0627\u0646\u064a.</div>'; }); };
       $('#nx').onclick = function () { run.i++; run.sel = null; run.checked = false; vPlay(); };
       setTimeout(fitFoot, 0);
@@ -1691,7 +1692,7 @@
       $$('.op').forEach(function (b) { b.disabled = true; b.classList.add('dim'); });
       var ex2 = q.explanation ? '<div class="ex"><span class="lab">ليه؟</span>' + iso(q.explanation) + '</div>' : '';
       var last2 = run.i === run.qs.length - 1, f2 = $('#foot'); if (!f2) return;
-      f2.outerHTML = '<div class="fb" id="fb"><h3>السؤال ده مفيش له مفتاح رسمي</h3><p>بنسيبه في التدريب عشان تشوفه، وبتقيّم نفسك فيه. مش بيتحسب غلط.</p><div class="fbt">' + (q.explanation ? '<button class="why" id="why">ليه؟</button>' : '') + '<button class="why" id="ask">اسأل المساعد</button></div><div id="exb"></div><button class="btn block" id="nx">' + (last2 ? 'خلّصت' : 'التالي') + '</button></div>';
+      f2.outerHTML = '<div class="fb" id="fb" role="status" aria-live="polite"><h3>السؤال ده مفيش له مفتاح رسمي</h3><p>بنسيبه في التدريب عشان تشوفه، وبتقيّم نفسك فيه. مش بيتحسب غلط.</p><div class="fbt">' + (q.explanation ? '<button class="why" id="why">ليه؟</button>' : '') + '<button class="why" id="ask">اسأل المساعد</button></div><div id="exb"></div><button class="btn block" id="nx">' + (last2 ? 'خلّصت' : 'التالي') + '</button></div>';
       var box2 = function (h) { var b = $('#exb'); b.innerHTML = h; typeset(b); return b; };
       if ($('#why')) $('#why').onclick = function () { var b = box2(ex2); setTimeout(function () { b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); };
       if ($('#ask')) $('#ask').onclick = function () { box2('<div class="ex"><span class="lab">المساعد</span>بفكر معاك… ثواني</div>'); post('/api/ask', { qid: q.id }).then(function (d) { var tx = d.answer ? String(d.answer).replace(/[\u3000-\u9fff\uac00-\ud7af\u0400-\u04ff]/g, '') : (d.message || 'المساعد مش متاح دلوقتي، جرّب تاني.'); box2('<div class="ex"><span class="lab">المساعد · ذكاء اصطناعي، ممكن يغلط</span>' + iso(esc(tx)).replace(/\n/g, '<br>') + '</div>'); }).catch(function () { box2('<div class="ex">النت قطع، جرّب تاني.</div>'); }); };
@@ -1714,7 +1715,7 @@
     var mineK = run.sel && run.sel !== '-' ? run.sel : '', lt2 = lt;
     var mineT = mineK ? optHtml(String(q[mineK] || '')) : '<span class="muted">سيبتها</span>';
     var rightT = optHtml(String(q[q.answer] || ''));
-    f.outerHTML = '<div class="fb ' + (ok ? 'ok' : 'no') + '" id="fb"><div class="fbh"><h3><span class="fbi">' + (ok ? IC.penOk : IC.penNo) + '</span>' + (ok ? msgs[run.i % 4] : skipped ? 'شوفنا الإجابة' : 'الإجابة الصح مختلفة') + '</h3></div>' + '<div class="fbr"><div><small>إجابتك</small><b><i class="lbadge sm">' + (mineK ? LET[KEYS.indexOf(mineK)] : '·') + '</i>' + mineT + '</b></div><div><small>الصحيحة</small><b><i class="lbadge sm okb">' + lt2 + '</i>' + rightT + '</b></div></div>' + '<p>' + (ok ? 'تمام، كمّل.' : calm ? 'مفيش مشكلة، السؤال ده هيرجعلك في وقته.' : 'شوف السبب وكمّل.') + '</p>' + '<button class="btn block" id="nx">' + (last ? 'خلّصت' : 'كمّل') + '</button>' + '<div class="fbt"><button class="why ghost2" id="why">ليه؟</button></div><div id="exb"></div></div>';
+    f.outerHTML = '<div class="fb ' + (ok ? 'ok' : 'no') + '" id="fb" role="status" aria-live="polite"><div class="fbh"><h3><span class="fbi">' + (ok ? IC.penOk : IC.penNo) + '</span>' + (ok ? msgs[run.i % 4] : skipped ? 'شوفنا الإجابة' : 'الإجابة الصح مختلفة') + '</h3></div>' + '<div class="fbr"><div><small>إجابتك</small><b><i class="lbadge sm">' + (mineK ? LET[KEYS.indexOf(mineK)] : '·') + '</i>' + mineT + '</b></div><div><small>الصحيحة</small><b><i class="lbadge sm okb">' + lt2 + '</i>' + rightT + '</b></div></div>' + '<p>' + (ok ? 'تمام، كمّل.' : calm ? 'مفيش مشكلة، السؤال ده هيرجعلك في وقته.' : 'شوف السبب وكمّل.') + '</p>' + '<button class="btn block" id="nx">' + (last ? 'خلّصت' : 'كمّل') + '</button>' + '<div class="fbt"><button class="why ghost2" id="why">ليه؟</button></div><div id="exb"></div></div>';
     try { typeset($('#fb')); } catch (e) {}
     var box = function (h) { var b = $('#exb'); b.innerHTML = h; typeset(b); return b; };
     var wireAsk = function () { if ($('#ask')) $('#ask').onclick = askNow; };
@@ -1861,7 +1862,7 @@
   var TSTAT = { ok: { t: 'متاح', c: 'ok' }, exp: { t: 'تجريبي', c: 'exp' }, draft: { t: 'مسودة', c: 'drf' }, soon: { t: 'قريبًا', c: 'soon' } };
   function tile(o) {
     var k = o.st || 'ok', st = TSTAT[k] || TSTAT.ok, soon = k === 'soon';
-    return '<button class="tool' + (soon ? ' off' : '') + '" data-go="' + (soon ? '' : o.h) + '"' + (soon ? ' aria-disabled="true"' : '') + ' style="--tc:' + (o.c || 'var(--nile)') + '"><span class="ti">' + (FI[o.i] || FI.grid) + '</span><span class="tx"><b>' + esc(o.t) + '<em class="tst ' + st.c + '">' + st.t + '</em></b><small>' + esc(o.d) + '</small></span></button>';
+    return '<button class="tool' + (soon ? ' off' : '') + '" data-go="' + (soon ? '' : o.h) + '"' + (soon ? ' aria-disabled="true"' : '') + ' style="--tc:' + (o.c || 'var(--nile)') + '"><span class="ti">' + (FI[o.i] || FI.grid) + '</span><span class="tx"><b>' + esc(o.t) + (k === 'ok' ? '' : '<em class="tst ' + st.c + '">' + st.t + '</em>') + '</b><small>' + esc(o.d) + '</small></span></button>';
   }
   function bindTools(root) { $$('[data-go]', root).forEach(function (b) { if (!b.dataset.go) return; b.onclick = function () { go(b.dataset.go); }; }); }
   function head(t, back) { return '<div class="top"><button class="bk2" data-back="' + esc(back == null ? '#/' : back) + '">' + IC.back + '</button><div class="brand" style="font-size:21px">' + esc(t) + '</div>' + themeBtn() + '</div>'; }
@@ -1939,7 +1940,7 @@
         { t: 'قبل وبعد', d: 'مستواك أول ما بدأت ومستواك دلوقتي', i: 'grow', h: '#/growth', c: '#2b7a58' }
       ] }
     ];
-    var h = topbar() + '<div class="hello"><h1>الأدوات</h1><small>تركيز وتدريب ومراجعة وخطة، كل أداة في مكانها</small></div>';
+    var h = topbar() + '<div class="hello"><h1>الأدوات</h1><small>تركيز وتدريب ومراجعة وخطة · اللي عليه علامة لسه مش شغال</small></div>';
     groups.forEach(function (g) { h += '<div class="sec"><h3>' + g.t + '</h3></div><div class="tools">' + g.items.map(tile).join('') + '</div>'; });
     render(h, { tab: 'tools' });
     bindTools(app);
@@ -2754,7 +2755,7 @@
     if (chatEl()) return;
     var d = document.createElement('div');
     d.id = 'chatp'; d.className = 'chatp'; d.hidden = true;
-    d.innerHTML = '<div class="chh"><b>زيكا</b><span>ذكاء اصطناعي · مش مصدر رسمي</span><button id="chx">' + IC.close + '</button></div><div class="chm" id="chm"></div><div class="chc" id="chc"></div><div class="chin"><button id="chimg" class="chimgb" aria-label="صورة">📷</button><input id="chin" type="text" maxlength="300" placeholder="اسأل أي حاجة في المذاكرة…"><button class="btn sm" id="chsend">ابعت</button><input id="chfile" type="file" accept="image/*" hidden></div>';
+    d.innerHTML = '<div class="chh"><b>زيكا</b><span>ذكاء اصطناعي · مش مصدر رسمي</span><button id="chx">' + IC.close + '</button></div><div class="chm" id="chm"></div><div class="chc" id="chc"></div><div class="chin"><button id="chimg" class="chimgb" aria-label="صورة">' + IC.img + '</button><input id="chin" type="text" maxlength="300" placeholder="اسأل أي حاجة في المذاكرة…"><button class="btn sm" id="chsend">ابعت</button><input id="chfile" type="file" accept="image/*" hidden></div>';
     document.body.appendChild(d);
     $('#chx').onclick = chatToggle;
     $('#chimg').onclick = function () { var f = $('#chfile'); if (f) f.click(); };
@@ -2810,7 +2811,7 @@
         cv.getContext('2d').drawImage(img, 0, 0, w, h);
         var data = cv.toDataURL('image/jpeg', 0.72);
         var txt = ($('#chin') && $('#chin').value || '').trim() || 'اشرح الصورة دي';
-        CHAT.msgs.push({ role: 'user', content: '📷 ' + txt });
+        CHAT.msgs.push({ role: 'user', content: '[صورة] ' + txt });
         CHAT.busy = 1; chatDraw();
         post('/api/chat', { qid: chatCtxUid(), mode: 'chat', image: data, msgs: [{ role: 'user', content: txt }] }).then(function (d) {
           CHAT.busy = 0;
@@ -3189,13 +3190,15 @@
   var navd = document.createElement('div');
   navd.className = 'nvd';
   navd.id = 'navd';
-  navd.innerHTML = '<div class="nvd-s" id="nvds"></div><aside class="nvd-p" id="navdp" role="dialog" aria-label="القائمة">' + railHTML('d') + '</aside>';
+  navd.innerHTML = '<div class="nvd-s" id="nvds"></div><aside class="nvd-p" id="navdp" role="dialog" aria-modal="true" aria-label="القائمة">' + railHTML('d') + '</aside>';
   document.body.appendChild(navd);
 
   function drawerSet(v) {
     if (v) document.documentElement.setAttribute('data-drawer', '1'); else document.documentElement.removeAttribute('data-drawer');
     var mb = document.getElementById('mnb');
     if (mb) mb.setAttribute('aria-expanded', v ? 'true' : 'false');
+    if (v) setTimeout(function () { var f = document.querySelector('#navdp a, #navdp button'); if (f) f.focus(); }, 40);
+    else if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#navdp') && mb) mb.focus();
   }
   function navcApply(v) {
     if (v) document.documentElement.setAttribute('data-navc', '1'); else document.documentElement.removeAttribute('data-navc');
