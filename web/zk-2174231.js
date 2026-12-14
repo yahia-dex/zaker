@@ -3167,13 +3167,43 @@
       '.vfy .st.w .dot{background:var(--gold)}.vfy .st.ok .dot{background:var(--ok)}.vfy .st.no .dot{background:var(--pen)}' +
       '.vfy .why{margin:8px 0 0;font-size:13px;color:var(--pen)}' +
       '.vfy .er{margin:8px 0 0;font-size:13px;color:var(--pen)}' +
-      '.vfy .bdg{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;' +
-      'border:1px solid color-mix(in srgb,var(--nile) 40%,transparent);color:var(--nile);background:color-mix(in srgb,var(--nile) 10%,transparent)}' +
-      '.acc-id b{display:inline-block}.acc-id .vfy-name{display:inline-flex;margin-inline-start:7px;vertical-align:middle}';
+      /* شارة التوثيق: ختم ذاكر — وردة ١٢ ضلعة بقفل جوه، بتتلوّن حسب نوع الحساب */
+      '.vbd{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px 0 6px;border-radius:999px;' +
+      'border:1px solid color-mix(in srgb,var(--vbd) 34%,transparent);' +
+      'background:linear-gradient(180deg,color-mix(in srgb,var(--vbd) 13%,transparent),color-mix(in srgb,var(--vbd) 6%,transparent));' +
+      'color:var(--vbd-tx);font-size:11.5px;font-weight:600;line-height:1;white-space:nowrap;vertical-align:middle}' +
+      '.vbd-s{width:14px;height:14px;flex:none}' +
+      '.vbd-ring{fill:var(--vbd)}.vbd-in{fill:none;stroke:rgba(255,255,255,.5);stroke-width:.9}' +
+      '.vbd-ck{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
+      '.vbd-student{--vbd:#0E6B66;--vbd-tx:#0A4F4B}.vbd-teacher{--vbd:#B07E22;--vbd-tx:#6E4E0C}' +
+      '.vbd-institution{--vbd:#2C3B38;--vbd-tx:#22302E}.vbd-founder{--vbd:#9C7318;--vbd-tx:#6A4C08}' +
+      ':root[data-theme="dark"] .vbd-student{--vbd:#3FB8AE;--vbd-tx:#8FE3DA}' +
+      ':root[data-theme="dark"] .vbd-teacher{--vbd:#DCAE4E;--vbd-tx:#F2D69B}' +
+      ':root[data-theme="dark"] .vbd-institution{--vbd:#9FB3AE;--vbd-tx:#D6E2DE}' +
+      ':root[data-theme="dark"] .vbd-founder{--vbd:#E3B65B;--vbd-tx:#F6E3B4}' +
+      '.vbd.lg{height:27px;font-size:13px;padding:0 11px 0 7px}.vbd.lg .vbd-s{width:18px;height:18px}' +
+      '.vbd.sm{height:19px;font-size:10.5px;padding:0 7px 0 4px}.vbd.sm .vbd-s{width:12px;height:12px}' +
+      '.vbd-big{width:38px;height:38px;flex:none}' +
+      '.vfy .vfy-hd{display:flex;align-items:center;gap:11px}' +
+      '.vfy .vfy-hd b{display:block;font-size:15px}' +
+      '.vfy .vfy-hd .s{display:block;color:var(--soft);font-size:12.5px;margin-top:3px}' +
+      '.vfy .sp{flex:1}' +
+      '.acc-id b{display:inline-block}.acc-id .vfy-name{display:inline-flex;margin-inline-start:8px;vertical-align:middle}';
     document.head.appendChild(s);
   }
-  function vfyBadge(t) {
-    return '<span class="bdg">✓ ' + (t || 'موثّق') + '</span>';
+  var VSEAL = "M12 2.45Q14.89 1.23 16.78 3.73Q19.88 4.12 20.27 7.23Q22.77 9.11 21.55 12Q22.77 14.89 20.27 16.77Q19.88 19.88 16.78 20.27Q14.89 22.77 12 21.55Q9.11 22.77 7.23 20.27Q4.12 19.88 3.73 16.77Q1.23 14.89 2.45 12Q1.23 9.11 3.73 7.22Q4.12 4.12 7.22 3.73Q9.11 1.23 12 2.45Z";
+  var VLAB = { verified: 'موثّق', student: 'موثّق', teacher: 'مدرس موثّق', institution: 'مؤسسة موثّقة', founder: 'المؤسس' };
+  /* vSeal: الختم لوحده. vbd: الختم + النص. النوع بيحدد اللون، والـsize: lg / sm */
+  function vSeal(kind, cls) {
+    var k = kind === 'student' ? 'student' : (kind || 'student');
+    return '<svg class="vbd-s ' + (cls || '') + ' vbd-' + k + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+      '<path class="vbd-ring" d="' + VSEAL + '"/><circle class="vbd-in" cx="12" cy="12" r="7.5"/>' +
+      '<path class="vbd-ck" d="m8.5 12.4 2.5 2.5 4.6-5.1"/></svg>';
+  }
+  function vbd(kind, size) {
+    var k = kind === 'verified' ? 'student' : (kind || 'student');
+    return '<span class="vbd vbd-' + k + (size ? ' ' + size : '') + '" title="حساب موثّق من ذاكر">' +
+      vSeal(k) + '<span class="vbd-t">' + (VLAB[kind] || 'موثّق') + '</span></span>';
   }
   function vfyPaint() {
     var box = document.getElementById('vfy');
@@ -3188,13 +3218,14 @@
       if (d.state === 'approved') {
         var sp = document.createElement('span');
         sp.className = 'vfy-name';
-        sp.innerHTML = vfyBadge(VKIND[d.kind] ? 'موثّق · ' + VKIND[d.kind] : 'موثّق');
+        sp.innerHTML = vbd(d.kind, 'lg');
         nm.parentNode.insertBefore(sp, nm.nextSibling);
       }
     }
     if (d.state === 'approved') {
-      box.innerHTML = '<div class="vfy"><div class="st ok"><span class="dot"></span>حسابك متوثّق</div>' +
-        '<p style="margin:8px 0 0">' + (VKIND[d.kind] ? 'مسجّل عندنا كـ' + VKIND[d.kind] : '') + (d.decided_at ? ' · اتوافق ' + agoText(d.decided_at) : '') + '</p></div>';
+      box.innerHTML = '<div class="vfy"><div class="vfy-hd">' + vSeal(d.kind, 'vbd-big') +
+        '<div><b>حسابك متوثّق</b><span class="s">' + (VKIND[d.kind] ? 'مسجّل عندنا كـ' + VKIND[d.kind] : '') + (d.decided_at ? ' · اتوافق ' + agoText(d.decided_at) : '') + '</span></div>' +
+        '<span class="sp"></span>' + vbd(d.kind, 'sm') + '</div></div>';
       return;
     }
     if (d.state === 'pending') {

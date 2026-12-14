@@ -151,6 +151,32 @@ img{display:block;max-width:100%}
 .pill.warn{color:#8a5a06;border-color:color-mix(in srgb,var(--goldfill) 45%,transparent);background:var(--warnbg)}
 :root[data-theme="dark"] .pill.warn{color:#EBC57E}
 
+/* ---------- شارة التوثيق (ختم ذاكر) ---------- */
+.vbd{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px 0 6px;border-radius:999px;
+  border:1px solid color-mix(in srgb,var(--vbd) 34%,transparent);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--vbd) 13%,transparent),color-mix(in srgb,var(--vbd) 6%,transparent));
+  color:var(--vbd-tx);font-size:11.5px;font-weight:600;line-height:1;white-space:nowrap;vertical-align:middle}
+.vbd-s{width:14px;height:14px;flex:none}
+.vbd-ring{fill:var(--vbd)}
+.vbd-in{fill:none;stroke:rgba(255,255,255,.5);stroke-width:.9}
+.vbd-ck{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vbd-student{--vbd:#0E6B66;--vbd-tx:#0A4F4B}
+.vbd-teacher{--vbd:#B07E22;--vbd-tx:#6E4E0C}
+.vbd-institution{--vbd:#2C3B38;--vbd-tx:#22302E}
+.vbd-founder{--vbd:#9C7318;--vbd-tx:#6A4C08}
+:root[data-theme="dark"] .vbd-student{--vbd:#3FB8AE;--vbd-tx:#8FE3DA}
+:root[data-theme="dark"] .vbd-teacher{--vbd:#DCAE4E;--vbd-tx:#F2D69B}
+:root[data-theme="dark"] .vbd-institution{--vbd:#9FB3AE;--vbd-tx:#D6E2DE}
+:root[data-theme="dark"] .vbd-founder{--vbd:#E3B65B;--vbd-tx:#F6E3B4}
+.vbd.lg{height:27px;font-size:13px;padding:0 11px 0 7px}
+.vbd.lg .vbd-s{width:18px;height:18px}
+.vbd.sm{height:19px;font-size:10.5px;padding:0 7px 0 4px}
+.vbd.sm .vbd-s{width:12px;height:12px}
+.bdgrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.bdcell{border:1px solid var(--line);border-radius:12px;padding:12px 13px;background:var(--paper2)}
+.bdnm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:600;font-size:14.5px}
+.bdcap{color:var(--soft);font-size:12px;margin-top:6px}
+
 /* ---------- buttons ---------- */
 .b{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 16px;
   border-radius:var(--r2);font-size:13.5px;font-weight:600;background:var(--nile);color:#fff;

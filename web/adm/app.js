@@ -102,10 +102,23 @@
 
   var ROLES = { student: "طالب", teacher: "معلم", mod: "مشرف", admin: "أدمن" };
   var BADGES = { founder: "المؤسس", verified: "موثّق", teacher: "معلم" };
+  /* شارة التوثيق: ختم ذاكر (وردة ١٢ ضلعة + قفل) وبيتلوّن حسب النوع */
+  var VSEAL = "M12 2.45Q14.89 1.23 16.78 3.73Q19.88 4.12 20.27 7.23Q22.77 9.11 21.55 12Q22.77 14.89 20.27 16.77Q19.88 19.88 16.78 20.27Q14.89 22.77 12 21.55Q9.11 22.77 7.23 20.27Q4.12 19.88 3.73 16.77Q1.23 14.89 2.45 12Q1.23 9.11 3.73 7.22Q4.12 4.12 7.22 3.73Q9.11 1.23 12 2.45Z";
+  var VBADGE = { founder: ["founder", "المؤسس"], verified: ["student", "موثّق"], teacher: ["teacher", "معلم"] };
+  function vseal(kind, cls) {
+    return '<svg class="vbd-s ' + (cls || "") + ' vbd-' + (kind || "student") + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+      '<path class="vbd-ring" d="' + VSEAL + '"/><circle class="vbd-in" cx="12" cy="12" r="7.5"/>' +
+      '<path class="vbd-ck" d="m8.5 12.4 2.5 2.5 4.6-5.1"/></svg>';
+  }
+  function vbd(kind, label, size) {
+    var k = kind === "verified" ? "student" : (kind || "student");
+    return '<span class="vbd vbd-' + k + (size ? " " + size : "") + '" title="حساب موثّق من ذاكر">' +
+      vseal(k) + '<span class="vbd-t">' + esc(label || "موثّق") + "</span></span>";
+  }
   function badgePill(b) {
     if (!b) return "";
-    var i = b === "founder" ? "award" : b === "verified" ? "shield" : "teacher";
-    return '<span class="pill ' + b + '">' + ic(i) + BADGES[b] + "</span>";
+    var m = VBADGE[b] || [b, BADGES[b] || b];
+    return vbd(m[0], m[1], "sm");
   }
   function rolePill(r) {
     if (!r || r === "student") return "";
@@ -424,7 +437,18 @@
             '<span class="when">' + (ROLES[p.role] || "") + "</span><span></span></div>";
         }).join("") || '<div class="empty">محدش لسه.</div>';
       }
+      var demo = [
+        ["يحيى", "student", "طالب موثّق", "موثّق"],
+        ["أ. ياسمين", "teacher", "مدرس موثّق", "مدرس موثّق"],
+        ["أكاديمية نون", "institution", "مؤسسة تعليمية موثّقة", "مؤسسة موثّقة"]
+      ].map(function (x) {
+        return '<div class="bdcell"><div class="bdnm">' + esc(x[0]) + " " + vbd(x[1], x[3], "lg") + "</div>" +
+          '<div class="bdcap">' + esc(x[2]) + "</div></div>";
+      }).join("") +
+        '<div class="bdcell"><div class="bdnm">' + esc("محمود") + '</div><div class="bdcap">من غير شارة (غير موثّق)</div></div>';
       v.innerHTML =
+        '<div class="card"><div class="hd"><h2>شكل الشارة</h2><span class="sp"></span><span class="tagline">دي اللي بتظهر جنب الاسم</span></div>' +
+        '<div class="bd pad"><div class="bdgrow">' + demo + "</div></div></div>" +
         '<div class="card"><div class="hd"><h2>' + badgePill("founder") + ' المؤسس</h2><span class="sp"></span><span class="tagline">' + num(groups.founder.length) + "</span></div><div class=\"bd\">" + list(groups.founder) + "</div></div>" +
         '<div class="card"><div class="hd"><h2>' + badgePill("verified") + ' موثّق</h2><span class="sp"></span><span class="tagline">' + num(groups.verified.length) + "</span></div><div class=\"bd\">" + list(groups.verified) + "</div></div>" +
         '<div class="card"><div class="hd"><h2>' + badgePill("teacher") + ' معلم</h2><span class="sp"></span><span class="tagline">' + num(groups.teacher.length) + "</span></div><div class=\"bd\">" + list(groups.teacher) + "</div></div>" +
