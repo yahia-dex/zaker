@@ -111,8 +111,8 @@ export default function App() {
   const full = location.pathname.startsWith('/practice')
   return (
     <div id="app" className="min-h-screen">
-      {!bare && !full && <Header />}
-      <main className={bare || full ? '' : 'mx-auto max-w-[560px] px-4 pb-28 pt-4'}>
+      {!bare && !full && !location.pathname.startsWith('/chat/t/') && <Header />}
+      <main className={bare || full || location.pathname.startsWith('/chat/t/') ? '' : 'mx-auto max-w-[560px] px-4 pb-28 pt-4'}>
         <AnimatePresence initial={false}>
           <motion.div
             key={location.pathname + location.search}

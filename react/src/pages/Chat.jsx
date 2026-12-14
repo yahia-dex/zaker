@@ -1,49 +1,36 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
 import { chat, timeOf } from '../lib/chat'
-import { Empty, Skeleton } from '../components/ui'
+
+function initials(name) {
+  const s = String(name || '؟').trim()
+  return s.slice(0, 2)
+}
 
 export default function Chat() {
   const [state, setState] = useState({ loading: true })
-  const [code, setCode] = useState('')
-  const [err, setErr] = useState('')
-  const [copied, setCopied] = useState(false)
   const nav = useNavigate()
 
   useEffect(() => {
+    let alive = true
     chat.list()
-      .then((d) => setState({ loading: false, data: d }))
-      .catch((e) => setState({ loading: false, error: e.status }))
+      .then((d) => alive && setState({ loading: false, data: d }))
+      .catch((e) => alive && setState({ loading: false, error: e.status }))
+    return () => { alive = false }
   }, [])
 
-  async function addFriend(e) {
-    e.preventDefault()
-    setErr('')
-    const c = code.trim().toUpperCase()
-    if (!c) return
-    try {
-      const d = await chat.openDm(c)
-      const id = d.thread && d.thread.id ? d.thread.id : d.id
-      if (id) nav('/chat/t/' + id)
-      else setErr('مش لاقي الكود ده')
-    } catch (ex) {
-      setErr(ex.body && ex.body.message ? ex.body.message : 'الكود مش مظبوط')
-    }
+  if (state.loading) {
+    return <div className="cz scr"><div className="cz-top"><h1>الشات</h1></div><div className="cz-body" /></div>
   }
-
-  if (state.loading) return <div className="mt-4"><Skeleton rows={4} /></div>
 
   if (state.error === 401) {
     return (
-      <div>
-        <h1 className="text-[26px]">الشات</h1>
-        <div className="mt-4">
-          <Empty
-            title="الشات محتاج حساب"
-            note="سجّل دخول عشان تشوف محادثاتك."
-            action={<Link to="/me" className="mt-4 inline-flex min-h-[46px] items-center rounded-2xl bg-nile px-5 font-bold text-white">تسجيل الدخول</Link>}
-          />
+      <div className="cz scr">
+        <div className="cz-top"><h1>الشات</h1></div>
+        <div className="cz-body">
+          <p className="cz-lead">الشات محتاج حساب. سجّل أو ادخل عشان تكلّم الطلاب وتشوف المحادثات.</p>
+          <Link to="/me" className="btn block">سجّل أو ادخل</Link>
+          <p className="cz-back"><Link to="/">رجوع للرئيسية</Link></p>
         </div>
       </div>
     )
@@ -54,64 +41,77 @@ export default function Chat() {
   const me = d.me || {}
 
   return (
-    <div>
-      <h1 className="text-[26px]">الشات</h1>
-      <p className="mt-1 text-[13.5px] text-soft">كودك اللي بتشاركه مع زمايلك، ومحادثاتك.</p>
-
-      <div className="mt-4 flex items-center gap-2 rounded-xl2 border border-line bg-card p-3 shadow-soft">
-        <span className="text-[12.5px] text-soft">كودك</span>
-        <span dir="ltr" className="num flex-1 text-[17px] font-bold tracking-wide">{me.code || '-'}</span>
-        <button
-          onClick={() => {
-            if (navigator.clipboard) navigator.clipboard.writeText(me.code || '')
-            setCopied(true)
-            setTimeout(() => setCopied(false), 1600)
-          }}
-          className="min-h-[38px] rounded-xl border border-line px-3 text-[12.5px] font-bold"
-        >
-          {copied ? 'اتنسخ' : 'انسخ'}
+    <div className="cz scr">
+      <div className="cz-top">
+        <h1>الشات</h1>
+        <button className="cz-me" aria-label="بروفايلي" onClick={() => nav('/me')}>
+          <span className="cz-avt ini sm">{initials(me.name || me.uname)}</span>
+        </button>
+        <button className="cz-ico" aria-label="محادثة جديدة" onClick={() => nav('/me')}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
         </button>
       </div>
 
-      <form onSubmit={addFriend} className="mt-2.5 flex gap-2">
-        <input
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder="ZK-XXXXX"
-          dir="ltr"
-          aria-label="كود زميل"
-          className="h-12 min-w-0 flex-1 rounded-2xl border border-line bg-card px-3 text-center text-[15px] tracking-wide outline-none focus:border-nile"
-        />
-        <button className="min-h-[48px] rounded-2xl bg-ink px-4 font-bold text-paper">أضف زميل</button>
-      </form>
-      {err && <p className="mt-2 rounded-xl bg-pen/10 px-3 py-2 text-[13px] font-semibold text-pen">{err}</p>}
-
-      <div className="mt-5 space-y-2.5">
-        {threads.length === 0 && <Empty title="مفيش محادثات لسه" note="ابعت كودك لزميلك، أو ابعتله كوده." />}
-        {threads.map((t, i) => (
-          <motion.div key={t.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.03, 0.2), duration: 0.26 }}>
-            <Link to={'/chat/t/' + encodeURIComponent(t.id)} className="flex items-center gap-3 rounded-xl2 border border-line bg-card p-3 shadow-soft active:scale-[.99]">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-nile/10 text-[18px] font-bold text-nile">
-                {(t.title || '؟').slice(0, 1)}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center justify-between gap-2">
-                  <span className="truncate text-[15px] font-bold">{t.title || 'محادثة'}</span>
-                  <span className="num shrink-0 text-[11px] text-soft">{t.lastAt ? timeOf(t.lastAt) : ''}</span>
-                </span>
-                <span className="mt-0.5 flex items-center justify-between gap-2">
-                  <span className="truncate text-[12.5px] text-soft">{t.last || 'ابدأ الكلام'}</span>
-                  {t.unread > 0 && (
-                    <span className="num grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1.5 text-[11px] font-bold text-[#201a08]">{t.unread}</span>
-                  )}
-                </span>
-              </span>
-            </Link>
-          </motion.div>
-        ))}
+      <div className="cz-sbox">
+        <span className="cz-sico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.6-3.6" /></svg>
+        </span>
+        <input id="czfind" type="search" placeholder="ابحث عن أي طالب بالاسم أو @اليوزر" aria-label="ابحث عن أي طالب بالاسم أو @اليوزر" />
       </div>
 
-      <p className="mt-6 text-[12px] leading-relaxed text-soft">الصور والملفات والمجموعات وزيكا لسه على الشات القديم.</p>
+      <div className="cz-seg">
+        <button type="button" className="on">الرسايل</button>
+        <button type="button">الطلبات</button>
+      </div>
+
+      <div className="cz-body">
+        <button className="cz-zika" onClick={() => nav('/chat/t/zika')}>
+          <img className="zkav" src="/zika/head-128.webp" alt="زيكا" width="42" height="42" />
+          <span className="t"><b>زيكا</b><span>مساعدك في المنهج · اسأل عن أي درس أو سؤال</span></span>
+        </button>
+
+        <div className="cz-acts">
+          <button type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="9" r="3.2" /><path d="M3.5 19c.6-2.7 2.8-4.3 5.5-4.3s4.9 1.6 5.5 4.3" /><circle cx="17" cy="10" r="2.4" /><path d="M16 14.6c2.3.2 3.9 1.6 4.4 4" /></svg>
+            مجموعة جديدة
+          </button>
+          <button type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 12.5c0 3.6-3.6 6.5-8 6.5a9.6 9.6 0 0 1-2.6-.35L5 20.5l1-3.1A6.6 6.6 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z" /></svg>
+            أضف زميل
+          </button>
+        </div>
+
+        <div className="cz-code">
+          <button type="button" className="cz-cme">
+            <span className="cz-avt ini me-av">{initials(me.name || me.uname)}</span>
+            <span className="grow">
+              <span className="k">اسم المستخدم بتاعك · دوس تفتح بروفايلك</span>
+              <br />
+              <b id="czcode" dir="ltr">{me.uname ? '@' + me.uname : me.code || '-'}</b>
+            </span>
+          </button>
+          <button className="cz-copy">غيّر</button>
+        </div>
+
+        <ul className="cz-list">
+          {threads.map((t) => (
+            <li key={t.id}>
+              <button className="cz-row" onClick={() => nav('/chat/t/' + encodeURIComponent(t.id))}>
+                <span className={'cz-avt ini ' + (t.kind === 'room' ? 'room' : '')}>{initials(t.title)}</span>
+                <span className="m">
+                  <b>{t.title || 'محادثة'}</b>
+                  <span>{t.last || 'ابدأ الكلام'}</span>
+                </span>
+                <span className="r">
+                  <time className="num">{t.lastAt ? timeOf(t.lastAt) : ''}</time>
+                  {t.unread > 0 ? <i className="cz-un num">{t.unread}</i> : null}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {threads.length === 0 && <p className="cz-lead">مفيش محادثات لسه.</p>}
+      </div>
     </div>
   )
 }
