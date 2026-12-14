@@ -64,6 +64,7 @@ export const progress = {
     cur.at = Date.now()
     all[k] = cur
     localStorage.setItem('zk-prog', JSON.stringify(all))
+    window.dispatchEvent(new Event('zk-progress'))
   },
   last() {
     const all = this.all()

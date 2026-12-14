@@ -111,6 +111,7 @@ export default function App() {
     location.pathname === '/' ||
     location.pathname === '/subjects' ||
     location.pathname === '/tools' ||
+    location.pathname === '/me' ||
     location.pathname.startsWith('/s/')
   const full = location.pathname.startsWith('/practice') || location.pathname === '/notebook'
   return (
