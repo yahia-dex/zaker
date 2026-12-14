@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#FBF6EA">
+<title>ذاكر · لوحة الإدارة</title>
+<link rel="icon" type="image/svg+xml" href="/logo/favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="/logo/apple-touch-180.png">
+<script>(function(){try{var v=localStorage.getItem('zk.theme.v1');var d=v==='dark'||(!v&&window.matchMedia&&matchMedia('(prefers-color-scheme:dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>
+<link rel="preload" href="/fonts/Reem-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/IBM-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/adm/app.css?v=1">
+</head>
+<body>
+<div id="boot" class="boot"><i class="spin"></i><span>بنجهّز اللوحة…</span></div>
+
+<div id="gate" class="gate" hidden>
+  <div class="gate-card">
+    <img class="gate-mark" src="/logo/emblem-300.webp" alt="ذاكر" width="56" height="56">
+    <h1>لوحة إدارة ذاكر</h1>
+    <p id="gate-txt">الصفحة دي للإدارة بس.</p>
+    <a id="gate-go" class="b" href="/">افتح ذاكر</a>
+  </div>
+</div>
+
+<div id="app" class="app" hidden>
+  <aside id="rail" class="rail" aria-label="أقسام اللوحة">
+    <div class="brand">
+      <img src="/logo/emblem-300.webp" alt="" width="30" height="30">
+      <b>ذاكر</b><span class="tag">الإدارة</span>
+    </div>
+    <nav id="nav" class="nav"></nav>
+    <div class="rail-foot">
+      <div id="me" class="me"></div>
+      <div class="rail-row">
+        <button id="theme" class="icobtn" type="button" title="الوضع الليلي" aria-label="الوضع الليلي"></button>
+        <a class="icobtn" href="/" target="_blank" rel="noopener" title="الموقع" aria-label="الموقع"></a>
+      </div>
+    </div>
+  </aside>
+  <div id="scrim" class="scrim" hidden></div>
+  <div class="main">
+    <header class="top">
+      <button id="menu" class="icobtn only-mobile" type="button" aria-label="الأقسام"></button>
+      <div class="top-title"><h1 id="ttl">نظرة عامة</h1><p id="sub"></p></div>
+      <div class="top-actions">
+        <div class="search">
+          <input id="q" type="search" placeholder="دوّر باسم أو @اسم أو إيميل" autocomplete="off">
+        </div>
+        <button id="refresh" class="icobtn" type="button" title="تحديث" aria-label="تحديث"></button>
+      </div>
+    </header>
+    <main id="view" class="view" aria-live="polite"></main>
+  </div>
+</div>
+
+<div id="sheet" class="sheet" hidden><div class="sheet-in" id="sheet-in"></div></div>
+<div id="dlg" class="dlg" hidden><div class="dlg-in" id="dlg-in"></div></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script src="/adm/app.js?v=1"></script>
+</body>
+</html>
