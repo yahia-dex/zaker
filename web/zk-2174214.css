@@ -619,86 +619,155 @@ body.gate-full{padding-inline-start:0}
 }
 
 /* ============================================================
-   rail variants (14 Dec 2026): three switchable directions.
-   ?rail=1|2|3 on the same link, kept in localStorage.
-   One spacing scale across all three: 4 / 8 / 12 / 16 / 24 / 28.
-   Row height 48, icon column 24, icon-to-label 12, item gap 4,
-   group gap 28, rail padding 24 x 16, account row 56.
+   the rail (14 Dec 2026): one direction, a living rail.
+   The name alone at the top with air above it, the study items,
+   the day's goal in the dead space, the account at the bottom.
+   Folds to an icon column on a computer, a drawer on a phone.
+   One spacing scale: 4 / 8 / 12 / 16 / 24 / 28.
+   Row 48, icon column 24, icon-to-label 12, item gap 4,
+   group gap 28, rail padding 32 x 16, account row 56.
    ============================================================ */
 .nav .nva-wrap{position:relative;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 .nav .nvr{display:none;position:absolute;inset:-5px;width:calc(100% + 10px);height:calc(100% + 10px);transform:rotate(-90deg);pointer-events:none}
 .nav .nvr-t{fill:none;stroke:color-mix(in srgb,var(--line) 90%,transparent);stroke-width:2.6}
 .nav .nvr-p{fill:none;stroke:var(--gold);stroke-width:2.6;stroke-linecap:round;transition:stroke-dashoffset .45s cubic-bezier(.22,.9,.24,1)}
-
 .nav .nvg-goal{display:none;max-width:none;margin:0;flex-direction:column}
 .nav .nvg-t{display:block;font-size:10.5px;font-weight:700;letter-spacing:1.2px;color:var(--gold);line-height:16px}
 .nav .nvg-goal b{display:block;margin:4px 0 12px;font-size:20px;line-height:24px;color:var(--ink);font-family:"Reem Kufi",Plex,sans-serif;font-weight:700}
 .nav .nvg-b{display:block;height:4px;border-radius:4px;background:color-mix(in srgb,var(--line) 55%,transparent);overflow:hidden}
 .nav .nvg-b i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--gold),#e6c883)}
 .nav .nvg-n{display:block;margin-top:12px;font-size:11.5px;line-height:1.65;color:var(--soft)}
+.nvtg,.mnb{display:none}
+.nvd{display:none}
 
 @media (min-width:1024px){
-  /* shared rhythm: every row the same height, one icon line, one label line */
-  .nav .nb{margin:0 0 28px;padding:0 8px;display:flex!important;align-items:center;gap:10px;height:36px;
-    font-family:"Reem Kufi",Plex,sans-serif;font-size:20px;font-weight:700;color:var(--ink);letter-spacing:0}
-  .nav .nb .nbem{width:26px;height:26px;display:block}
-  .nav .nb .nbem.d{display:none}
-  :root[data-theme="dark"] .nav .nb .nbem{display:none}
-  :root[data-theme="dark"] .nav .nb .nbem.d{display:block}
-  .nav .nvg{margin:0 0 12px;padding:0 8px;line-height:16px}
-  .nav .nv{gap:4px;max-width:none;margin:0}
-  .nav .nv a{height:48px;padding:0 8px;gap:12px;border-radius:11px;font-size:15px;font-weight:500;
-    display:flex;align-items:center;justify-content:flex-start;color:var(--soft)}
+  :root{--railw:236px}
+  html[data-navc="1"]{--railw:76px}
+  body{padding-inline-start:var(--railw);transition:padding-inline-start 210ms cubic-bezier(.22,.9,.24,1)}
+  .nav{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+    width:var(--railw);padding:32px 16px 20px;background:color-mix(in srgb,var(--paper2) 45%,var(--paper));
+    transition:width 210ms cubic-bezier(.22,.9,.24,1),padding 210ms cubic-bezier(.22,.9,.24,1)}
+
+  /* the header: the name alone, with air above it */
+  .nav .nb{display:flex!important;align-items:center;gap:10px;height:32px;margin:0 0 28px;padding:0 8px;
+    font-family:"Reem Kufi",Plex,sans-serif;font-size:21px;font-weight:700;color:var(--ink);letter-spacing:.2px}
+  .nav .nb .nbem{display:none!important}
+  .nvtg{display:flex;align-items:center;justify-content:center;width:30px;height:30px;flex:0 0 30px;padding:0;
+    margin-inline-start:auto;border:1px solid color-mix(in srgb,var(--line) 85%,transparent);border-radius:9px;
+    background:transparent;color:var(--soft);cursor:pointer;
+    transition:background 160ms ease,color 160ms ease,border-color 160ms ease}
+  .nvtg:hover{background:color-mix(in srgb,var(--gold) 12%,transparent);color:var(--ink)}
+  .nvtg svg{width:17px;height:17px;display:block;transition:transform 210ms cubic-bezier(.22,.9,.24,1)}
+  html[data-navc="1"] .nvtg svg{transform:rotate(180deg)}
+
+  /* one rhythm: every row the same height, one icon line, one label line */
+  .nav .nvg{display:block;margin:0 0 12px;padding:0 8px;line-height:16px;font-size:10.5px;font-weight:700;
+    letter-spacing:1.5px;color:var(--soft);opacity:.68}
+  .nav .nv{display:flex;flex-direction:column;gap:4px;max-width:none;margin:0;flex:1 1 auto;min-height:0}
+  .nav .nv a{flex:0 0 auto;height:48px;padding:0 8px;gap:12px;border-radius:11px;font-size:15px;font-weight:500;
+    display:flex;align-items:center;justify-content:flex-start;color:var(--soft);position:relative}
   .nav .nv a .nic{width:24px;height:24px;flex:0 0 24px;display:flex;align-items:center;justify-content:center;background:none!important}
   .nav .nv a svg{width:21px;height:21px;display:block}
+  .nav .nv a:hover{color:var(--ink);background:color-mix(in srgb,var(--gold) 6%,transparent)}
   .nav .nv a.on{font-weight:700;color:var(--ink);background:none}
   .nav .nv a.on:before{display:none}
+  .nav .nv a.on .nic{color:var(--gold)}
   .nav .nv a.on:after{content:"";position:absolute;inset-inline-start:0;top:50%;margin-top:-2px;width:4px;height:4px;border-radius:50%;background:var(--gold)}
-  .nav .nvme{margin-top:auto;height:56px;padding:0 12px;border-radius:16px;gap:12px;background:transparent;
+  /* the goal earns the dead space above the account */
+  .nav .nvg-goal{display:flex;margin-top:auto;margin-bottom:16px;padding:16px 14px;border-radius:16px;
+    background:var(--card);border:1px solid color-mix(in srgb,var(--line) 65%,transparent)}
+  .nav .nvme{margin-top:0;height:56px;padding:0 12px;border-radius:16px;gap:12px;position:relative;
+    background:color-mix(in srgb,var(--card) 55%,transparent);border:1px solid transparent;
     flex-direction:row;justify-content:flex-start;align-items:center}
+  :root[data-theme="dark"] .nav .nvme{background:color-mix(in srgb,var(--card) 70%,transparent)}
   .nav .nvme .nvt{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;line-height:1.35}
-  .nav .nvme .nvt b{font-size:14px;font-weight:600;color:var(--ink);max-width:128px}
+  .nav .nvme .nvt b{font-size:14px;font-weight:600;color:var(--ink);max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .nav .nvme .nvt small{display:block;font-size:11.5px;color:var(--soft);max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .nav .nvme.on:after{display:none}
   .nav .nvme.on .nvt b{color:var(--nile)}
 
-  /* ---------- 1: a paper panel ---------- */
-  html[data-rail="1"] .nav{background:var(--card);border-inline-end:1px solid color-mix(in srgb,var(--line) 45%,transparent);
-    box-shadow:-24px 0 48px -40px rgba(31,42,42,.5);padding:24px 16px 20px}
-  html[data-rail="1"] .nav .nv a.on{background:color-mix(in srgb,var(--gold) 10%,transparent);color:var(--ink)}
-  html[data-rail="1"] .nav .nv a.on .nic{color:var(--gold)}
-  html[data-rail="1"] .nav .nv a.on:after{display:none}
-  html[data-rail="1"] .nav .nv a:hover{background:color-mix(in srgb,var(--gold) 6%,transparent)}
-  html[data-rail="1"] .nav .nvme{background:var(--paper);border:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
-  html[data-rail="1"] .nav .nvr{display:block}
-  :root[data-theme="dark"][data-rail="1"] .nav{box-shadow:-24px 0 48px -34px rgba(0,0,0,.85);
-    border-inline-end-color:color-mix(in srgb,var(--line) 70%,transparent)}
-  :root[data-theme="dark"][data-rail="1"] .nav .nvme{background:color-mix(in srgb,var(--paper) 70%,transparent)}
+  /* folded: icons only, the words come back on hover */
+  html[data-navc="1"] .nav{padding:32px 12px 20px}
+  html[data-navc="1"] .nav .nb{flex-direction:column;justify-content:center;height:auto;gap:10px;padding:0}
+  html[data-navc="1"] .nav .nb>span{display:block;font-size:17px;letter-spacing:0}
+  html[data-navc="1"] .nvtg{margin:0;border-color:var(--line);border-radius:10px}
+  html[data-navc="1"] .nvtg:hover{background:color-mix(in srgb,var(--gold) 12%,transparent);color:var(--ink);
+    border-color:color-mix(in srgb,var(--gold) 40%,var(--line))}
+  html[data-navc="1"] .nav .nvg{display:none}
+  html[data-navc="1"] .nav .nvg-goal{display:none}
+  html[data-navc="1"] .nav .nv a{justify-content:center;padding:0}
+  html[data-navc="1"] .nav .nv a.on:after{inset-inline-start:9px}
+  html[data-navc="1"] .nav .nvme{margin-top:auto;justify-content:center;padding:0;gap:0;background:transparent;border-color:transparent}
+  html[data-navc="1"] .nav .nv a .nvl,
+  html[data-navc="1"] .nav .nvme .nvt{position:absolute;inset-inline-end:calc(100% + 12px);top:50%;transform:translateY(-50%);
+    display:flex;flex-direction:column;align-items:flex-start;background:var(--ink);color:var(--paper);
+    font-size:12.5px;font-weight:600;line-height:1.25;text-align:start;padding:8px 11px;border-radius:9px;
+    white-space:nowrap;opacity:0;pointer-events:none;z-index:6;transition:opacity 140ms ease}
+  html[data-navc="1"] .nav .nv a:hover .nvl,
+  html[data-navc="1"] .nav .nv a:focus-visible .nvl,
+  html[data-navc="1"] .nav .nvme:hover .nvt,
+  html[data-navc="1"] .nav .nvme:focus-visible .nvt{opacity:1}
+  html[data-navc="1"] .nav .nvme .nvt b{color:inherit;max-width:none}
+  html[data-navc="1"] .nav .nvme .nvt small{color:inherit;opacity:.72;max-width:none}
+  :root[data-theme="dark"][data-navc="1"] .nav .nv a .nvl,
+  :root[data-theme="dark"][data-navc="1"] .nav .nvme .nvt{background:color-mix(in srgb,var(--card) 96%,transparent);
+    color:var(--ink);border:1px solid var(--line)}
+}
 
-  /* ---------- 2: a quiet spine ---------- */
-  html[data-rail="2"] .nav{background:transparent;padding:24px 16px 20px}
-  html[data-rail="2"] .nav .nb{font-family:Plex,system-ui,sans-serif;font-size:13px;font-weight:600;color:var(--soft);
-    padding:0 12px;gap:8px}
-  html[data-rail="2"] .nav .nb .nbem{width:20px;height:20px;opacity:.85}
-  html[data-rail="2"] .nav .nvg{padding:0 12px}
-  html[data-rail="2"] .nav .nv a{padding:0 12px;font-size:16.5px;color:var(--ink)}
-  html[data-rail="2"] .nav .nv a svg{width:20px;height:20px;opacity:.72}
-  html[data-rail="2"] .nav .nv a.on .nic{color:var(--ink)}
-  html[data-rail="2"] .nav .nv a.on:after{width:2px;height:20px;margin-top:-10px;border-radius:2px;inset-inline-start:2px}
-  html[data-rail="2"] .nav .nv a:hover{background:color-mix(in srgb,var(--nile) 4%,transparent)}
-  html[data-rail="2"] .nav .nvme{border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:999px;
-    transition:background 180ms ease,border-color 180ms ease}
-  html[data-rail="2"] .nav .nvme:hover{background:color-mix(in srgb,var(--paper2) 55%,transparent)}
-  html[data-rail="2"] .nav .nvme .nva{width:30px;height:30px}
-  html[data-rail="2"] .nav .nvme .nvt small{max-height:0;opacity:0;overflow:hidden;transition:max-height 200ms ease,opacity 200ms ease}
-  html[data-rail="2"] .nav .nvme:hover .nvt small{max-height:16px;opacity:1}
-  :root[data-theme="dark"][data-rail="2"] .nav .nvme:hover{background:color-mix(in srgb,var(--card) 70%,transparent)}
-
-  /* ---------- 3: a living rail ---------- */
-  html[data-rail="3"] .nav{background:color-mix(in srgb,var(--paper2) 45%,var(--paper));padding:24px 16px 20px}
-  html[data-rail="3"] .nav .nv a.on .nic{color:var(--gold)}
-  html[data-rail="3"] .nav .nvg-goal{display:flex;margin-top:auto;margin-bottom:16px;padding:16px 14px;border-radius:16px;
-    background:var(--card);border:1px solid color-mix(in srgb,var(--line) 65%,transparent)}
-  html[data-rail="3"] .nav .nvme{margin-top:0;background:color-mix(in srgb,var(--card) 55%,transparent)}
-  :root[data-theme="dark"][data-rail="3"] .nav .nvme{background:color-mix(in srgb,var(--card) 70%,transparent)}
+/* the phone: the same rail as a drawer, and the bottom bar stays the quick way round */
+@media (max-width:1023px){
+  .mnb{display:flex;align-items:center;justify-content:center;width:36px;height:36px;flex:0 0 36px;padding:0;
+    border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--soft);cursor:pointer}
+  .mnb svg{width:18px;height:18px;display:block}
+  .top{gap:10px}
+  .topr{margin-inline-start:auto}
+  body.noNav .mnb{display:none}
+  .nvd{display:block;position:fixed;inset:0;z-index:120;pointer-events:none}
+  body.noNav .nvd{display:none}
+  html[data-drawer="1"] body{overflow:hidden}
+  .nvd-s{position:absolute;inset:0;background:rgba(18,24,24,.44);opacity:0;transition:opacity 220ms ease}
+  .nvd-p{position:absolute;top:0;bottom:0;right:0;width:min(304px,86vw);display:flex;flex-direction:column;
+    padding:calc(28px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));
+    background:var(--paper);border-inline-start:1px solid color-mix(in srgb,var(--line) 60%,transparent);
+    transform:translateX(104%);transition:transform 240ms cubic-bezier(.22,.9,.24,1);overflow-y:auto}
+  html[data-drawer="1"] .nvd{pointer-events:auto}
+  html[data-drawer="1"] .nvd-s{opacity:1}
+  html[data-drawer="1"] .nvd-p{transform:none}
+  .nvd .nb{display:flex!important;align-items:center;gap:10px;height:32px;margin:0 0 28px;padding:0 8px;
+    font-family:"Reem Kufi",Plex,sans-serif;font-size:21px;font-weight:700;color:var(--ink)}
+  .nvd .nb .nbem{display:none!important}
+  .nvd .nvtg{display:flex;align-items:center;justify-content:center;width:30px;height:30px;flex:0 0 30px;padding:0;
+    margin-inline-start:auto;border:0;border-radius:9px;background:transparent;color:var(--soft)}
+  .nvd .nvtg svg{width:17px;height:17px;display:block}
+  .nvd .nv{display:flex;flex-direction:column;gap:4px;margin:0;max-width:none;flex:1 1 auto;min-height:0}
+  .nvd .nvg{display:block;margin:0 0 12px;padding:0 8px;line-height:16px;font-size:10.5px;font-weight:700;
+    letter-spacing:1.5px;color:var(--soft);opacity:.68}
+  .nvd .nv a{flex:0 0 auto;height:48px;padding:0 8px;gap:12px;border-radius:11px;font-size:15px;font-weight:500;
+    display:flex;align-items:center;justify-content:flex-start;color:var(--soft);position:relative;text-decoration:none}
+  .nvd .nv a .nic{width:24px;height:24px;flex:0 0 24px;display:flex;align-items:center;justify-content:center}
+  .nvd .nv a svg{width:21px;height:21px;display:block}
+  .nvd .nv a.on{font-weight:700;color:var(--ink)}
+  .nvd .nv a.on:before{display:none}
+  .nvd .nv a.on .nic{color:var(--gold)}
+  .nvd .nv a.on:after{content:"";position:absolute;inset-inline-start:0;top:50%;margin-top:-2px;width:4px;height:4px;border-radius:50%;background:var(--gold)}
+  .nvd .nvg-goal{display:flex;margin-top:auto;margin-bottom:16px;padding:16px 14px;border-radius:16px;
+    background:var(--card);border:1px solid color-mix(in srgb,var(--line) 65%,transparent);flex-direction:column}
+  .nvd .nvg-t{display:block;font-size:10.5px;font-weight:700;letter-spacing:1.2px;color:var(--gold);line-height:16px}
+  .nvd .nvg-goal b{display:block;margin:4px 0 12px;font-size:20px;line-height:24px;color:var(--ink);
+    font-family:"Reem Kufi",Plex,sans-serif;font-weight:700}
+  .nvd .nvg-b{display:block;height:4px;border-radius:4px;background:color-mix(in srgb,var(--line) 55%,transparent);overflow:hidden}
+  .nvd .nvg-b i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--gold),#e6c883)}
+  .nvd .nvg-n{display:block;margin-top:12px;font-size:11.5px;line-height:1.65;color:var(--soft)}
+  .nvd .nvme{margin-top:0;height:56px;padding:0 12px;border-radius:16px;gap:12px;position:relative;
+    background:color-mix(in srgb,var(--card) 55%,transparent);flex-direction:row;justify-content:flex-start;align-items:center;text-decoration:none}
+  .nvd .nvme .nva-wrap{position:relative;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .nvd .nvme .nva{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;overflow:hidden;
+    background:color-mix(in srgb,var(--nile) 10%,var(--card));color:var(--nile);font-family:"Reem Kufi",Plex,sans-serif;
+    font-size:14px;font-weight:700}
+  .nvd .nvme .nva svg{width:17px;height:17px}
+  .nvd .nvme .nva img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+  .nvd .nvme .nvt{display:flex;flex-direction:column;align-items:flex-start;min-width:0;line-height:1.35}
+  .nvd .nvme .nvt b{font-size:14px;font-weight:600;color:var(--ink)}
+  .nvd .nvme .nvt small{display:block;font-size:11.5px;color:var(--soft);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nvd .nvr{display:none}
 }

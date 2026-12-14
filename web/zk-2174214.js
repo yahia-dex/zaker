@@ -12,13 +12,11 @@
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
   }
   try { if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { if (themeGet() === 'auto') themeApply(); }); } catch (e) {}
-  var RAIL = (function () {
-    var m = (location.search || '').match(/[?&]rail=([123])\b/), v = m ? m[1] : '';
-    try { if (v) localStorage.setItem('zk_rail', v); v = v || localStorage.getItem('zk_rail') || '1'; } catch (e) { v = v || '1'; }
-    if (v !== '1' && v !== '2' && v !== '3') v = '1';
-    document.documentElement.setAttribute('data-rail', v);
-    return v;
-  })();
+  /* the rail: one direction now, and it remembers whether it is folded */
+  var NAVC_K = 'zk.navc';
+  function navcGet() { try { return localStorage.getItem(NAVC_K) === '1'; } catch (e) { return false; } }
+  function navcSet(v) { try { localStorage.setItem(NAVC_K, v ? '1' : '0'); } catch (e) {} }
+  if (navcGet()) document.documentElement.setAttribute('data-navc', '1');
   var app = document.getElementById('app'), navEl = document.getElementById('nav');
 
   /* ---------- helpers ---------- */
@@ -373,7 +371,7 @@
       io.observe(el);
     } catch (e) { el.classList.add('in'); }
   }
-  function render(h, opt) { opt = opt || {}; app.innerHTML = '<div class="scr' + (opt.still ? ' still' : '') + '">' + h + '<div class="cpr"><span class="cprk">© 2026</span> <span class="sig">يحيى رضا</span><span class="cprk"> · جميع الحقوق محفوظة</span></div></div>'; document.body.classList.toggle('noNav', !!opt.noNav); document.body.classList.toggle('gate-full', h.indexOf('class="gate2"') !== -1); cprReveal(app.querySelector('.cpr')); navEl.hidden = !!opt.noNav; $$('#nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.t === opt.tab); }); navPaint(); window.scrollTo(0, 0); a11y(app); setTimeout(fitFoot, 0); var ac = $('#acc'); if (ac) ac.onclick = function () { go('#/account'); }; typeset(app); }
+  function render(h, opt) { opt = opt || {}; app.innerHTML = '<div class="scr' + (opt.still ? ' still' : '') + '">' + h + '<div class="cpr"><span class="cprk">© 2026</span> <span class="sig">يحيى رضا</span><span class="cprk"> · جميع الحقوق محفوظة</span></div></div>'; document.body.classList.toggle('noNav', !!opt.noNav); document.body.classList.toggle('gate-full', h.indexOf('class="gate2"') !== -1); cprReveal(app.querySelector('.cpr')); navEl.hidden = !!opt.noNav; $$('#nav a, #navd a').forEach(function (a) { a.classList.toggle('on', a.dataset.t === opt.tab); }); navPaint(); window.scrollTo(0, 0); a11y(app); setTimeout(fitFoot, 0); var ac = $('#acc'); if (ac) ac.onclick = function () { go('#/account'); }; typeset(app); }
   function go(h) { location.hash = h; }
   function toast(t) { var e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 2200); }
   function isIOS() { var u = navigator.userAgent; return /iPhone|iPad|iPod/.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
@@ -400,7 +398,7 @@
 
   function topbar() {
     var ini = S.user ? esc(String(S.user.name || S.user.email || '؟').trim().slice(0, 1)) : '';
-    return '<div class="top"><div class="brand"><span class="lg nbl"><img class="wm" src="/logo/brand-wordmark-light.svg" alt="ذاكر" decoding="async"><img class="em" src="/logo/brand-emblem-light.svg" alt="" decoding="async"></span><span class="lg nbd"><img class="wm" src="/logo/brand-wordmark-dark.svg" alt="ذاكر" decoding="async"><img class="em" src="/logo/brand-emblem-dark.svg" alt="" decoding="async"></span></div><div class="topr">' + themeBtn() + streakChip() + '<button class="ava' + (S.user ? ' in' : '') + '" id="acc" aria-label="حسابك">' + (ini || IC.person) + '</button></div></div>';
+    return '<div class="top"><button class="mnb" id="mnb" aria-label="القائمة" aria-expanded="false" aria-controls="navd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16"></path><path d="M4 12h16"></path><path d="M4 17h16"></path></svg></button><div class="brand"><span class="lg nbl"><img class="wm" src="/logo/brand-wordmark-light.svg" alt="ذاكر" decoding="async"><img class="em" src="/logo/brand-emblem-light.svg" alt="" decoding="async"></span><span class="lg nbd"><img class="wm" src="/logo/brand-wordmark-dark.svg" alt="ذاكر" decoding="async"><img class="em" src="/logo/brand-emblem-dark.svg" alt="" decoding="async"></span></div><div class="topr">' + themeBtn() + streakChip() + '<button class="ava' + (S.user ? ' in' : '') + '" id="acc" aria-label="حسابك">' + (ini || IC.person) + '</button></div></div>';
   }
 
   /* ---------- auth (same endpoints as the main site, through the worker proxy) ---------- */
@@ -525,6 +523,9 @@
     if (S.user) syncPush(true).then(fin); else fin();
   }
   function boot() {
+    /* paint from what we already have, so a refresh lands where the person was
+       and never on the landing copy, then reconcile with the server */
+    try { route(); } catch (e) {}
     jget('/api/me').then(function (d) {
       if (d && d.user) {
         var prev = S.owner || '';
@@ -679,22 +680,23 @@
     if (!u || !v) return '';
     return '/api/av?u=' + encodeURIComponent(u) + '&v=' + v;
   }
-  function navPaint() {
-    var a = document.getElementById('nva'); if (!a) return;
+  function paintRail(p) {
+    p = p || '';
+    var a = document.getElementById(p + 'va'); if (!a) return;
     if (!S.user) {
       a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="3.4"/><path d="M5.5 20c.6-3.6 3.3-5.6 6.5-5.6s5.9 2 6.5 5.6"/></svg>';
     } else {
       a.innerHTML = avHtml();
     }
-    var n = document.getElementById('nvn'), u = document.getElementById('nvu');
+    var n = document.getElementById(p + 'vn'), u = document.getElementById(p + 'vu');
     if (n) n.textContent = S.user ? (String(S.user.name || '').trim() || 'حسابك') : 'حسابك';
     if (u) u.textContent = (S.user && S.user.username) ? '@' + S.user.username : '';
     var goal = S.goal || 10, today = todayN(), pc = Math.min(100, Math.round(100 * today / goal));
-    var gn = document.getElementById('nvgn');
+    var gn = document.getElementById(p + 'gn');
     if (gn) gn.textContent = ar(today) + '/' + ar(goal);
-    var gp = document.getElementById('nvgp');
+    var gp = document.getElementById(p + 'gp');
     if (gp) gp.style.width = pc + '%';
-    var gx = document.getElementById('nvgnx');
+    var gx = document.getElementById(p + 'gnx');
     if (gx) {
       var tot = 0, bys = {};
       for (var qid in S.q) { var rr = S.q[qid]; if (!rr) continue; tot++;
@@ -707,13 +709,14 @@
       else if (today < goal) gx.textContent = 'فاضل ' + ar(goal - today) + ' سؤال على هدف النهاردة.';
       else gx.textContent = 'هدف النهاردة خلص. تمام.';
     }
-    var ring = document.getElementById('nvrp');
+    var ring = document.getElementById(p + 'vrp');
     if (ring) {
       var C = 2 * Math.PI * 15.5, frac = Math.min(1, goal ? today / goal : 0);
       ring.style.strokeDasharray = C.toFixed(1);
       ring.style.strokeDashoffset = (C * (1 - frac)).toFixed(1);
     }
   }
+  function navPaint() { paintRail(''); paintRail('d'); }
   function avHtml() {
     var src = avSrc();
     if (src) return '<img class="acc-avi" src="' + esc(src) + '" alt="">';
@@ -3076,8 +3079,43 @@
   }
   window.addEventListener('hashchange', route);
   (function () { var h = location.hash || ''; var m = h.match(/^#\/q\b/); if (m && /[#&?]id=/.test(h)) { location.replace('/old' + h); return; } })();
-  var NAV_HTML = '<p class="nb"><img class="nbem" src="/logo/brand-emblem-light.svg" alt=""><img class="nbem d" src="/logo/brand-emblem-dark.svg" alt=""><span>ذاكر</span></p><div class="nv"><p class="nvg">المذاكرة</p><a href="#/" data-t="home"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7.5L21 11"></path><path d="M5.5 9.5V20h13V9.5"></path><path d="M10 20v-5.5h4V20"></path></svg></span>الرئيسية</a><a href="#/subjects" data-t="subjects"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="5" height="16" rx="1"></rect><rect x="10" y="4" width="5" height="16" rx="1"></rect><path d="M16.5 6.5l4 1-3.4 12.6-4-1"></path></svg></span>المواد</a><a href="#/sharh" data-t="sharh"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3.5"></rect><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"></path></svg></span>شرح</a><a href="#/chat" data-t="chat"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12.5c0 3.6-3.6 6.5-8 6.5a9.6 9.6 0 0 1-2.6-.35L5 20.5l1-3.1A6.6 6.6 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z"></path></svg></span>الشات</a><a href="#/tools" data-t="tools"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"></rect><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"></rect><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"></rect><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"></rect></svg></span>أدوات</a><div class="nvg-goal" id="nvgoal"><span class="nvg-t">هدف اليوم</span><b class="num" id="nvgn">·</b><span class="nvg-b"><i id="nvgp" style="width:0%"></i></span><span class="nvg-n" id="nvgnx"></span></div><a class="nvme" id="nvme" href="#/me" data-t="me"><span class="nva-wrap"><span class="nva" id="nva"></span><svg class="nvr" viewBox="0 0 36 36" aria-hidden="true"><circle class="nvr-t" cx="18" cy="18" r="15.5"></circle><circle class="nvr-p" id="nvrp" cx="18" cy="18" r="15.5"></circle></svg></span><span class="nvt"><b id="nvn">حسابك</b><small id="nvu" dir="ltr"></small></span></a></div>';
-  navEl.innerHTML = NAV_HTML;
+  function railHTML(p) {
+    p = p || '';
+    return '<p class="nb"><span>ذاكر</span><button class="nvtg" id="' + p + 'tg" aria-label="اطوِ القائمة" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5L15 12l-5.5 5.5"></path></svg></button></p><div class="nv"><p class="nvg">المذاكرة</p><a href="#/" data-t="home"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7.5L21 11"></path><path d="M5.5 9.5V20h13V9.5"></path><path d="M10 20v-5.5h4V20"></path></svg></span><span class="nvl">الرئيسية</span></a><a href="#/subjects" data-t="subjects"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="5" height="16" rx="1"></rect><rect x="10" y="4" width="5" height="16" rx="1"></rect><path d="M16.5 6.5l4 1-3.4 12.6-4-1"></path></svg></span><span class="nvl">المواد</span></a><a href="#/sharh" data-t="sharh"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3.5"></rect><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"></path></svg></span><span class="nvl">شرح</span></a><a href="#/chat" data-t="chat"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12.5c0 3.6-3.6 6.5-8 6.5a9.6 9.6 0 0 1-2.6-.35L5 20.5l1-3.1A6.6 6.6 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z"></path></svg></span><span class="nvl">الشات</span></a><a href="#/tools" data-t="tools"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"></rect><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"></rect><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"></rect><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"></rect></svg></span><span class="nvl">أدوات</span></a><div class="nvg-goal" id="' + p + 'goal"><span class="nvg-t">هدف اليوم</span><b class="num" id="' + p + 'gn">·</b><span class="nvg-b"><i id="' + p + 'gp" style="width:0%"></i></span><span class="nvg-n" id="' + p + 'gnx"></span></div><a class="nvme" id="' + p + 'me" href="#/me" data-t="me"><span class="nva-wrap"><span class="nva" id="' + p + 'va"></span><svg class="nvr" viewBox="0 0 36 36" aria-hidden="true"><circle class="nvr-t" cx="18" cy="18" r="15.5"></circle><circle class="nvr-p" id="' + p + 'vrp" cx="18" cy="18" r="15.5"></circle></svg></span><span class="nvt"><b id="' + p + 'vn">حسابك</b><small id="' + p + 'vu" dir="ltr"></small></span></a></div>';
+  }
+  navEl.innerHTML = railHTML('');
+  /* the same rail, as a drawer, for a phone */
+  try {
+  var navd = document.createElement('div');
+  navd.className = 'nvd';
+  navd.id = 'navd';
+  navd.innerHTML = '<div class="nvd-s" id="nvds"></div><aside class="nvd-p" id="navdp" role="dialog" aria-label="القائمة">' + railHTML('d') + '</aside>';
+  document.body.appendChild(navd);
+
+  function drawerSet(v) {
+    if (v) document.documentElement.setAttribute('data-drawer', '1'); else document.documentElement.removeAttribute('data-drawer');
+    var mb = document.getElementById('mnb');
+    if (mb) mb.setAttribute('aria-expanded', v ? 'true' : 'false');
+  }
+  function navcApply(v) {
+    if (v) document.documentElement.setAttribute('data-navc', '1'); else document.documentElement.removeAttribute('data-navc');
+    var tg = document.getElementById('tg'), dtg = document.getElementById('dtg');
+    if (tg) tg.setAttribute('aria-expanded', v ? 'false' : 'true');
+    if (dtg) dtg.setAttribute('aria-expanded', v ? 'false' : 'true');
+  }
+  navcApply(navcGet());
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('#mnb')) { drawerSet(true); return; }
+    if (t.closest('#tg')) { var v = !navcGet(); navcSet(v); navcApply(v); return; }
+    if (t.closest('#dtg') || t.closest('#nvds')) { drawerSet(false); return; }
+    if (t.closest('#navdp a')) { drawerSet(false); return; }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') drawerSet(false); });
+  addEventListener('resize', function () { if (innerWidth >= 1024) drawerSet(false); });
+  } catch (e) {}
+
   try { themeApply(); } catch (e) {}
   window.__zk = { S: S, go: go };
   boot();
