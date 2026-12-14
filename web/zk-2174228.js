@@ -3092,41 +3092,6 @@
   navd.innerHTML = '<div class="nvd-s" id="nvds"></div><aside class="nvd-p" id="navdp" role="dialog" aria-label="القائمة">' + railHTML('d') + '</aside>';
   document.body.appendChild(navd);
 
-  /* the square's cover: a wide band at the top of ساحة ذاكر */
-  function coverSync() {
-    var root = document.getElementById('czroot');
-    var hero = document.getElementById('zkcov');
-    var ttl = document.getElementById('czttl'), sub = document.getElementById('cztsub');
-    var name = ttl ? String(ttl.textContent || '').trim() : '';
-    var desc = sub ? String(sub.textContent || '').trim() : '';
-    var isRoom = !!root && root.className.indexOf('is-thread') > -1 && name.indexOf('ساحة') > -1;
-    var gtop = document.getElementById('czgtop');
-    if (!isRoom || !gtop) { if (hero) hero.remove(); return; }
-    if (!hero) {
-      hero = document.createElement('div');
-      hero.className = 'zkcov';
-      hero.id = 'zkcov';
-      hero.innerHTML = '<picture><source media="(min-width:1024px)" srcset="/media/saha-1200.webp">' +
-        '<img src="/media/saha-720.webp" alt="" decoding="async"></picture>';
-      gtop.parentNode.insertBefore(hero, gtop.nextSibling);
-      /* the cover adds height above the thread, so their scroll-to-bottom is now
-         short by that much; put the newest message back in view */
-      var th = root.querySelector('.cz-thread');
-      if (th) {
-        var toEnd = function () { try { th.scrollTop = th.scrollHeight; } catch (e) {} };
-        requestAnimationFrame(toEnd);
-        setTimeout(toEnd, 260);
-      }
-    }
-  }
-  try {
-    var coverT = 0, appBox = document.getElementById('app');
-    if (appBox && window.MutationObserver) new MutationObserver(function () {
-      if (coverT) return;
-      coverT = setTimeout(function () { coverT = 0; try { coverSync(); } catch (e) {} }, 70);
-    }).observe(appBox, { childList: true, subtree: true });
-  } catch (e) {}
-
   function drawerSet(v) {
     if (v) document.documentElement.setAttribute('data-drawer', '1'); else document.documentElement.removeAttribute('data-drawer');
     var mb = document.getElementById('mnb');
