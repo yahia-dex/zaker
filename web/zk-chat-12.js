@@ -436,20 +436,6 @@
     $('#czback').onclick = function () { location.hash = '#/chat'; };
     $('#czmenu').onclick = sheetThreadMenu;
     wireComposer();
-    var th0 = $('#czthread');
-    document.addEventListener('scroll', function () {
-      var g = $('#czgtop'); if (!g) return;
-      var th = $('#czthread');
-      var st = Math.max(th ? (th.scrollTop || 0) : 0, window.scrollY || 0);
-      var p = g.parentElement;
-      while (p && p !== document.body) { if (p.scrollTop > st) st = p.scrollTop; p = p.parentElement; }
-      if (st > 36) g.classList.add('is-min'); else g.classList.remove('is-min');
-    }, { passive: true, capture: true });
-    if (th0) th0.addEventListener('scroll', function () {
-      var g = $('#czgtop'); if (!g) return;
-      var st = Math.max(th0.scrollTop || 0, window.scrollY || 0);
-      if (st > 36) g.classList.add('is-min'); else g.classList.remove('is-min');
-    }, { passive: true });
     loadThread(id).then(function () { startPoll(); });
   }
   function loadThread(id) {
@@ -522,7 +508,7 @@
         else { older.textContent = 'مفيش أقدم'; }
       }).catch(function () { older.disabled = false; older.textContent = 'حمّل رسايل أقدم'; });
     };
-    if (scroll) setTimeout(function () { t.lastElementChild && t.lastElementChild.scrollIntoView({ block: 'end' }); if (t.scrollHeight > t.clientHeight + 4) t.scrollTop = t.scrollHeight; else window.scrollTo(0, document.body.scrollHeight); var g0 = $('#czgtop'); if (g0) g0.classList.remove('is-min'); }, 40);
+    if (scroll) setTimeout(function () { t.lastElementChild && t.lastElementChild.scrollIntoView({ block: 'end' }); if (t.scrollHeight > t.clientHeight + 4) t.scrollTop = t.scrollHeight; else window.scrollTo(0, document.body.scrollHeight); }, 40);
   }
   function plain(t) {
     return String(t || '')
