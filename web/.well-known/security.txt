@@ -1,0 +1,4 @@
+Contact: mailto:yahiareda1011@gmail.com
+Expires: 2027-12-31T00:00:00.000Z
+Preferred-Languages: ar, en
+Canonical: https://zaker-eg.pages.dev/.well-known/security.txt
