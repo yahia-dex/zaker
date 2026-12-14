@@ -167,26 +167,57 @@
     b.onclick = function () { location.hash = '#/zika'; };
     document.body.appendChild(b);
   }
+  /* keep the companion above the composer, and clear of the last message */
+  function fabFit() {
+    var b = document.getElementById('czfab');
+    if (!b) return;
+    var th = document.getElementById('czthread');
+    if (!th || !b.classList.contains('on')) {
+      b.style.bottom = ''; b.style.left = ''; b.style.right = '';
+      b._bottom = b._right = null;
+      return;
+    }
+    var vw = window.innerWidth || document.documentElement.clientWidth;
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    var form = document.getElementById('czform');
+    var fr = form ? form.getBoundingClientRect() : null;
+    var bh = b.offsetHeight || 54;
+    var above = fr ? Math.max(0, Math.round(vh - fr.top)) : 0;
+    var bottom = above + 12;
+    if (b._bottom !== bottom) { b.style.bottom = bottom + 'px'; b._bottom = bottom; }
+    var tr = th.getBoundingClientRect();
+    var gap = Math.round(vw - tr.right);
+    var outside = vw >= 1024 && gap >= bh + 20;
+    var right = outside ? gap - bh - 14 : 14;
+    if (b._right !== right) { b.style.left = 'auto'; b.style.right = right + 'px'; b._right = right; }
+    /* on phones the circle floats over the thread, so the thread ends above it */
+    var pad = outside ? '' : (bottom + bh + 20) + 'px';
+    if (th.style.paddingBottom !== pad) th.style.paddingBottom = pad;
+  }
   function fabSync() {
     var h = decodeURIComponent(location.hash || '');
     var inChat = h.indexOf('#/chat') === 0;
     var onZika = h.indexOf('#/zika') === 0;
     var b = document.getElementById('czfab');
-    if (!inChat) { if (b) b.classList.remove('on'); return; }
+    if (!inChat) { if (b) { b.classList.remove('on'); b.classList.remove('tuck'); fabFit(); } return; }
     fabMount();
     b = document.getElementById('czfab');
     if (!b) return;
     b.classList.toggle('on', !onZika);
     var th = document.getElementById('czthread');
     b.classList.toggle('in-thread', !!th);
+    if (!th) b.classList.remove('tuck');
+    fabFit();
     if (!b._wired) {
       b._wired = 1;
       var tmr = 0;
       window.addEventListener('scroll', function () {
-        b.classList.add('dim');
+        if (!b.classList.contains('on')) return;
+        b.classList.add('tuck');
         clearTimeout(tmr);
-        tmr = setTimeout(function () { b.classList.remove('dim'); }, 700);
+        tmr = setTimeout(function () { b.classList.remove('tuck'); }, 620);
       }, { passive: true, capture: true });
+      window.addEventListener('resize', function () { fabFit(); }, { passive: true });
     }
   }
 
