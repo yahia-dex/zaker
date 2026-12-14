@@ -597,3 +597,19 @@
 .cz-sbox input::placeholder{color:var(--soft)}
 .cz-sx{flex:none;border:0;background:none;font-size:18px;line-height:1;color:var(--soft);cursor:pointer;padding:0 2px}
 .cz-findh{font-size:11.5px;font-weight:700;color:var(--soft);padding:10px var(--gutter,18px) 2px}
+
+/* ---- شاشة البلاغات (المشرفين) ---- */
+.cz-modc{font-size:12px;color:var(--soft);margin-inline-start:auto;padding-inline-end:4px}
+.cz-mod{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 13px;margin:0 0 10px}
+.cz-modh{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.cz-modh b{font-size:15px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cz-modn{flex:none;font-size:11px;font-weight:600;color:var(--pen);background:var(--nobg);border-radius:7px;padding:2px 7px}
+.cz-modq{font-size:13.5px;line-height:1.75;color:var(--ink);background:var(--paper2);border-radius:10px;padding:9px 11px;white-space:pre-wrap;word-break:break-word;max-height:126px;overflow:auto}
+.cz-modm{font-size:11.5px;color:var(--soft);line-height:1.7;margin:8px 0 9px}
+.cz-moda{display:flex;gap:7px;flex-wrap:wrap}
+.cz-moda button{font:inherit;font-size:12.5px;font-weight:600;min-height:38px;padding:0 13px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:var(--ink)}
+.cz-moda button.del{color:var(--pen)}
+.cz-moda button.blk{background:var(--pen);border-color:var(--pen);color:#fff}
+.cz-moda button.gh{color:var(--soft)}
+.cz-moda button[disabled]{opacity:.45}
+.cz-moda button:active{transform:scale(.98)}

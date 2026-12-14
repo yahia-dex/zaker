@@ -1823,6 +1823,7 @@ var CHAT_DDL = [
   "CREATE TABLE IF NOT EXISTS chat_msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id TEXT NOT NULL, user_id TEXT NOT NULL, body TEXT, kind TEXT DEFAULT 'text', file_id TEXT, created_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS chat_files (id TEXT PRIMARY KEY, thread_id TEXT, user_id TEXT, name TEXT, mime TEXT, size INTEGER, data BLOB, created_at INTEGER)",
   "CREATE TABLE IF NOT EXISTS chat_blocks (user_id TEXT NOT NULL, blocked TEXT NOT NULL, at INTEGER, PRIMARY KEY (user_id, blocked))",
+  "CREATE TABLE IF NOT EXISTS chat_bans (user_id TEXT PRIMARY KEY, at INTEGER, by TEXT, reason TEXT)",
   "CREATE TABLE IF NOT EXISTS chat_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id TEXT, msg_id INTEGER, reporter TEXT, target TEXT, reason TEXT, snapshot TEXT, created_at INTEGER, state TEXT DEFAULT 'open')",
   "CREATE TABLE IF NOT EXISTS chat_codes (user_id TEXT PRIMARY KEY, code TEXT UNIQUE)",
   "CREATE TABLE IF NOT EXISTS chat_avatars (user_id TEXT PRIMARY KEY, mime TEXT NOT NULL, bytes BLOB NOT NULL, ver INTEGER NOT NULL, at INTEGER)",
@@ -1852,6 +1853,10 @@ async function chatEnsure(db) {
   CHAT_READY = true;
   await chatRoomBoot(db);
 }
+/* Group/room AI is OFF on purpose: student group text must not leave the platform
+   until the AI policy is signed off. Flip to true to re-enable. */
+var CHAT_ZIKA_GROUP = false;
+function chatWantsZika(t) { return /(^|\s)زيكا(\s|$|[.!؟?،,])/.test(String(t || "")); }
 var CHAT_ROOM = "c-room";
 var CHAT_ROOM_TITLE = "ساحة ذاكر";
 var CHAT_ROOM_OWNER = "test";
@@ -1885,10 +1890,14 @@ async function chatRoomBoot(db) {
   await db.prepare("INSERT INTO chat_msgs (thread_id, user_id, body, kind, file_id, created_at) VALUES (?, 'zika', ?, 'ai', NULL, ?)").bind(CHAT_ROOM, CHAT_ROOM_WELCOME, now).run();
   await chatSys(db, CHAT_ROOM, CHAT_ROOM_RULES);
 }
+async function chatBanned(db, uid) {
+  try { var r = await db.prepare("SELECT 1 AS x FROM chat_bans WHERE user_id = ?").bind(uid).first(); return !!r; } catch (e) { return false; }
+}
 async function chatIsMod(db, uid) {
   try { var r = await db.prepare("SELECT 1 AS x FROM chat_room_mods WHERE user_id = ?").bind(uid).first(); return !!r; } catch (e) { return false; }
 }
 async function chatRoomJoin(db, uid) {
+  if (await chatBanned(db, uid)) return;
   var has = await db.prepare("SELECT 1 AS x FROM chat_members WHERE thread_id = ? AND user_id = ?").bind(CHAT_ROOM, uid).first();
   if (has) return;
   var mx = await db.prepare("SELECT COALESCE(MAX(id),0) AS m FROM chat_msgs WHERE thread_id = ?").bind(CHAT_ROOM).first();
@@ -1969,7 +1978,11 @@ async function chatUserByCode(db, code) {
   return await db.prepare("SELECT id, name FROM users WHERE id = ?").bind(row.user_id).first();
 }
 async function chatIsMember(db, threadId, uid) {
-  if (threadId === CHAT_ROOM) { await chatRoomJoin(db, uid); return { role: "member" }; }
+  if (threadId === CHAT_ROOM) {
+    if (await chatBanned(db, uid)) return null;
+    await chatRoomJoin(db, uid);
+    return { role: "member" };
+  }
   var r = await db.prepare("SELECT role FROM chat_members WHERE thread_id = ? AND user_id = ?").bind(threadId, uid).first();
   return r || null;
 }
@@ -2088,7 +2101,8 @@ async function chatListGet({ request, env }) {
   return json({
     me: { id: me.id, name: me.name || "طالب", code: code, username: await unameOf(db, me.id), av: await avVerOf(db, me.id), mod: (await chatIsMod(db, me.id)) ? 1 : 0 },
     threads: out,
-    blocked: (blocks.results || []).map(function (r) { return r.blocked; })
+    blocked: (blocks.results || []).map(function (r) { return r.blocked; }),
+    mod: await chatIsMod(db, me.id)
   });
 }
 
@@ -2178,6 +2192,7 @@ async function chatSendPost({ request, env, waitUntil }) {
   var tid = String(body.thread || "");
   var mem = await chatIsMember(db, tid, me.id);
   if (!mem) return json({ error: "not_member" }, { status: 403 });
+  if (await chatBanned(db, me.id)) return json({ error: "banned", message: "حسابك موقوف من الشات." }, { status: 403 });
   var th0 = await db.prepare("SELECT kind, req_to FROM chat_threads WHERE id = ?").bind(tid).first();
   if (th0 && th0.kind === "dm") {
     var other0 = await db.prepare("SELECT user_id FROM chat_members WHERE thread_id = ? AND user_id != ? LIMIT 1").bind(tid, me.id).first();
@@ -2235,7 +2250,7 @@ async function chatSendPost({ request, env, waitUntil }) {
   await db.prepare("UPDATE chat_threads SET last_at = ?, last_text = ?, last_user = ? WHERE id = ?").bind(now, preview, me.name || "", tid).run();
   await db.prepare("UPDATE chat_members SET last_read = ? WHERE thread_id = ? AND user_id = ?").bind(mid, tid, me.id).run();
   var th = await db.prepare("SELECT kind, title FROM chat_threads WHERE id = ?").bind(tid).first();
-  if (text && th && (th.kind === "group" || th.kind === "room") && chatWantsZika(text)) {
+  if (CHAT_ZIKA_GROUP && text && th && (th.kind === "group" || th.kind === "room") && chatWantsZika(text)) {
     var asker = { id: me.id, name: me.name || "طالب" };
     waitUntil(zikaGroupReply(env, db, tid, asker, text).catch(function () {}));
   }
@@ -2549,18 +2564,29 @@ async function chatReportsGet({ request, env }) {
   if (!(await chatIsMod(db, me.id))) return json({ error: "not_mod", message: "الإبلاغات للمشرفين بس." }, { status: 403 });
   var rows = await db.prepare(
     "SELECT r.id, r.thread_id, r.msg_id, r.reporter, r.target, r.reason, r.snapshot, r.created_at, r.state, r.auto, " +
-    "ru.uname AS reporter_h, ru2.name AS reporter_n, tu.uname AS target_h, tu2.name AS target_n " +
+    "ru.uname AS reporter_h, ru2.name AS reporter_n, tu.uname AS target_h, tu2.name AS target_n, " +
+    "t.kind AS tkind, t.title AS ttitle, m.deleted AS mdel, m.kind AS mkind, m.file_id AS mfile, " +
+    "(SELECT COUNT(*) FROM chat_reports r2 WHERE r2.target = r.target AND r2.state = 'open') AS target_open " +
     "FROM chat_reports r LEFT JOIN unames ru ON ru.user_id = r.reporter LEFT JOIN users ru2 ON ru2.id = r.reporter " +
     "LEFT JOIN unames tu ON tu.user_id = r.target LEFT JOIN users tu2 ON tu2.id = r.target " +
+    "LEFT JOIN chat_threads t ON t.id = r.thread_id LEFT JOIN chat_msgs m ON m.id = r.msg_id " +
     "WHERE r.state = 'open' ORDER BY r.id DESC LIMIT 50"
   ).all();
+  var bans = await db.prepare("SELECT user_id FROM chat_bans").all();
+  var banSet = {};
+  (bans.results || []).forEach(function (b) { banSet[b.user_id] = 1; });
   var list = (rows.results || []).map(function (r) {
     return {
       id: r.id, thread: r.thread_id || "", mid: r.msg_id || 0, reason: r.reason || "", snap: r.snapshot || "",
       at: r.created_at || 0, auto: r.auto || "",
       reporter: r.reporter_h ? "@" + r.reporter_h : (r.reporter_n || "طالب"),
       target: r.target_h ? "@" + r.target_h : (r.target_n || "طالب"),
-      targetId: r.target || ""
+      targetId: r.target || "",
+      tkind: r.tkind || "", ttitle: r.ttitle || "", mkind: r.mkind || "",
+      alive: r.msg_id ? (r.mdel ? 0 : 1) : null,
+      hasFile: !!r.mfile,
+      targetOpen: r.target_open || 0,
+      banned: !!banSet[r.target]
     };
   });
   return json({ count: list.length, reports: list });
@@ -2576,8 +2602,32 @@ async function chatReportClosePost({ request, env }) {
   try { body = await request.json(); } catch (e) { body = {}; }
   var id = parseInt(body.id || "0", 10) || 0;
   var act = String(body.act || "close");
+  if (act === "unban") {
+    var uid0 = String(body.user || "");
+    if (!uid0) return json({ error: "bad_user" }, { status: 400 });
+    await db.prepare("DELETE FROM chat_bans WHERE user_id = ?").bind(uid0).run();
+    return json({ ok: true });
+  }
   var r = await db.prepare("SELECT id, msg_id, target, snapshot, thread_id FROM chat_reports WHERE id = ?").bind(id).first();
   if (!r) return json({ error: "not_found" }, { status: 404 });
+  if (act === "block") {
+    var why = String(body.reason || "").slice(0, 200);
+    if (r.target) {
+      await db.prepare("INSERT INTO chat_bans (user_id, at, by, reason) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET at = ?, by = ?, reason = ?").bind(r.target, chatNow(), me.id, why, chatNow(), me.id, why).run();
+      await db.prepare("DELETE FROM chat_members WHERE thread_id = ? AND user_id = ?").bind(CHAT_ROOM, r.target).run();
+      await db.prepare("UPDATE chat_reports SET state = 'closed' WHERE target = ? AND state = 'open'").bind(r.target).run();
+      try { await db.prepare("INSERT INTO chat_mod_log (at, actor, thread_id, msg_id, msg_user, body, kind, file_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(chatNow(), me.id, r.thread_id || "", r.msg_id || 0, r.target, "BAN " + why, "ban", "").run(); } catch (e) {}
+    }
+    if (act === "block" && r.msg_id && body.keep !== 1) {
+      var mb = await db.prepare("SELECT id, thread_id, user_id, body, kind, file_id FROM chat_msgs WHERE id = ?").bind(r.msg_id).first();
+      if (mb && !mb.deleted) {
+        await db.prepare("UPDATE chat_msgs SET deleted = 1 WHERE id = ?").bind(mb.id).run();
+        await db.prepare("DELETE FROM chat_reacts WHERE msg_id = ?").bind(mb.id).run();
+        if (mb.file_id) await db.prepare("DELETE FROM chat_files WHERE id = ?").bind(mb.file_id).run();
+      }
+    }
+    return json({ ok: true, banned: !!r.target });
+  }
   if (act === "del" && r.msg_id) {
     var m = await db.prepare("SELECT id, thread_id, user_id, body, kind, file_id FROM chat_msgs WHERE id = ?").bind(r.msg_id).first();
     if (m) {
