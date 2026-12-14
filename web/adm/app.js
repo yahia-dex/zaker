@@ -121,7 +121,6 @@
   var NAV = [
     { k: "overview", t: "نظرة عامة", i: "grid" },
     { k: "users", t: "المستخدمين", i: "users" },
-    { k: "content", t: "المحتوى", i: "chat" },
     { k: "reports", t: "البلاغات", i: "flag" },
     { k: "badges", t: "الشارات", i: "award" },
     { k: "announce", t: "الإعلانات", i: "mega" },
@@ -150,7 +149,6 @@
     var h = (location.hash || "#/overview").replace(/^#\/?/, "");
     var parts = h.split("/");
     S.route = parts[0] || "overview";
-    if (S.route === "content") S.thread = parts[1] ? decodeURIComponent(parts[1]) : "";
     var item = NAV.filter(function (n) { return n.k === S.route; })[0] || NAV[0];
     S.route = item.k;
     var btns = document.querySelectorAll("#nav button");
@@ -164,7 +162,6 @@
     var v = $("#view");
     if (S.route === "overview") return renderOverview(v);
     if (S.route === "users") return renderUsers(v);
-    if (S.route === "content") return renderContent(v);
     if (S.route === "reports") return renderReports(v);
     if (S.route === "badges") return renderBadges(v);
     if (S.route === "announce") return renderAnnounce(v);
@@ -271,10 +268,6 @@
         return '<button type="button" class="b ' + (on ? "" : "ghost") + ' sm" data-ubadge="' + b + '" data-on="' + (on ? "1" : "0") + '">' + (on ? ic("check") : "") + BADGES[b] + "</button>";
       }).join("");
       var muted = d.muted_until > now;
-      var recent = (d.recent || []).map(function (m) {
-        return '<div class="msg"><div></div><div><div class="meta"><span>' + ago(m.created_at) + "</span><span>·</span><span>" + (m.thread_id === "c-room" ? "الساحة" : esc(m.thread_id)) + "</span></div>" +
-          '<div class="body-txt">' + esc(String(m.body || "").slice(0, 180)) + "</div></div></div>";
-      }).join("") || '<div class="mut">مفيش رسايل.</div>';
       inn.innerHTML =
         '<div class="sheet-hd">' + av({ uname: d.uname, name: u.name, av: d.av }) +
         '<div style="min-width:0"><div class="nm">' + esc(u.name) + rolePill(d.role) + (d.badges || []).map(badgePill).join("") + "</div>" +
@@ -298,7 +291,7 @@
         '<button class="b ghost sm" data-umute="60">ساعة</button>' +
         '<button class="b ghost sm" data-umute="1440">24 ساعة</button>' +
         '<button class="b ghost sm" data-umute="10080">أسبوع</button>' +
-        '<button class="b ghost sm" data-umute="0">' + (muted ? "فك الكتم" : "كتم دائم") + "</button>" +
+        '<button class="b ghost sm" data-umute="' + (muted ? "0" : "525600") + '">' + (muted ? "فك الكتم" : "كتم دائم") + "</button>" +
         "</div>" +
         '<div class="sect">الحظر</div><div class="acts-grid">' +
         (d.banned ? '<button class="b ghost sm" data-uban="0">' + ic("unlock") + "فك الحظر</button>"
@@ -308,13 +301,11 @@
         '<div class="sect">ملاحظة داخلية</div>' +
         '<div class="fld"><textarea id="unote" placeholder="ملاحظة للإدارة بس">' + esc(d.note) + "</textarea></div>" +
         '<button class="b ghost sm" data-unote="1">حفظ الملاحظة</button>' +
-        '<div class="sect">آخر رسايله</div><div class="bd" style="padding:0">' + recent + "</div>" +
         "</div>";
       inn.setAttribute("data-id", id);
       inn.setAttribute("data-name", u.name || "");
     }).catch(function (e) { inn.innerHTML = '<div class="sheet-bd"><div class="empty">' + esc(e.message) + "</div></div>"; });
   }
-  function closeSheet() { $("#sheet").hidden = true; $("#sheet-in").innerHTML = ""; }
 
   function userAction(body, okMsg) {
     var id = $("#sheet-in").getAttribute("data-id");
@@ -325,51 +316,6 @@
       if (S.route === "users") loadUsers();
       return d;
     }).catch(function (e) { toast(e.message, "bad"); throw e; });
-  }
-
-  /* ---------- content ---------- */
-  var KINDS = { room: "الساحة", group: "مجموعة", dm: "محادثة" };
-  function renderContent(v) {
-    if (S.thread) return renderThread(v);
-    loading(v);
-    api("threads").then(function (d) {
-      var rows = d.threads.map(function (t) {
-        var title = t.id === "c-room" ? "ساحة ذاكر" : (t.kind === "dm" ? "محادثة ثنائية" : (t.title || "مجموعة"));
-        return '<div class="row u" data-thread="' + esc(t.id) + '" style="cursor:pointer;grid-template-columns:1fr auto auto">' +
-          '<div style="min-width:0"><div class="nm">' + esc(title) +
-          ' <span class="pill">' + (KINDS[t.kind] || t.kind) + "</span>" +
-          (t.closed ? '<span class="pill danger">' + ic("lock") + "مقفولة</span>" : "") +
-          (t.pinned ? '<span class="pill ok">' + ic("pin") + "مثبّت</span>" : "") + "</div>" +
-          '<div class="hd2"><span>' + num(t.members) + " عضو · " + num(t.msgs) + " رسالة</span>" +
-          (t.last_text ? "<span>· " + esc(String(t.last_text).slice(0, 50)) + "</span>" : "") + "</div></div>" +
-          '<span class="when hide-sm">' + (t.lastAt ? ago(t.lastAt) : "—") + "</span>" +
-          '<span class="mut">›</span></div>';
-      }).join("") || '<div class="empty">مفيش محادثات.</div>';
-      v.innerHTML = '<div class="card"><div class="hd"><h2>الساحات والمحادثات</h2><span class="sp"></span><span class="tagline">' + num(d.threads.length) + ' مكان</span></div><div class="bd">' + rows + '</div></div>';
-    }).catch(function (e) { fail(v, e); });
-  }
-  function renderThread(v) {
-    loading(v);
-    api("messages?thread=" + encodeURIComponent(S.thread) + "&q=" + encodeURIComponent(S.q)).then(function (d) {
-      var msgs = d.msgs.map(function (m) {
-        var who = m.user_id === "zika" ? "زيكا" : m.user_id === "sys" ? "النظام" : (m.uname ? "@" + m.uname : m.name || "طالب");
-        var pinned = d.pinned && Number(d.pinned) === Number(m.id);
-        return '<div class="msg" data-mid="' + m.id + '">' +
-          '<div class="acts"><button class="icobtn" data-delmsg="' + m.id + '" title="حذف">' + ic("trash") + "</button>" +
-          '<button class="icobtn" data-pinmsg="' + m.id + '" data-pinned="' + (pinned ? "1" : "0") + '" title="' + (pinned ? "شيل التثبيت" : "تثبيت") + '">' + ic("pin") + "</button></div>" +
-          '<div style="min-width:0"><div class="meta"><b style="font-weight:600;color:var(--ink)">' + esc(who) + "</b><span>" + ago(m.created_at) + "</span>" +
-          (pinned ? '<span class="pill ok">' + ic("pin") + "مثبّت</span>" : "") +
-          (m.kind !== "text" ? '<span class="pill">' + (m.kind === "image" ? "صورة" : m.kind === "file" ? "ملف" : m.kind) + "</span>" : "") +
-          "</div>" + '<div class="body-txt">' + esc(String(m.body || "").slice(0, 400)) + "</div></div></div>";
-      }).join("") || '<div class="empty">مفيش رسايل.</div>';
-      v.innerHTML =
-        '<div class="card"><div class="hd"><button class="icobtn" data-back="1">›</button><h2>' +
-        (S.thread === "c-room" ? "ساحة ذاكر" : esc(S.threadTitle || S.thread)) + '</h2><span class="sp"></span>' +
-        "</div>" +
-        '<div class="chips"><input id="mq" type="search" placeholder="دوّر في الرسايل" value="' + esc(S.q) + '" style="flex:1;min-height:34px;border:1px solid var(--line);border-radius:999px;padding:0 12px;background:var(--paper);font-size:13px">' +
-        '<button class="b ghost sm" data-close-room="1">قفل المكان</button><button class="b ghost sm" data-open-room="1">فتح المكان</button></div>' +
-        '<div class="bd pad" style="padding-top:6px">' + msgs + "</div></div>";
-    }).catch(function (e) { fail(v, e); });
   }
 
   /* ---------- reports ---------- */
@@ -501,7 +447,7 @@
 
   /* ---------- events ---------- */
   document.addEventListener("click", function (e) {
-    var t = e.target.closest ? e.target.closest("[data-nav],[data-user],[data-report],[data-thread],[data-back],[data-delmsg],[data-pinmsg],[data-close-room],[data-open-room],[data-rid-act],[data-urole],[data-ubadge],[data-umute],[data-uban],[data-udelete],[data-unote],[data-ann-toggle],[data-ann-del],[data-rstate],[data-role],[data-close]") : null;
+    var t = e.target.closest ? e.target.closest("[data-nav],[data-user],[data-report],[data-rid-act],[data-urole],[data-ubadge],[data-umute],[data-uban],[data-udelete],[data-unote],[data-ann-toggle],[data-ann-del],[data-rstate],[data-role],[data-close]") : null;
     if (!t) return;
 
     if (t.hasAttribute("data-close")) { closeSheet(); return; }
@@ -510,36 +456,6 @@
     if (t.hasAttribute("data-role")) { S.role = t.getAttribute("data-role"); render(); return; }
     if (t.hasAttribute("data-user")) { openUser(t.getAttribute("data-user")); return; }
     if (t.hasAttribute("data-report")) { location.hash = "#/reports"; return; }
-    if (t.hasAttribute("data-thread")) {
-      var id = t.getAttribute("data-thread");
-      S.thread = id; S.threadTitle = ""; S.q = "";
-      location.hash = "#/content/" + encodeURIComponent(id);
-      return;
-    }
-    if (t.hasAttribute("data-back")) { S.thread = ""; S.q = ""; location.hash = "#/content"; return; }
-
-    if (t.hasAttribute("data-delmsg")) {
-      var mid = t.getAttribute("data-delmsg");
-      confirmBox("حذف الرسالة", "هتتشال من الشات خالص، وبتتسجل في السجل.", "احذف", true).then(function (ok) {
-        if (!ok) return;
-        api("message", { mid: mid, action: "delete" }).then(function () { toast("اتمسحت", "good"); render(); }).catch(function (er) { toast(er.message, "bad"); });
-      });
-      return;
-    }
-    if (t.hasAttribute("data-pinmsg")) {
-      var pm = t.getAttribute("data-pinmsg");
-      var isPinned = t.getAttribute("data-pinned") === "1";
-      api("message", { mid: pm, action: isPinned ? "unpin" : "pin" }).then(function () { toast(isPinned ? "اتشال التثبيت" : "اتثبتت", "good"); render(); }).catch(function (er) { toast(er.message, "bad"); });
-      return;
-    }
-    if (t.hasAttribute("data-close-room") || t.hasAttribute("data-open-room")) {
-      var close = t.hasAttribute("data-close-room");
-      confirmBox(close ? "قفل المكان" : "فتح المكان", close ? "محدش هيعرف يبعت هنا لحد ما تفتحه تاني." : "هيرجع يشتغل عادي.", close ? "اقفل" : "افتح", close).then(function (ok) {
-        if (!ok) return;
-        api("thread", { thread: S.thread, action: close ? "close" : "open" }).then(function () { toast(close ? "اتقفل" : "اتفتح", "good"); render(); }).catch(function (er) { toast(er.message, "bad"); });
-      });
-      return;
-    }
     if (t.hasAttribute("data-rid-act")) {
       var act = t.getAttribute("data-rid-act"), rid = t.getAttribute("data-id");
       var label = { ignore: "تجاهل البلاغ", delete: "حذف المحتوى", mute: "كتم 24 ساعة", ban: "حظر الحساب" }[act];
@@ -557,7 +473,7 @@
     }
     if (t.hasAttribute("data-umute")) {
       var mins = parseInt(t.getAttribute("data-umute"), 10) || 0;
-      userAction({ action: "mute", minutes: mins }, mins ? "اتكتم " + (mins >= 1440 ? Math.round(mins / 1440) + " يوم" : mins + " دقيقة") : "اتفك الكتم");
+      userAction({ action: "mute", minutes: mins }, !mins ? "اتفك الكتم" : (mins >= 525600 ? "اتكتم دائم" : "اتكتم " + (mins >= 1440 ? Math.round(mins / 1440) + " يوم" : mins + " دقيقة")));
       return;
     }
     if (t.hasAttribute("data-uban")) {
@@ -607,12 +523,7 @@
         S.q = e.target.value.trim();
         if (S.route !== "users" && !(S.route === "content" && S.thread)) { location.hash = "#/users"; return; }
         if (S.route === "users") loadUsers();
-        else if (S.route === "content" && S.thread) renderThread($("#view"));
       }, 260);
-    }
-    if (e.target.id === "mq") {
-      clearTimeout(S.t0);
-      S.t0 = setTimeout(function () { S.q = e.target.value.trim(); renderThread($("#view")); }, 300);
     }
   });
 

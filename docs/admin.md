@@ -41,12 +41,24 @@
 
 كلها تحت `/api/admin` وكلها بترفض بـ401/403 لو مش أدمن:
 
-`me` · `overview` · `users?q=&role=` · `user?id=` · `threads` · `messages?thread=&q=` ·
-`reports?state=open|all` · `log?limit=` · `announce` · `badges`
+`me` · `overview` · `users?q=&role=` · `user?id=` · `reports?state=open|all` · `log?limit=` ·
+`announce` · `badges`
 
-وبتكتب بـPOST على: `user` (`role`/`badge`/`mute`/`ban`/`note`/`delete`) · `message`
-(`delete`/`pin`/`unpin`) · `thread` (`close`/`open`) · `report` (`ignore`/`delete`/`mute`/`ban`) ·
-`announce` (`create`/`toggle`/`delete`).
+وبتكتب بـPOST على: `user` (`role`/`badge`/`mute`/`ban`/`note`/`delete`) · `report`
+(`ignore`/`delete`/`mute`/`ban`) · `announce` (`create`/`toggle`/`delete`).
+
+## الخصوصية: الإدارة مش بتقرا محادثات الطلبة
+
+قرار صاحب المنصة (14 ديسمبر): الأدمن مش بيشوف محادثات الطلبة بينهم خالص.
+
+- مفيش تصفح للساحات ولا المحادثات ولا الرسايل: `threads` و`messages` بيرجّعوا **403 مقفول**
+  من السيرفر، ومش موجودين في الواجهة.
+- مفيش حذف رسالة ولا تثبيت ولا قفل مكان ولا حذف محادثة من اللوحة: `message` و`thread`
+  بيرجّعوا 403 برضه، والدوال اتشالت من الكود.
+- اللي بيوصل للأدمن هو **الرسالة المبلَّغ عنها بس**: نصها وقت البلاغ، صاحبها، المُبلِّغ،
+  والمكان اللي اتبلّغت فيه — من طابور البلاغات. وقرار «حذف المحتوى» بيمسح الرسالة المبلَّغ
+  عنها هي بس.
+- `/api/admin/user` بيرجّع أرقام (عدد الرسايل، آخر نشاط) ومش بيرجّع أي نص رسالة.
 
 ## اللي الشات بيقراه (مفتوح، من غير تسجيل)
 

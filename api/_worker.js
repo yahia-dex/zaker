@@ -2735,6 +2735,7 @@ async function admEnsure(db) {
   await chatEnsure(db);
   await db.batch(ADM_DDL.map(function (s) { return db.prepare(s); }));
   ADM_READY = true;
+  try { await db.prepare("DELETE FROM adm_users WHERE user_id NOT IN (SELECT id FROM users)").run(); } catch (e) {}
   var cols = [["resolved_by", "TEXT DEFAULT ''"], ["resolved_at", "INTEGER DEFAULT 0"], ["decision", "TEXT DEFAULT ''"]];
   for (var i = 0; i < cols.length; i++) {
     try { await db.prepare("ALTER TABLE chat_reports ADD COLUMN " + cols[i][0] + " " + cols[i][1]).run(); } catch (e) { /* already there */ }
@@ -2780,10 +2781,10 @@ async function admMe(request, env) {
   if (owner) {
     want = "admin";
     if (wb.indexOf("founder") < 0) wb.push("founder");
-  } else if (!row && env.ADMIN_CLAIM === "1") {
+  } else if (role !== "admin" && env.ADMIN_CLAIM === "1") {
     /* bootstrap for a fresh preview only: the first account to open the
        panel claims admin while nobody holds it. Off unless ADMIN_CLAIM=1. */
-    var any = await db.prepare("SELECT 1 AS x FROM adm_users WHERE role = 'admin' LIMIT 1").first();
+    var any = await db.prepare("SELECT 1 AS x FROM adm_users a JOIN users u ON u.id = a.user_id WHERE a.role = 'admin' LIMIT 1").first();
     if (!any) want = "admin";
   }
   if (!row || want !== role || wb.join(",") !== badges.join(",")) {
@@ -2850,8 +2851,7 @@ async function admApi(request, env) {
   if (path === "overview") return json(await admOverview(db));
   if (path === "users") return json(await admUsers(db, q));
   if (path === "user") return json(await admUser(db, q.get("id") || ""));
-  if (path === "threads") return json(await admThreads(db));
-  if (path === "messages") return json(await admMessages(db, q));
+  if (path === "threads" || path === "messages") return json({ error: "closed", message: "تصفح محادثات الطلبة مقفول. الإدارة بتشوف الرسالة المبلَّغ عنها بس." }, { status: 403 });
   if (path === "reports") return json(await admReports(db, q));
   if (path === "log") return json(await admLogList(db, q));
   if (path === "announce") return json(await admAnnounceList(db));
@@ -2863,8 +2863,7 @@ async function admApi(request, env) {
     try { b = raw ? JSON.parse(raw) : {}; } catch (e) { b = {}; perr += " json:" + (e && e.message); }
     if (perr) return json({ error: "bad_json", detail: perr, len: raw.length, head: raw.slice(0, 120) }, { status: 400 });
     if (path === "user") return json(await admUserAction(db, me, b));
-    if (path === "message") return json(await admMessageAction(db, me, b));
-    if (path === "thread") return json(await admThreadAction(db, me, b));
+    if (path === "message" || path === "thread") return json({ error: "closed", message: "التحكم في محتوى المحادثات مقفول. القرارات بتتم من طابور البلاغات بس." }, { status: 403 });
     if (path === "report") return json(await admReportAction(db, me, b));
     if (path === "announce") return json(await admAnnounceAction(db, me, b));
   }
@@ -2960,7 +2959,6 @@ async function admUser(db, id) {
     " FROM users u WHERE u.id = ?"
   ).bind(id).first();
   if (!u) return { error: "not_found" };
-  var rec = await db.prepare("SELECT m.id, m.thread_id, m.body, m.kind, m.created_at FROM chat_msgs m WHERE m.user_id = ? ORDER BY m.id DESC LIMIT 8").bind(id).all();
   return {
     user: { id: u.id, name: u.name || "طالب", email: u.email || "", created_at: Number(u.created_at || 0), google: !!u.google_sub },
     uname: u.uname || "", av: Number(u.av || 0),
@@ -2968,37 +2966,8 @@ async function admUser(db, id) {
     muted_until: Number(u.muted_until || 0), banned: Number(u.banned || 0), note: u.note || "",
     msgs: Number(u.msgs || 0), lastAt: Number(u.lastAt || 0), openReports: Number(u.openReports || 0),
     threads: Number(u.threads || 0), roomMod: Number(u.roomMod || 0) > 0, answered: Number(u.answered || 0),
-    recent: rec.results || [], now: admNow()
+    now: admNow()
   };
-}
-async function admThreads(db) {
-  var r = await db.prepare(
-    "SELECT t.id, t.kind, t.title, t.last_at, t.last_text, t.created_by," +
-    " (SELECT COUNT(*) FROM chat_members m WHERE m.thread_id = t.id) AS members," +
-    " (SELECT COUNT(*) FROM chat_msgs m WHERE m.thread_id = t.id) AS msgs," +
-    " (SELECT MAX(m.created_at) FROM chat_msgs m WHERE m.thread_id = t.id) AS lastAt," +
-    " COALESCE(r.closed,0) AS closed, COALESCE(r.pinned_msg,0) AS pinned" +
-    " FROM chat_threads t LEFT JOIN adm_room r ON r.thread_id = t.id" +
-    " ORDER BY CASE WHEN t.id = 'c-room' THEN 0 ELSE 1 END, t.last_at DESC LIMIT 100"
-  ).all();
-  return { threads: (r.results || []).map(function (x) {
-    x.members = Number(x.members || 0); x.msgs = Number(x.msgs || 0);
-    x.lastAt = Number(x.lastAt || 0); x.closed = Number(x.closed || 0); x.pinned = Number(x.pinned || 0);
-    return x;
-  }) };
-}
-async function admMessages(db, q) {
-  var tid = String(q.get("thread") || "");
-  var text = String(q.get("q") || "").trim().slice(0, 60);
-  if (!tid) return { error: "no_thread" };
-  var sql = "SELECT m.id, m.thread_id, m.user_id, m.body, m.kind, m.file_id, m.created_at, u.name, un.uname" +
-    " FROM chat_msgs m LEFT JOIN users u ON u.id = m.user_id LEFT JOIN unames un ON un.user_id = m.user_id" +
-    " WHERE m.thread_id = ?" + (text ? " AND m.body LIKE ?" : "") + " ORDER BY m.id DESC LIMIT 80";
-  var st = db.prepare(sql);
-  st = text ? st.bind(tid, "%" + text + "%") : st.bind(tid);
-  var r = await st.all();
-  var pin = await db.prepare("SELECT pinned_msg FROM adm_room WHERE thread_id = ?").bind(tid).first();
-  return { thread: tid, pinned: pin ? Number(pin.pinned_msg || 0) : 0, msgs: (r.results || []).map(function (x) { x.created_at = Number(x.created_at || 0); return x; }) };
 }
 async function admReports(db, q) {
   var state = String(q.get("state") || "open");
@@ -3172,58 +3141,6 @@ async function admDeleteMsg(db, me, mid, why) {
       .bind(last ? last.created_at : 0, last ? String(last.body || "").slice(0, 90) : "", last ? last.user_id : "", m.thread_id).run();
   } catch (e) {}
   return { ok: true, msg: m, why: why || "" };
-}
-async function admMessageAction(db, me, b) {
-  var mid = parseInt(b.mid || "0", 10) || 0;
-  if (!mid) return { error: "no_mid" };
-  if (b.action === "delete") {
-    var m0 = await db.prepare("SELECT user_id FROM chat_msgs WHERE id = ?").bind(mid).first();
-    if (!m0) return { error: "not_found" };
-    if (m0.user_id === "zika" || m0.user_id === "sys") return { error: "pinned", message: "رسالة زيكا وقوانين الساحة مش بتتمسح." };
-    var r = await admDeleteMsg(db, me, mid, "panel");
-    if (r.error) return r;
-    await admLog(db, me.id, me.name, "msg_delete", r.msg.user_id, await admTargetName(db, r.msg.user_id), "#" + mid + " · " + String(r.msg.body || "").slice(0, 120));
-    return { ok: true };
-  }
-  if (b.action === "pin" || b.action === "unpin") {
-    var m = await db.prepare("SELECT id, thread_id FROM chat_msgs WHERE id = ?").bind(mid).first();
-    if (!m) return { error: "not_found" };
-    var val = b.action === "pin" ? mid : 0;
-    await db.prepare("INSERT INTO adm_room (thread_id, pinned_msg, pinned_at) VALUES (?,?,?) ON CONFLICT(thread_id) DO UPDATE SET pinned_msg = excluded.pinned_msg, pinned_at = excluded.pinned_at")
-      .bind(m.thread_id, val, admNow()).run();
-    await admLog(db, me.id, me.name, b.action, m.thread_id, m.thread_id, "#" + mid);
-    return { ok: true, pinned: val };
-  }
-  return { error: "bad_action" };
-}
-async function admThreadAction(db, me, b) {
-  var tid = String(b.thread || "");
-  if (!tid) return { error: "no_thread" };
-  var t = await db.prepare("SELECT id, title, kind FROM chat_threads WHERE id = ?").bind(tid).first();
-  if (!t) return { error: "not_found" };
-  if (b.action === "delete") {
-    if (t.id === CHAT_ROOM) return { error: "room_locked", message: "ساحة ذاكر مش بتتحذف." };
-    await db.batch([
-      db.prepare("DELETE FROM chat_files WHERE thread_id = ?").bind(tid),
-      db.prepare("DELETE FROM chat_msgs WHERE thread_id = ?").bind(tid),
-      db.prepare("DELETE FROM chat_members WHERE thread_id = ?").bind(tid),
-      db.prepare("DELETE FROM adm_room WHERE thread_id = ?").bind(tid),
-      db.prepare("DELETE FROM chat_threads WHERE id = ?").bind(tid)
-    ]);
-    await admLog(db, me.id, me.name, "thread_delete", tid, t.title || tid, t.kind || "");
-    return { ok: true };
-  }
-  if (b.action === "close" || b.action === "open") {
-    var on = b.action === "close" ? 1 : 0;
-    await db.prepare("INSERT INTO adm_room (thread_id, closed, closed_at, closed_by) VALUES (?,?,?,?) ON CONFLICT(thread_id) DO UPDATE SET closed = excluded.closed, closed_at = excluded.closed_at, closed_by = excluded.closed_by")
-      .bind(tid, on, admNow(), me.id).run();
-    try {
-      await chatSys(db, tid, on ? "الإدارة قفلت المكان ده مؤقتًا. هيرجع قريب." : "المكان رجع شغال. اتفضلوا.");
-    } catch (e) {}
-    await admLog(db, me.id, me.name, on ? "room_close" : "room_open", tid, t.title || tid, t.kind || "");
-    return { ok: true, closed: on };
-  }
-  return { error: "bad_action" };
 }
 async function admReportAction(db, me, b) {
   var id = parseInt(b.id || "0", 10) || 0;
