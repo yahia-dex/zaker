@@ -107,7 +107,11 @@ function BottomBar() {
 export default function App() {
   const location = useLocation()
   useEffect(() => { window.scrollTo({ top: 0 }) }, [location.pathname])
-  const bare = location.pathname === '/' || location.pathname === '/subjects' || location.pathname.startsWith('/s/')
+  const bare =
+    location.pathname === '/' ||
+    location.pathname === '/subjects' ||
+    location.pathname === '/tools' ||
+    location.pathname.startsWith('/s/')
   const full = location.pathname.startsWith('/practice') || location.pathname === '/notebook'
   return (
     <div id="app" className="min-h-screen">

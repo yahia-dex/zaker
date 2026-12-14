@@ -880,3 +880,24 @@ body.gate-full{padding-inline-start:0}
 .bqai .ainote,.trrv .ainote,.bqbk .ainote{color:#4a3f66}
 :root[data-theme="dark"] .ainote{color:#e9a3a3}
 :root[data-theme="dark"] .bqai .ainote,:root[data-theme="dark"] .trrv .ainote,:root[data-theme="dark"] .bqbk .ainote{color:#c3b6e6}
+
+/* ---- phone header (<=430px) ----
+   The header was breaking at 360 and 390: the wordmark box shrank below its own
+   artwork so the emblem drew over the theme toggle, and the streak pill clipped
+   its sentence ("ابدأ سلسلة النه..."). Here the brand stops shrinking, the streak
+   pill becomes an icon that keeps its flame (the number still shows once the
+   streak is above zero), and every control keeps a 40px tap target. */
+@media (max-width:430px){
+  .top{gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 6px}
+  .top .brand{flex:0 0 auto;min-width:auto;gap:4px}
+  .top .brand .lg{display:flex;align-items:center;gap:4px;flex:none}
+  .top .brand .wm{height:24px;width:auto;display:block}
+  .top .brand .em{height:24px;width:auto;display:block}
+  .top .mnb{width:40px;height:40px;flex:0 0 40px}
+  .topr{gap:6px}
+  .topr .thb{width:40px;height:40px}
+  .top .chip.zero{max-width:none;width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}
+  .top .chip.zero .zl{display:none}
+  .top .chip.num{height:40px;padding:0 11px}
+  .top .ava{height:40px;min-width:40px}
+}
