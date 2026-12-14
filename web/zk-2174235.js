@@ -1285,7 +1285,7 @@
   function coreList() { var ids = (TRACK_SUBS[S.track] || TRACK_SUBS.sci).slice(0, 4); return ids.concat(['عربي', 'إنجليزي']).map(function (n) { return sub(n); }); }
   function streakChip() {
     var n = streak();
-    if (!n) return '<div class="chip zero" title="أيام متتالية">' + IC.flame + 'ابدأ سلسلة النهاردة</div>';
+    if (!n) return '<div class="chip zero" title="أيام متتالية">' + IC.flame + '<span class="zl">ابدأ سلسلة النهاردة</span></div>';
     return '<div class="chip num" title="أيام متتالية">' + IC.flame + ar(n) + '</div>';
   }
   function bring(p) {
@@ -1629,7 +1629,7 @@
       var last2 = run.i === run.qs.length - 1, f2 = $('#foot'); if (!f2) return;
       f2.outerHTML = '<div class="fb" id="fb"><h3>السؤال ده مفيش له مفتاح رسمي</h3><p>بنسيبه في التدريب عشان تشوفه، وبتقيّم نفسك فيه. مش بيتحسب غلط.</p><div class="fbt">' + (q.explanation ? '<button class="why" id="why">ليه؟</button>' : '') + '<button class="why" id="ask">اسأل المساعد</button></div><div id="exb"></div><button class="btn block" id="nx">' + (last2 ? 'خلّصت' : 'التالي') + '</button></div>';
       var box2 = function (h) { var b = $('#exb'); b.innerHTML = h; typeset(b); return b; };
-      if ($('#why')) $('#why').onclick = function () { var b = $('#exb'); if (b.innerHTML) { b.innerHTML = ''; return; } box2(ex2); };
+      if ($('#why')) $('#why').onclick = function () { var b = box2(ex2); setTimeout(function () { b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); };
       if ($('#ask')) $('#ask').onclick = function () { box2('<div class="ex"><span class="lab">المساعد</span>بفكر معاك… ثواني</div>'); post('/api/ask', { qid: q.id }).then(function (d) { var tx = d.answer ? String(d.answer).replace(/[\u3000-\u9fff\uac00-\ud7af\u0400-\u04ff]/g, '') : (d.message || 'المساعد مش متاح دلوقتي، جرّب تاني.'); box2('<div class="ex"><span class="lab">المساعد · ذكاء اصطناعي، ممكن يغلط</span>' + iso(esc(tx)).replace(/\n/g, '<br>') + '</div>'); }).catch(function () { box2('<div class="ex">النت قطع، جرّب تاني.</div>'); }); };
       $('#nx').onclick = function () { run.i++; run.sel = null; run.checked = false; vPlay(); };
       return;
@@ -1655,9 +1655,9 @@
     var box = function (h) { var b = $('#exb'); b.innerHTML = h; typeset(b); return b; };
     var wireAsk = function () { if ($('#ask')) $('#ask').onclick = askNow; };
     if ($('#why')) $('#why').onclick = function () {
-      var b = $('#exb'); if (b.innerHTML) { b.innerHTML = ''; return; }
-      if (q.explanation) { box(ex + '<div class="fbt" style="padding:0 0 4px"><button class="why ghost2" id="ask">اسأل المساعد</button></div>'); wireAsk(); setTimeout(function () { $('#nx').scrollIntoView({ block: 'end', behavior: 'smooth' }); }, 80); return; }
+      if (q.explanation) { var b = box(ex + '<div class="fbt" style="padding:0 0 4px"><button class="why ghost2" id="ask">اسأل المساعد</button></div>'); wireAsk(); setTimeout(function () { b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); return; }
       whyAI();
+      setTimeout(function () { var b2 = $('#exb'); if (b2) b2.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 120);
     };
     var askNow = function () { box('<div class="ex"><span class="lab">المساعد</span>بفكر معاك… ثواني</div>'); post('/api/ask', { qid: q.id }).then(function (d) { var t = d.answer ? String(d.answer).replace(/[\u3000-\u9fff\uac00-\ud7af\u0400-\u04ff]/g, '') : (d.message || 'المساعد مش متاح دلوقتي، جرّب تاني.'); box('<div class="ex"><span class="lab">المساعد · ذكاء اصطناعي، ممكن يغلط</span>' + md(t) + '</div>'); }).catch(function () { box('<div class="ex">النت قطع، جرّب تاني.</div>'); }); };
     var whyAI = function () {
