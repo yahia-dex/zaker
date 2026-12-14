@@ -153,13 +153,47 @@
     app.innerHTML = '<div class="cz scr" id="czroot">' + html + '</div>';
     setTimeout(function () { renderLock = 0; }, 60);
     setNav('chat');
+    fabSync();
     return root();
+  }
+
+  /* ---------- the floating companion ---------- */
+  function fabMount() {
+    if (document.getElementById('czfab')) return;
+    var b = document.createElement('button');
+    b.id = 'czfab'; b.className = 'cz-fab'; b.type = 'button';
+    b.setAttribute('aria-label', 'زيكا — افتح المساعد');
+    b.innerHTML = '<img src="/zika/head-256.webp" alt="" width="54" height="54">';
+    b.onclick = function () { location.hash = '#/zika'; };
+    document.body.appendChild(b);
+  }
+  function fabSync() {
+    var h = decodeURIComponent(location.hash || '');
+    var inChat = h.indexOf('#/chat') === 0;
+    var onZika = h.indexOf('#/zika') === 0;
+    var b = document.getElementById('czfab');
+    if (!inChat) { if (b) b.classList.remove('on'); return; }
+    fabMount();
+    b = document.getElementById('czfab');
+    if (!b) return;
+    b.classList.toggle('on', !onZika);
+    var th = document.getElementById('czthread');
+    b.classList.toggle('in-thread', !!th);
+    if (!b._wired) {
+      b._wired = 1;
+      var tmr = 0;
+      window.addEventListener('scroll', function () {
+        b.classList.add('dim');
+        clearTimeout(tmr);
+        tmr = setTimeout(function () { b.classList.remove('dim'); }, 700);
+      }, { passive: true, capture: true });
+    }
   }
 
   /* ---------- routing ---------- */
   function route() {
     var h = decodeURIComponent(location.hash || '');
-    if (h.indexOf('#/chat') !== 0) { stopPoll(); return; }
+    if (h.indexOf('#/chat') !== 0) { stopPoll(); fabSync(); return; }
     var rest = h.replace(/^#\/chat\/?/, '');
     var p = rest.split('/').filter(Boolean);
     if (p[0] === 't' && p[1]) return openThread(p[1]);
@@ -171,8 +205,8 @@
     if (root() || renderLock) return;
     route();
   }
-  window.addEventListener('hashchange', function () { setTimeout(route, 0); });
-  setInterval(ensure, 350);
+  window.addEventListener('hashchange', function () { setTimeout(route, 0); fabSync(); });
+  setInterval(function () { ensure(); fabSync(); }, 350);
 
   /* ---------- list ---------- */
   function openList() {
