@@ -1,6 +1,5 @@
 -- Part 2 batch: biology 2017 first round, transcribed from the official paper.
 -- Paper: http://web.archive.org/web/20250430111148/https://moe.gov.eg/media/kfchc1qv/biology16-17.pdf
--- Key file (no filled answers in it): http://web.archive.org/web/20250430130909/https://moe.gov.eg/media/40hbb22b/biology16-17answer.pdf
 -- 19 rows: 6 mcq (Q1-a) + 13 essay blocks; Q1-c needs the antibody figure and is left out.
 
 INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source_page,explanation,figs,ord,hidden,src,kind) VALUES ('bio2017-gm1-001','أحياء','كل الأسئلة',2017,'الدور الأول','الهرمون الذي يسبب حالة الأكروميجالي هو .........','الباراثرمون','الالدوستيرون','الأندروستيرون','النمو','d','1','إجابة مشتقة من مقرر الأحياء، وليست من نموذج إجابة الوزارة.',NULL,1,0,'unv','mcq');
@@ -16,7 +15,7 @@ INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source
 ( ) ج) يوجد في مقدمة رأس الحيوان المنوي ويفرز إنزيم الهيالويورنيز.
 ( ) د) بروزات تخرج من غشاء السلى لتغذية الجنين وإفراز هرمون البروجسترون.
 ( ) هـ) حلقة الربط والاتصال بين الطرفين العلويين بالعمود الفقري.
-التراكيب: ١- الحزام الصدري  ٢- الجسم القمي  ٣- المشيمة  ٤- المستقبلات  ٥- الصموغ',NULL,NULL,NULL,NULL,NULL,'1',NULL,NULL,7,0,'unv','essay');
+التراكيب: ١- الحزام الصدري  ٢- الجسم القمي  ٣- المشيمة  ٤- المستقبلات  ٥- الصموغ',NULL,NULL,NULL,NULL,'','1',NULL,NULL,7,0,'unv','essay');
 INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source_page,explanation,figs,ord,hidden,src,kind) VALUES ('bio2017-gm1-008','أحياء','كل الأسئلة',2017,'الدور الأول','السؤال الثاني (أ): اكتب المصطلح العلمي (يوضع رقم المصطلح أمام العبارة المناسبة):
 المصطلحات: ١- غشاء الرهل  ٢- الخلايا البينية  ٣- اللا هستونية  ٤- التجويف الحقى  ٥- خلايا سرتولى
 العبارات:
@@ -24,13 +23,13 @@ INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source
 ( ) ب) تراكيب بالخصية مسئولة عن إفراز هرمونات الذكورة.
 ( ) ج) مجموعة من الخلايا داخل الخصية مسئولة عن تغذية الحيوانات المنوية.
 ( ) د) غشاء يحيط بجنين الإنسان ويحتوى على سائل يحمى الجنين من الجفاف وتحمل الصدمات.
-( ) هـ) بروتينات تنظيمية توجد داخل النواة في حقيقات النواة.',NULL,NULL,NULL,NULL,NULL,'2',NULL,NULL,8,0,'unv','essay');
+( ) هـ) بروتينات تنظيمية توجد داخل النواة في حقيقات النواة.',NULL,NULL,NULL,NULL,'','2',NULL,NULL,8,0,'unv','essay');
 INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source_page,explanation,figs,ord,hidden,src,kind) VALUES ('bio2017-gm1-009','أحياء','كل الأسئلة',2017,'الدور الأول','السؤال الثاني (ب): وضح أهمية كل مما يأتي (يوضع الرقم المناسب أمام كل عبارة):
 ١- الإثمار العذرى  ٢- زراعة الأنسجة  ٣- الاندماج الثلاثى
 الأهمية:
 ( ) أ) تكوين نواة الأندوسبيرم وهو النسيج الذي يغذى الجنين في مراحل نموه الأولى.
 ( ) ب) تكوين ثمرة خالية من البذور بدون تلقيح أو إخصاب.
-( ) ج) الإكثار من النباتات النادرة وإنتاج سلالات مقاومة للأمراض.',NULL,NULL,NULL,NULL,NULL,'2',NULL,NULL,9,0,'unv','essay');
+( ) ج) الإكثار من النباتات النادرة وإنتاج سلالات مقاومة للأمراض.',NULL,NULL,NULL,NULL,'','2',NULL,NULL,9,0,'unv','essay');
 INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source_page,explanation,figs,ord,hidden,src,kind) VALUES ('bio2017-gm1-010','أحياء','كل الأسئلة',2017,'الدور الأول','السؤال الثاني (ج): صوب ما تحته خط (يوضع الرقم المناسب أمام العبارات التالية):
 العبارات:
 ( ) أ) في جزء الـ DNA يكون عدد الأدينين مساويًا لعدد الجوانين.
@@ -38,7 +37,7 @@ INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source
 ( ) ج) قدرة البويضة على النمو لتكون فرد جديد دون إخصاب من المشيج الذكرى يسمى تجدد.
 ( ) د) الطور المسبب لمرض الملاريا للإنسان هو أنثى بعوضة الأنوفلس.
 ( ) هـ) قام هرشى وتشيس بترقيم DNA الفيروس بالكبريت المشع.
-التصويب: ١- التوالد البكرى  ٢- الفسفور  ٣- الاسبوروزيت  ٤- الثايمين  ٥- الربط',NULL,NULL,NULL,NULL,NULL,'2',NULL,NULL,10,0,'unv','essay');
+التصويب: ١- التوالد البكرى  ٢- الفسفور  ٣- الاسبوروزيت  ٤- الثايمين  ٥- الربط',NULL,NULL,NULL,NULL,'','2',NULL,NULL,10,0,'unv','essay');
 INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source_page,explanation,figs,ord,hidden,src,kind) VALUES ('bio2017-gm1-011','أحياء','كل الأسئلة',2017,'الدور الأول','السؤال الثالث (أ): اختر من العمود (أ) ما يناسب العمود (ب):
 العمود (أ): ١- الجاسترين  ٢- الأنسولين  ٣- الجلوكاجون  ٤- الثيروكسين  ٥- الاستيروجين
 العمود (ب):
@@ -47,7 +46,7 @@ INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source
 ( ) ج) تفرز من حويصلة جراف.
 ( ) د) تفرز من خلايا بين الأنبيبيات المنوية في الخصية.
 ( ) هـ) يفرز من خلايا جدار المعدة في الدم.
-( ) و) يفرز من الغدة الدرقية.',NULL,NULL,NULL,NULL,NULL,'3',NULL,NULL,11,0,'unv','essay');
+( ) و) يفرز من الغدة الدرقية.',NULL,NULL,NULL,NULL,'','3',NULL,NULL,11,0,'unv','essay');
 INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source_page,explanation,figs,ord,hidden,src,kind) VALUES ('bio2017-gm1-012','أحياء','كل الأسئلة',2017,'الدور الأول','السؤال الثالث (ب): اذكر اسم المادة الكيميائية المسئولة عن الوظائف الآتية (ضع أرقام الكلمات أمام العبارات الصحيحة):
 الوظائف:
 ( ) أ) تعمل على تدمير الميكروبات بعد ارتباط الأجسام المضادة بها.
@@ -55,26 +54,26 @@ INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source
 ( ) ج) ترتبط بالسموم فتعمل على إبطال مفعولها.
 ( ) د) تجذب الخلايا المناعية البلمعية المتحركة نحو موقع الميكروب للحد من انتشاره وتكاثره.
 ( ) هـ) تزيد من نفاذية الأوعية الدموية الصغيرة والشعيرات الدموية للسوائل من الدورة الدموية.
-المادة الكيميائية: ١- الأجسام المضادة  ٢- الكيموكينات  ٣- المتممات (المكملات)  ٤- الهستامين  ٥- الخلايا البائية البلازمية',NULL,NULL,NULL,NULL,NULL,'3',NULL,NULL,12,0,'unv','essay');
+المادة الكيميائية: ١- الأجسام المضادة  ٢- الكيموكينات  ٣- المتممات (المكملات)  ٤- الهستامين  ٥- الخلايا البائية البلازمية',NULL,NULL,NULL,NULL,'','3',NULL,NULL,12,0,'unv','essay');
 INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source_page,explanation,figs,ord,hidden,src,kind) VALUES ('bio2017-gm1-013','أحياء','كل الأسئلة',2017,'الدور الأول','السؤال الثالث (ج): اختر الكلمة الشاذة في الكلمات الآتية:
 ١- الكأس — التويج — السلى — المتاع.
 ٢- اللولب — التعقيم الجراحي — الواقى الذكرى — زراعة الأنوية.
 ٣- أنثى بعوضة أنوفليس — الميروزويت — الطور الحركى — ذكر بعوضة أنوفليس.
 ٤- الخلايا البينية — أمهات المنى — الطلائع المنوية — الجسم الأصفر.
-٥- الانشطار الثانى — الاقتران — التبرعم — التجدد.',NULL,NULL,NULL,NULL,NULL,'3',NULL,NULL,13,0,'unv','essay');
+٥- الانشطار الثانى — الاقتران — التبرعم — التجدد.',NULL,NULL,NULL,NULL,'','3',NULL,NULL,13,0,'unv','essay');
 INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source_page,explanation,figs,ord,hidden,src,kind) VALUES ('bio2017-gm1-014','أحياء','كل الأسئلة',2017,'الدور الأول','السؤال الرابع (أ): ضع علامة (✔) أو علامة (×) أمام العبارات الآتية:
 ١- الطفرة المستحدثة تتم بواسطة الإنسان لإنتاج تغيرات مرغوبة في صفات الكائنات.
 ٢- إنزيم دى اكس ريبونيوكليز يؤثر فقط على RNA ويحلله تحليلًا كاملًا.
 ٣- رسغ اليد يعتبر من المفاصل واسعة الحركة.
 ٤- ترتبط مجموعة الفوسفات بذرة الكربون رقم ٥ في السكر الخماسى برابطة هيدروجينية.
-٥- يلتقف الـ DNA على شكل لولب حلزونى مزدوج كل لفة يوجد بها ١٠ أزواج من النيوكليوتيدات.',NULL,NULL,NULL,NULL,NULL,'4',NULL,NULL,14,0,'unv','essay');
+٥- يلتقف الـ DNA على شكل لولب حلزونى مزدوج كل لفة يوجد بها ١٠ أزواج من النيوكليوتيدات.',NULL,NULL,NULL,NULL,'','4',NULL,NULL,14,0,'unv','essay');
 INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source_page,explanation,figs,ord,hidden,src,kind) VALUES ('bio2017-gm1-015','أحياء','كل الأسئلة',2017,'الدور الأول','السؤال الرابع (ب): أكمل الجمل الآتية (يوضع العدد المناسب أمام كل عبارة):
 الأعداد: ( ١ — ٤ — ٢٠ — ٢٧٠ — ٤٠٠ )
 ١- عدد أنواع الأحماض الأمينية.
 ٢- عدد أنواع نيكليوتيدات الـ DNA.
 ٣- عدد الأمشاج الأنثوية التى تنتج من الخلية الأولية.
 ٤- عدد البويضات التى تنضج من المبيضين طوال فترة الخصوبة.
-٥- عدد أيام فترة الحمل في الإنسان.',NULL,NULL,NULL,NULL,NULL,'4',NULL,NULL,15,0,'unv','essay');
+٥- عدد أيام فترة الحمل في الإنسان.',NULL,NULL,NULL,NULL,'','4',NULL,NULL,15,0,'unv','essay');
 INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source_page,explanation,figs,ord,hidden,src,kind) VALUES ('bio2017-gm1-016','أحياء','كل الأسئلة',2017,'الدور الأول','السؤال الرابع (ج): علل لما يأتي (يوضع الحرف المناسب أمام العبارات التالية):
 العبارات:
 ( ) ١- يلجأ طحلب اسبيروجيرا إلى التكاثر بالاقتران.
@@ -87,15 +86,15 @@ INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source
 ب) لأنها لا تنشأ من تضخم المبيض ولكنها تنشأ من تضخم التخت.
 ج) لأن هذه الوظيفة لو تعطلت بشكل جماعى أدى ذلك إلى انقراض النوع.
 د) للتغلب على الظروف غير المناسبة مثل التعرض للجفاف أو تغير حرارة الماء أو نقاوته.
-هـ) لأن ذلك يؤدى لوقف إفراز هرمون البروجستيرون فتنهدم بطانة الرحم ويحدث نزيف فيموت الجنين.',NULL,NULL,NULL,NULL,NULL,'4',NULL,NULL,16,0,'unv','essay');
+هـ) لأن ذلك يؤدى لوقف إفراز هرمون البروجستيرون فتنهدم بطانة الرحم ويحدث نزيف فيموت الجنين.',NULL,NULL,NULL,NULL,'','4',NULL,NULL,16,0,'unv','essay');
 INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source_page,explanation,figs,ord,hidden,src,kind) VALUES ('bio2017-gm1-017','أحياء','كل الأسئلة',2017,'الدور الأول','السؤال الخامس (أ): ما المقصود بكل من ...؟ (ضع الرقم المناسب أمام كل عبارة):
 المصطلح: ١- القطعة العضلية  ٢- القطنية  ٣- القفص الصدرى  ٤- الارتفاق العانى  ٥- الضلع
 العبارات:
-( ) أ) علبة مخروطية الشكل تتصل من الخلف بالفقرات الظهرية ومن الأمام بالقص.
+( ) أ) علبة مخروطية تتصل من الخلف بالفقرات الظهرية ومن الأمام بالقص.
 ( ) ب) عظمة مقوسة تنحنى إلى أسفل وتتصل من الخلف بجسم الفقرة وتنتؤها المستعرض.
 ( ) ج) منطقة التحام نصفى الحوض فى الناحية الباطنية.
 ( ) د) أكبر فقرات العمود الفقرى جميعًا وتوجد فى منطقة البطن.
-( ) هـ) المسافة بين كل خطين متتاليين ( Z ) الموجودة فى منتصف المناطق المضيئة.',NULL,NULL,NULL,NULL,NULL,'5',NULL,NULL,17,0,'unv','essay');
+( ) هـ) المسافة بين كل خطين متتاليين ( Z ) الموجودة فى منتصف المناطق المضيئة.',NULL,NULL,NULL,NULL,'','5',NULL,NULL,17,0,'unv','essay');
 INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source_page,explanation,figs,ord,hidden,src,kind) VALUES ('bio2017-gm1-018','أحياء','كل الأسئلة',2017,'الدور الأول','السؤال الخامس (ب): اذكر مثالًا لكل مما يأتي (ضع الحرف المناسب أمام كل عبارة):
 العبارات:
 ( ) ١- كائن وحيد الخلية يتكاثر بالتبرعم.
@@ -103,7 +102,7 @@ INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source
 ( ) ٣- ذكور تنتج من التوالد البكرى الطبيعى.
 ( ) ٤- نباتات تتكاثر بالجراثيم وتعتبر نموذجًا لظاهرة تعاقب الأجيال.
 ( ) ٥- زهرة وحيدة طرفية.
-الأمثلة: أ) السراخس  ب) الخميرة  ج) التبوليب  د) البلاناريا  هـ) النحل',NULL,NULL,NULL,NULL,NULL,'5',NULL,NULL,18,0,'unv','essay');
+الأمثلة: أ) السراخس  ب) الخميرة  ج) التبوليب  د) البلاناريا  هـ) النحل',NULL,NULL,NULL,NULL,'','5',NULL,NULL,18,0,'unv','essay');
 INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source_page,explanation,figs,ord,hidden,src,kind) VALUES ('bio2017-gm1-019','أحياء','كل الأسئلة',2017,'الدور الأول','السؤال الخامس (ج): ماذا يحدث ...؟ (ضع الحرف المناسب أمام كل عبارة):
 ( ) ١- اختفاء الخلايا البينية من الخصيتين.
 ( ) ٢- حدوث تضاعف للصبغيات فى أمشاج النبات.
@@ -115,7 +114,7 @@ INSERT INTO questions (id,subject,lesson,year,session,body,a,b,c,d,answer,source
 ب) لا تتكون روابط مستعرضة ولا يحدث الانقباض فى الألياف.
 ج) لا يتم افراز الهرمونات الجنسية الذكرية (الأندروجينات).
 د) لا يحدث إخصاب للبويضات التى ينتجها المبيض.
-هـ) تضاعف الصبغيات وتنتج أفراد تشبه الأم تمامًا.',NULL,NULL,NULL,NULL,NULL,'5',NULL,NULL,19,0,'unv','essay');
+هـ) تضاعف الصبغيات وتنتج أفراد تشبه الأم تمامًا.',NULL,NULL,NULL,NULL,'','5',NULL,NULL,19,0,'unv','essay');
 
 -- rollback
 DELETE FROM questions WHERE id IN ('bio2017-gm1-001','bio2017-gm1-002','bio2017-gm1-003','bio2017-gm1-004','bio2017-gm1-005','bio2017-gm1-006','bio2017-gm1-007','bio2017-gm1-008','bio2017-gm1-009','bio2017-gm1-010','bio2017-gm1-011','bio2017-gm1-012','bio2017-gm1-013','bio2017-gm1-014','bio2017-gm1-015','bio2017-gm1-016','bio2017-gm1-017','bio2017-gm1-018','bio2017-gm1-019');
