@@ -350,6 +350,9 @@
     }).join('') + '</div>';
     if (t.kind === 'group' && isAdmin) html += '<button class="go" id="addm">أضف أعضاء</button>';
     if (t.kind === 'dm' && other.id) html += '<button class="go danger" id="blk" style="background:var(--card);color:var(--pen);border:1px solid var(--line)">احظر ' + esc(other.name || 'الطالب') + '</button>';
+    if (t.kind === 'room' && S.me && S.me.mod) html += '<div class="cz-modh">إشراف الساحة</div><div class="cz-mlist cz-modl">' + (S.msgs || []).slice(-12).reverse().map(function (m) {
+      return '<div class="r"><b>' + esc((m.n || 'طالب') + ': ' + String(m.b || (m.f ? 'ملف' : '')).slice(0, 26)) + '</b><button class="cz-mdel" data-mid="' + m.id + '">امسح</button></div>';
+    }).join('') + '</div>';
     if (t.kind !== 'room') html += '<button class="go danger" id="leave" style="background:var(--card);color:var(--pen);border:1px solid var(--line)">' + (t.kind === 'group' ? 'اسيب المجموعة' : 'امسح المحادثة من عندي') + '</button>';
     html += '<button class="cancel">إغلاق</button>';
     sheet(html, function (w, close) {
@@ -368,6 +371,20 @@
       if ($('#blk', w)) $('#blk', w).onclick = function () {
         postJSON('/api/chat/block', { user: other.id }).then(function () { close(); toast('اتحظر'); location.hash = '#/chat'; });
       };
+      $$('.cz-mdel', w).forEach(function (btn) {
+        btn.onclick = function () {
+          var mid = parseInt(btn.dataset.mid, 10);
+          sheet('<h2>مسح الرسالة</h2><div class="sub">هتتمسح من الساحة للكل، ومش هينفع ترجع. السجل بيسجّل إنك اللي مسحتها.</div><button class="go danger" id="delok">امسح الرسالة</button><button class="cancel">إلغاء</button>', function (w2, c2) {
+            $('#delok', w2).onclick = function () {
+              $('#delok', w2).disabled = true;
+              postJSON('/api/chat/room-del', { mid: mid }).then(function (d) {
+                if (d && d.ok) { c2(); close(); toast('اتمسحت'); openThread(S.cur); }
+                else { $('#delok', w2).disabled = false; c2(); toast((d && d.message) || 'مش عارف أمسح.'); }
+              });
+            };
+          });
+        };
+      });
       $('#leave', w).onclick = function () {
         postJSON('/api/chat/leave', { thread: S.cur }).then(function () { close(); location.hash = '#/chat'; });
       };

@@ -274,3 +274,9 @@
 .cz-mlist .r b{font-weight:600}
 .cz-mlist .r i{margin-inline-start:auto;font-style:normal;font-size:var(--t-2xs,11.5px);color:var(--soft)}
 @media (prefers-reduced-motion:no-preference){.cz-avt{transition:transform .18s ease}}
+
+.cz-modh{font-family:"Reem Kufi",Plex,sans-serif;font-size:12px;letter-spacing:.02em;color:var(--soft);margin:14px 0 6px}
+.cz-modl .r{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:7px 10px;border-radius:12px;background:color-mix(in srgb,var(--paper) 80%,transparent);margin-bottom:6px}
+.cz-modl .r b{font-weight:500;font-size:12.5px;color:var(--pen);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.cz-mdel{flex:none;border:0;background:transparent;color:#9B3B2E;font:inherit;font-size:12px;padding:4px 6px;border-radius:8px;cursor:pointer}
+.cz-mdel:disabled{opacity:.5}
