@@ -185,8 +185,10 @@
   function openList() {
     S.cur = ''; S.msgs = []; S.thread = null;
     if (!S.user) {
-      mount('<div class="cz-top" style="padding-top:16px"><h1>الشات</h1></div><div class="cz-body" style="padding-top:6px"><div class="cz-empty">الشات محتاج حساب. سجّل أو ادخل عشان تكلّم الطلاب وتشوف المحادثات.</div><button class="btn gold block" id="czsign" style="margin:14px 18px">سجّل أو ادخل</button><button class="skip" id="czback" style="display:block;margin:6px auto 0">رجوع للرئيسية</button></div>');
+      var ctop = (window.ZKTOP ? window.ZKTOP() : '<div class="cz-top" style="padding-top:16px"><h1>الشات</h1></div>');
+      mount(ctop + '<div class="hello"><h1>الشات</h1><small>كلّم الطلاب، واسأل، وتابع المحادثات</small></div><div class="cz-body" style="padding-top:6px"><div class="cz-empty">الشات محتاج حساب. سجّل أو ادخل عشان تكلّم الطلاب وتشوف المحادثات.</div><button class="btn gold block" id="czsign" style="margin:14px 18px;width:calc(100% - 36px)">سجّل أو ادخل</button><button class="skip" id="czback" style="display:block;margin:6px auto 0">رجوع للرئيسية</button></div>');
       var sb = document.getElementById('czsign'), bb = document.getElementById('czback');
+      var acx = document.getElementById('acc'); if (acx) acx.onclick = function () { location.hash = '#/account'; };
       if (sb) sb.onclick = function () { location.hash = '#/me'; };
       if (bb) bb.onclick = function () { location.hash = '#/'; };
       return;

@@ -455,6 +455,8 @@
     return '<div class="top"><button class="mnb" id="mnb" aria-label="القائمة" aria-expanded="false" aria-controls="navd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16"></path><path d="M4 12h16"></path><path d="M4 17h16"></path></svg></button><div class="brand"><span class="lg nbl"><img class="wm" src="/logo/brand-wordmark-light.svg" alt="ذاكر" decoding="async"><img class="em" src="/logo/brand-emblem-light.svg" alt="" decoding="async"></span><span class="lg nbd"><img class="wm" src="/logo/brand-wordmark-dark.svg" alt="ذاكر" decoding="async"><img class="em" src="/logo/brand-emblem-dark.svg" alt="" decoding="async"></span></div><div class="topr">' + themeBtn() + (streakOn ? streakChip() : '') + (S.user ? '<button class="ava in" id="acc" aria-label="حسابك">' + ini + '</button>' : '<button class="ava guest" id="acc" aria-label="حسابك — داخل كضيف">ضيف</button>') + '</div></div>';
   }
 
+  window.ZKTOP = topbar;
+
   /* ---------- auth (same endpoints as the main site, through the worker proxy) ---------- */
   function post(u, body) { return fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._code = r.status; return d; }); }); }
   function onGoogle(resp) {
