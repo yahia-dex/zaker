@@ -1680,7 +1680,7 @@ __name(chatPost, "chatPost");
 
 // _middleware.js
 var CACHED = /^\/api\/(lessons|questions|mixed|pastcounts|subjcounts)$/;
-var CACHE_V = "v216";
+var CACHE_V = "v222";
 async function onRequest(ctx) {
   const req = ctx.request, u = new URL(req.url);
   if (req.method !== "GET" || !CACHED.test(u.pathname))
@@ -2515,6 +2515,131 @@ async function unameCheckGet({ request, env }) {
   return json({ ok: true, available: !taken, reason: taken ? "الاسم ده مأخوذ." : "" });
 }
 
+
+// api/auth/_reset.js  -  استعادة الباسورد: توكن مستخدم مرة واحدة، صالح نص ساعة
+var RESET_TTL = 1800;
+var RESET_READY = false;
+async function resetEnsure(db) {
+  if (RESET_READY) return;
+  await db.prepare("CREATE TABLE IF NOT EXISTS reset_tokens (tok TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)").run();
+  RESET_READY = true;
+}
+function resetTok() {
+  return b64(crypto.getRandomValues(new Uint8Array(32)));
+}
+async function resetHash(t) {
+  var d = await crypto.subtle.digest("SHA-256", enc.encode(String(t)));
+  return b64(new Uint8Array(d));
+}
+function resetDebugOn(env, request) {
+  var k = env.RESET_DEBUG;
+  if (!k) return false;
+  var branch = env.CF_PAGES_BRANCH || "";
+  if (!branch || branch === "main") return false;
+  return request.headers.get("x-zk-debug") === k;
+}
+async function resetMail(env, to, link) {
+  var key = env.RESEND_API_KEY;
+  if (!key) return { ok: false, error: "no_key" };
+  var from = env.RESET_FROM || "ذاكر <onboarding@resend.dev>";
+  var html = '<div dir="rtl" style="margin:0;padding:24px 12px;background:#FBF6EA;font-family:Tahoma,Arial,sans-serif;color:#1F2A2A">' +
+    '<div style="max-width:440px;margin:0 auto;background:#fff;border:1px solid #E6DCC4;border-radius:16px;padding:26px 22px">' +
+    '<div style="font-size:13px;letter-spacing:.5px;color:#1F5F5B;font-weight:bold">ذاكر</div>' +
+    '<div style="font-size:22px;font-weight:bold;margin:10px 0 6px">باسورد جديد لحسابك</div>' +
+    '<div style="font-size:15px;line-height:1.8;color:#41504F">وصلنا طلب إنك تختار باسورد جديد. اضغط الزرار تحت واختار باسورد من ٨ حروف على الأقل.</div>' +
+    '<a href="' + link + '" style="display:block;text-align:center;margin:20px 0 14px;padding:14px 18px;background:#1F5F5B;color:#fff;text-decoration:none;border-radius:12px;font-size:16px;font-weight:bold">اختار باسورد جديد</a>' +
+    '<div style="font-size:13px;line-height:1.9;color:#6B7674">اللينك صالح نص ساعة، وبيشتغل مرة واحدة بس. لو مش إنت اللي طلبت، متعملش حاجة والباسورد القديم هيفضل زي ما هو.</div>' +
+    '<div style="font-size:12px;line-height:1.8;color:#98A2A0;margin-top:16px;word-break:break-all">لو الزرار مش شغال، افتح اللينك ده:<br>' + link + '</div>' +
+    '</div></div>';
+  var text = "باسورد جديد لحسابك في ذاكر\n\nافتح اللينك ده واختار باسورد جديد (صالح نص ساعة، مرة واحدة بس):\n" + link + "\n\nلو مش إنت اللي طلبت، متعملش حاجة.";
+  try {
+    var r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + key, "content-type": "application/json" },
+      body: JSON.stringify({ from: from, to: [to], subject: "باسورد جديد لحسابك في ذاكر", html: html, text: text })
+    });
+    return { ok: r.ok, status: r.status };
+  } catch (e) {
+    return { ok: false, error: "send_failed" };
+  }
+}
+async function forgotPost({ request, env }) {
+  var body = {};
+  try { body = await request.json(); } catch (e) { body = {}; }
+  var email = String(body.email || "").trim().toLowerCase();
+  var db = env.DB;
+  await ensureTables(db);
+  await resetEnsure(db);
+  var ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
+  var now = Math.floor(Date.now() / 1e3);
+  var generic = { ok: true, message: "لو الإيميل ده مسجل عندنا، الرسالة في السكة. شوف بريدك (وكمان مجلد السبام)." };
+  if (await overLimit(db, "fip:" + ip, 20, 3600))
+    return json({ error: "rate_limited", message: "محاولات كتير، جرّب بعد شوية" }, { status: 429 });
+  await rlHit(db, "fip:" + ip, 3600);
+  var dbg = resetDebugOn(env, request);
+  var out = generic;
+  var blocked = !EMAIL_RE.test(email) || await overLimit(db, "fem:" + email, 3, 3600) || await overLimit(db, "fed:" + email, 6, 86400);
+  if (!blocked) {
+    await rlHit(db, "fem:" + email, 3600);
+    await rlHit(db, "fed:" + email, 86400);
+    var row = await db.prepare("SELECT user_id FROM creds WHERE email = ?").bind(email).first();
+    if (row) {
+      var ttl = RESET_TTL;
+      if (dbg && body.ttl) {
+        var t = parseInt(body.ttl, 10);
+        if (t > 0 && t < RESET_TTL) ttl = t;
+      }
+      var tok = resetTok();
+      var h = await resetHash(tok);
+      await db.batch([
+        db.prepare("DELETE FROM reset_tokens WHERE user_id = ?").bind(row.user_id),
+        db.prepare("DELETE FROM reset_tokens WHERE expires_at < ?").bind(now - 86400),
+        db.prepare("INSERT INTO reset_tokens (tok, user_id, created_at, expires_at) VALUES (?,?,?,?)").bind(h, row.user_id, now, now + ttl)
+      ]);
+      var link = new URL(request.url).origin + "/#/reset/" + tok;
+      await resetMail(env, email, link);
+      if (dbg) out = { ok: true, message: generic.message, debug_token: tok, debug_link: link };
+    }
+  }
+  if (dbg && blocked) out = { ok: true, message: generic.message, debug_blocked: true };
+  return json(out);
+}
+async function resetPost({ request, env }) {
+  var body = {};
+  try { body = await request.json(); } catch (e) { body = {}; }
+  var tok = String(body.token || "").trim();
+  var pw = String(body.password || "");
+  var db = env.DB;
+  await ensureTables(db);
+  await resetEnsure(db);
+  var ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
+  var now = Math.floor(Date.now() / 1e3);
+  var bad = { error: "bad_token", message: "اللينك مش صالح أو انتهت صلاحيته، اطلب واحد جديد." };
+  if (await overLimit(db, "rpi:" + ip, 20, 900))
+    return json({ error: "rate_limited", message: "محاولات كتير، جرّب بعد شوية" }, { status: 429 });
+  await rlHit(db, "rpi:" + ip, 900);
+  if (pw.length < 8 || pw.length > 100)
+    return json({ error: "weak_password", message: "الباسورد لازم ٨ حروف على الأقل" }, { status: 400 });
+  if (!tok || tok.length > 100)
+    return json(bad, { status: 400 });
+  var h = await resetHash(tok);
+  var row = await db.prepare("SELECT user_id, expires_at FROM reset_tokens WHERE tok = ?").bind(h).first();
+  if (!row)
+    return json(bad, { status: 400 });
+  if ((row.expires_at || 0) < now) {
+    await db.prepare("DELETE FROM reset_tokens WHERE tok = ?").bind(h).run();
+    return json(bad, { status: 400 });
+  }
+  var ph = await hashPassword(pw);
+  await db.batch([
+    db.prepare("UPDATE creds SET salt = ?, hash = ? WHERE user_id = ?").bind(ph.salt, ph.hash, row.user_id),
+    db.prepare("DELETE FROM reset_tokens WHERE user_id = ?").bind(row.user_id)
+  ]);
+  var em = await db.prepare("SELECT email FROM creds WHERE user_id = ?").bind(row.user_id).first();
+  if (em && em.email) await rlClear(db, "lem:" + em.email);
+  return json({ ok: true });
+}
+
 var routes = [
   {
     routePath: "/api/news",
@@ -2565,6 +2690,20 @@ var routes = [
     method: "POST",
     middlewares: [],
     modules: [delPost]
+  },
+  {
+    routePath: "/api/auth/forgot",
+    mountPath: "/api/auth",
+    method: "POST",
+    middlewares: [],
+    modules: [forgotPost]
+  },
+  {
+    routePath: "/api/auth/reset",
+    mountPath: "/api/auth",
+    method: "POST",
+    middlewares: [],
+    modules: [resetPost]
   },
   {
     routePath: "/api/q/:id",

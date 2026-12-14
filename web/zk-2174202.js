@@ -366,7 +366,7 @@
       io.observe(el);
     } catch (e) { el.classList.add('in'); }
   }
-  function render(h, opt) { opt = opt || {}; app.innerHTML = '<div class="scr' + (opt.still ? ' still' : '') + '">' + h + '<div class="cpr"><span class="cprk">© 2026</span> <span class="sig">يحيى رضا</span><span class="cprk"> · جميع الحقوق محفوظة</span></div></div>'; document.body.classList.toggle('noNav', !!opt.noNav); document.body.classList.toggle('gate-full', h.indexOf('class="gate2"') !== -1); cprReveal(app.querySelector('.cpr')); navEl.hidden = !!opt.noNav; $$('#nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.t === opt.tab); }); window.scrollTo(0, 0); a11y(app); setTimeout(fitFoot, 0); var ac = $('#acc'); if (ac) ac.onclick = function () { go('#/account'); }; typeset(app); }
+  function render(h, opt) { opt = opt || {}; app.innerHTML = '<div class="scr' + (opt.still ? ' still' : '') + '">' + h + '<div class="cpr"><span class="cprk">© 2026</span> <span class="sig">يحيى رضا</span><span class="cprk"> · جميع الحقوق محفوظة</span></div></div>'; document.body.classList.toggle('noNav', !!opt.noNav); document.body.classList.toggle('gate-full', h.indexOf('class="gate2"') !== -1); cprReveal(app.querySelector('.cpr')); navEl.hidden = !!opt.noNav; $$('#nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.t === opt.tab); }); navPaint(); window.scrollTo(0, 0); a11y(app); setTimeout(fitFoot, 0); var ac = $('#acc'); if (ac) ac.onclick = function () { go('#/account'); }; typeset(app); }
   function go(h) { location.hash = h; }
   function toast(t) { var e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 2200); }
   function isIOS() { var u = navigator.userAgent; return /iPhone|iPad|iPod/.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
@@ -521,7 +521,7 @@
     jget('/api/me').then(function (d) {
       if (d && d.user) {
         var prev = S.owner || '';
-        S.user = { id: d.user.id, name: d.user.name || '', email: d.user.email || '', at: d.user.created_at || 0 };
+        S.user = { id: d.user.id, name: d.user.name || '', email: d.user.email || '', at: d.user.created_at || 0, username: d.username || '', av: (typeof d.av === 'number' ? d.av : 0) };
         S.guest = 0; S.seen = 1;
         if (d.user.name) S.name = String(d.user.name).split(' ')[0];
         if (prev && prev !== d.user.id) { S.q = {}; S.qAt = 0; S.resetAt = 0; S.pushAt = 0; }
@@ -658,7 +658,8 @@
     eraser: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 19.5H20"/><path d="M5.2 15.6l8.3-8.3a2 2 0 0 1 2.8 0l1.9 1.9a2 2 0 0 1 0 2.8l-6.2 6.2H7.6l-2.4-2.6z"/></svg>',
     out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5h3.5A1.5 1.5 0 0 1 20 6v12a1.5 1.5 0 0 1-1.5 1.5H15"/><path d="M10.5 8L6.5 12l4 4"/><path d="M6.5 12H16"/></svg>',
     trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15"/><path d="M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7"/><path d="M6.5 7l.9 12a1.6 1.6 0 0 0 1.6 1.5h6a1.6 1.6 0 0 0 1.6-1.5L17.5 7"/><path d="M10 11v6M14 11v6"/></svg>',
-    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.2"/><path d="M12 11v5.5"/><circle cx="12" cy="7.9" r="1" fill="currentColor"/></svg>'
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.2"/><path d="M12 11v5.5"/><circle cx="12" cy="7.9" r="1" fill="currentColor"/></svg>',
+    target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="3.6"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>'
   };
   function monthYear(ts) {
     var m = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -670,6 +671,17 @@
     var u = (S.user && S.user.username) || '', v = (S.user && S.user.av) || 0;
     if (!u || !v) return '';
     return '/api/av?u=' + encodeURIComponent(u) + '&v=' + v;
+  }
+  function navPaint() {
+    var a = document.getElementById('nva'); if (!a) return;
+    if (!S.user) {
+      a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="3.4"/><path d="M5.5 20c.6-3.6 3.3-5.6 6.5-5.6s5.9 2 6.5 5.6"/></svg>';
+    } else {
+      a.innerHTML = avHtml();
+    }
+    var n = document.getElementById('nvn'), u = document.getElementById('nvu');
+    if (n) n.textContent = S.user ? String((S.user.name || '').trim().split(/\s+/)[0] || 'حسابك') : 'حسابك';
+    if (u) u.textContent = (S.user && S.user.username) ? '@' + S.user.username : '';
   }
   function avHtml() {
     var src = avSrc();
@@ -700,14 +712,60 @@
     else el.innerHTML = '<span class="acc-dot"></span><span>تقدمك محفوظ على حسابك، وتفتح من أي موبايل تكمل من نفس المكان.</span>';
     var b = $('#sry'); if (b) b.onclick = function () { S.syncErr = 0; saveLocal(); syncPush(true).then(function () { accSyncLine(); }); };
   }
+  function progStats() {
+    var tot = 0, ok = 0, bys = {};
+    for (var id in S.q) { var r = S.q[id]; if (!r) continue; tot++; if (r.ok) ok++;
+      if (r.s) { var o = bys[r.s] = bys[r.s] || { subject: r.s, answered: 0, correct: 0 }; o.answered++; if (r.ok) o.correct++; } }
+    return { answered: tot, correct: ok, streak: streak(), days: Object.keys(S.days).length,
+      subjects: Object.keys(bys).map(function (k) { return bys[k]; }).sort(function (a, b) { return b.answered - a.answered; }), exams: [] };
+  }
+  function heatHtml() {
+    var h = '', t0 = new Date();
+    for (var i = 27; i >= 0; i--) { var x = new Date(); x.setDate(t0.getDate() - i); var n = S.days[dkey(x)] || 0;
+      h += '<i class="' + (n ? n >= 30 ? 'a4' : n >= 15 ? 'a3' : n >= 7 ? 'a2' : 'a1' : '') + '"></i>'; }
+    return h;
+  }
+  function nextStep(st) {
+    var tot = st.answered || 0, goal = S.goal || 10, today = todayN(), left = Math.max(0, goal - today);
+    var subs = (st.subjects || []).filter(function (s) { return s.answered >= 5; });
+    var weak = subs.slice().sort(function (a, b) { return (a.correct / a.answered) - (b.correct / b.answered); })[0];
+    if (!tot) return { d: 'ابدأ بجولة صغيرة، ١٠ أسئلة وبس، ونشوف منين نكمّل.', b: 'ابدأ جولة', h: '#/quick' };
+    if (weak && weak.correct / weak.answered < 0.7) return { d: 'أضعف حاجة عندك دلوقتي ' + weak.subject + '. راجع غلطاتك فيها قبل ما تكمّل جديد.', b: 'راجع غلطاتك', h: '#/weak' };
+    if (left) return { d: 'فاضل ' + ar(left) + (left === 1 ? ' سؤال' : ' أسئلة') + ' وتكون خلّصت هدف النهاردة.', b: 'كمّل', h: '#/quick' };
+    return { d: 'هدف النهاردة خلص. جولة امتحان صغيرة تثبّت اللي ذاكرته؟', b: 'امتحان سريع', h: '#/exam' };
+  }
+  function paintProg(st) {
+    st = st || progStats();
+    var answered = st.answered || 0, correct = st.correct || 0, acc = answered ? Math.round(100 * correct / answered) : 0;
+    var k = $('#kpis');
+    if (k) k.innerHTML = accKpi(answered, 'أسئلة محلولة') + accKpi(answered ? acc + '٪' : '·', 'نسبة الصح') +
+      accKpi(st.streak || 0, 'أيام متتالية') + accKpi(st.days || 0, 'أيام مذاكرة');
+    var nx = $('#nx');
+    if (nx) {
+      var s2 = nextStep(st);
+      nx.innerHTML = '<span class="acc-nl">اللي بعده</span><p>' + esc(s2.d) + '</p><button class="acc-nb" data-go2="' + s2.h + '">' + esc(s2.b) + '</button>';
+      var b2 = $('[data-go2]', nx); if (b2) b2.onclick = function () { go(b2.dataset.go2); };
+    }
+    var g = $('#goal');
+    if (g) { var goal = S.goal || 10, today = todayN(), p2 = Math.min(100, Math.round(100 * today / goal));
+      g.innerHTML = '<div class="acc-gl"><span>هدف النهاردة</span><b class="num">' + ar(today) + '/' + ar(goal) + '</b></div><div class="acc-gb"><i style="width:' + p2 + '%"></i></div>'; }
+    var hm = $('#heat'); if (hm) hm.innerHTML = heatHtml();
+    var hs = $('#hsum');
+    if (hs) { var d28 = 0, t0 = new Date(); for (var i = 0; i < 28; i++) { var x = new Date(); x.setDate(t0.getDate() - i); if (S.days[dkey(x)]) d28++; }
+      hs.textContent = d28 ? ar(d28) + ' يوم فيهم مذاكرة' : 'لسه ما بدأتش'; }
+  }
   function vAccount() {
     if (!S.user) return vAccountGuest();
-    var h = head('حسابك', '#/me');
+    var h = head('حسابك', '#/');
     h += '<div class="acc-me">' +
       '<button class="acc-ava num" id="acav" type="button" aria-label="صورة الحساب">' + avHtml() + '</button>' +
       '<div class="acc-id"><b>' + esc(S.user.name || 'من غير اسم') + '</b><span class="acc-un" id="unh" dir="ltr"' + (S.user.username ? '' : ' hidden') + '>' + (S.user.username ? '@' + esc(S.user.username) : '') + '</span><span class="acc-mail" dir="ltr">' + esc(S.user.email || '') + '</span><small id="jnd">' + (S.user.at ? 'معانا من ' + esc(monthYear(S.user.at)) : '') + '</small></div>' +
       '<button class="acc-edit" id="edn" aria-label="تغيير الاسم">' + AC_IC.pen + '</button></div>';
-    h += '<div class="acc-kpis" id="kpis">' + accKpi('·', 'أسئلة محلولة') + accKpi('·', 'نسبة الصح') + accKpi('·', 'أيام متتالية') + accKpi('·', 'أيام مذاكرة') + '</div>';
+    h += '<div class="sec"><h3>تقدّمك</h3></div>';
+    h += '<div class="acc-next" id="nx"></div>';
+    h += '<div class="acc-kpis" id="kpis"></div>';
+    h += '<div class="acc-goal" id="goal"></div>';
+    h += '<div class="acc-heat"><div class="acc-hh"><b>آخر ٢٨ يوم</b><span id="hsum"></span></div><div class="heat" id="heat"></div></div>';
     h += '<div class="acc-sync" id="sy"><span class="acc-dot"></span><span>تقدمك محفوظ على حسابك.</span></div>';
     h += '<div class="sec"><h3>المواد</h3></div><div class="acc-list" id="sb"><div class="acc-wait"><span class="sp"></span>بنجيب تقدمك…</div></div>';
     h += '<div class="sec"><h3>امتحاناتك</h3></div><div class="acc-list" id="ex"><div class="acc-wait">بنجيب امتحاناتك…</div></div>';
@@ -715,6 +773,7 @@
       accRow(AC_IC.pen, 'تغيير الاسم', 'enm') +
       accRow(AC_IC.pen, 'اسم المستخدم', 'cun', '', S.user.username ? '@' + S.user.username : 'اختار') +
       accRow(AC_IC.lock, 'تغيير الباسورد', 'cpw') +
+      accRow(AC_IC.target, 'هدفك اليومي', 'cgl', '', ar(S.goal || 10) + ' سؤال') +
       accRow(IC.moon, 'الوضع الليلي', 'cth') +
       accRow(AC_IC.eraser, 'مسح تقدمي من الحساب', 'crs') +
       accRow(AC_IC.out, 'تسجيل خروج', 'clo') +
@@ -722,6 +781,7 @@
       accRow(AC_IC.info, 'عن المنصة', 'cab') +
       '</div>';
     render(h, { tab: 'me' }); bindHead(app);
+    paintProg(); navPaint();
     accSyncLine();
 
     function localStats() {
@@ -736,9 +796,9 @@
     function fill(d) {
       var st = d && d.stats ? d.stats : null, loc = localStats();
       var answered = st ? st.answered : loc.answered, correct = st ? st.correct : loc.correct;
-      var acc = answered ? Math.round(100 * correct / answered) : 0;
-      $('#kpis').innerHTML = accKpi(answered, 'أسئلة محلولة') + accKpi(answered ? acc + '٪' : '·', 'نسبة الصح') +
-        accKpi(st ? st.streak : streak(), 'أيام متتالية') + accKpi(st ? st.daysStudied : Object.keys(S.days).length, 'أيام مذاكرة');
+      paintProg({ answered: answered, correct: correct,
+        streak: st ? st.streak : streak(), days: st ? st.daysStudied : Object.keys(S.days).length,
+        subjects: (d && d.subjects && d.subjects.length) ? d.subjects : loc.subjects });
       if (d && d.user && d.user.created_at) { var j = $('#jnd'); if (j) j.textContent = 'معانا من ' + monthYear(d.user.created_at); }
       if (d && d.user && typeof d.user.av === 'number') { S.user.av = d.user.av; saveLocal(); var av = $('#acav'); if (av) av.innerHTML = avHtml(); }
       if (d && typeof d.username === 'string') {
@@ -747,6 +807,7 @@
         if (uh) { uh.textContent = d.username ? '@' + d.username : ''; uh.hidden = !d.username; }
         if (uv) { uv.textContent = d.username ? '@' + d.username : 'اختار'; uv.hidden = false; }
         var av3 = $('#acav'); if (av3) av3.innerHTML = avHtml();
+        navPaint();
       }
       var subs = (d && d.subjects && d.subjects.length) ? d.subjects : loc.subjects, sb = $('#sb');
       if (!subs.length) sb.innerHTML = '<div class="acc-wait">أول ما تحل أسئلة، تقدمك يظهر هنا.</div>';
@@ -795,6 +856,15 @@
         fr.readAsDataURL(file);
       };
       f.click();
+    };
+    $('#cgl').onclick = function () {
+      sheet('<h2>هدفك اليومي</h2><div class="sub">عدد الأسئلة اللي بتحاول تخلصه كل يوم. بسيط، ويكفي.</div><div class="seg" id="gl2">' +
+        [5, 10, 20, 30].map(function (g) { return '<button data-g2="' + g + '" class="' + ((S.goal || 10) === g ? 'on' : '') + '">' + ar(g) + '</button>'; }).join('') + '</div>',
+        function (el) {
+          $$('[data-g2]', el).forEach(function (b) {
+            b.onclick = function () { S.goal = +b.dataset.g2; save(); closeSheet(); vAccount(); };
+          });
+        });
     };
     $('#enm').onclick = $('#edn').onclick = function () {
       sheet('<h2>اسمك</h2><div class="sub">بيظهر على حسابك وعلى الرئيسية.</div><div class="fld"><input id="ni" value="' + esc(S.user.name || '') + '" maxlength="40" autocomplete="name"></div><div id="nmsg" class="amsg" role="alert"></div><button class="btn block" id="sv">حفظ</button>', function (el) {
@@ -921,12 +991,17 @@
     $('#cab').onclick = function () { go('#/about'); };
   }
   function vAccountGuest() {
-    var h = head('حسابك', '#/me');
+    var h = head('حسابك', '#/');
+    h += '<div class="sec"><h3>تقدّمك على الجهاز ده</h3></div>';
+    h += '<div class="acc-kpis" id="kpis"></div>';
+    h += '<div class="acc-goal" id="goal"></div>';
+    h += '<div class="acc-heat"><div class="acc-hh"><b>آخر ٢٨ يوم</b><span id="hsum"></span></div><div class="heat" id="heat"></div></div>';
     h += '<div class="acc-guest">' +
       '<div class="acc-gh"><b>تقدمك دلوقتي على الجهاز ده بس</b><span>اعمل حساب مجاني، وتقدمك يتحفظ على حسابك وتكمّل من أي موبايل تدخل منه بنفس الحساب.</span></div>' +
       authMarkup('up') + '</div>';
     h += '<a class="aboutlink" href="#/about">عن المنصة</a>';
     render(h, { tab: 'me' }); bindHead(app);
+    paintProg(); navPaint();
     bindAuth(app, 'up', function (u) {
       afterAuth(u).then(function () { toast('أهلاً ' + (u.name || '')); go('#/account'); route(); });
     });
@@ -2847,7 +2922,8 @@
     var send = function () {
       var v = ($('#fe').value || '').trim(); if (!v) { $('#fm').textContent = 'اكتب الإيميل الأول'; return; }
       $('#fs').disabled = true; $('#fm').textContent = 'بنبعت…';
-      post('/api/auth/forgot', { email: v }).then(function () {
+      post('/api/auth/forgot', { email: v }).then(function (d) {
+        if (d && d.error) { $('#fm').textContent = d.message || 'مش عارفين نبعت دلوقتي، جرّب تاني بعد شوية.'; $('#fs').disabled = false; return; }
         $('#fm').textContent = 'لو الإيميل ده مسجل عندنا، الرسالة في السكة. شوف بريدك (وكمان مجلد السبام).';
         $('#fs').disabled = false;
       }).catch(function () { $('#fm').textContent = 'النت واقف، جرّب تاني.'; $('#fs').disabled = false; });
@@ -2937,7 +3013,7 @@
     if (a === 'subjects') return vSubjects();
     if (a === 's') return vSubject(p[1]);
     if (a === 'play') return vPlay();
-    if (a === 'me') return vMe();
+    if (a === 'me') return vAccount();
     if (a === 'tools') return vTools();
     if (a === 'notebook') return vNotebook();
     if (a === 'night') return vNight();
@@ -2969,7 +3045,8 @@
   }
   window.addEventListener('hashchange', route);
   (function () { var h = location.hash || ''; var m = h.match(/^#\/q\b/); if (m && /[#&?]id=/.test(h)) { location.replace('/old' + h); return; } })();
-  navEl.innerHTML = '<div><a href="#/" data-t="home">' + IC.home + 'الرئيسية</a><a href="#/subjects" data-t="subjects">' + IC.books + 'المواد</a><a href="#/sharh" data-t="sharh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>شرح</a><a href="#/chat" data-t="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12.5c0 3.6-3.6 6.5-8 6.5a9.6 9.6 0 0 1-2.6-.35L5 20.5l1-3.1A6.6 6.6 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z"/></svg>الشات</a><a href="#/tools" data-t="tools">' + IC.grid + 'أدوات</a><a href="#/me" data-t="me">' + IC.chart + 'تقدّمي</a></div>';
+  var NAV_HTML = '<p class="nb"><img class="nbem" src="/logo/brand-emblem-light.svg" alt=""><img class="nbem d" src="/logo/brand-emblem-dark.svg" alt=""><span>ذاكر</span></p><div class="nv"><p class="nvg">المذاكرة</p><a href="#/" data-t="home"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7.5L21 11"></path><path d="M5.5 9.5V20h13V9.5"></path><path d="M10 20v-5.5h4V20"></path></svg></span>الرئيسية</a><a href="#/subjects" data-t="subjects"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="5" height="16" rx="1"></rect><rect x="10" y="4" width="5" height="16" rx="1"></rect><path d="M16.5 6.5l4 1-3.4 12.6-4-1"></path></svg></span>المواد</a><a href="#/sharh" data-t="sharh"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3.5"></rect><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"></path></svg></span>شرح</a><a href="#/chat" data-t="chat"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12.5c0 3.6-3.6 6.5-8 6.5a9.6 9.6 0 0 1-2.6-.35L5 20.5l1-3.1A6.6 6.6 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z"></path></svg></span>الشات</a><a href="#/tools" data-t="tools"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"></rect><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"></rect><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"></rect><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"></rect></svg></span>أدوات</a><a class="nvme" id="nvme" href="#/me" data-t="me"><span class="nva" id="nva"></span><span class="nvt"><b id="nvn">حسابك</b><small id="nvu" dir="ltr"></small></span></a></div>';
+  navEl.innerHTML = NAV_HTML;
   try { themeApply(); } catch (e) {}
   window.__zk = { S: S, go: go };
   boot();
