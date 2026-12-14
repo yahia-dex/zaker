@@ -581,6 +581,7 @@
         return;
       }
       S.thread = d.thread; S.members = d.members || []; S.msgs = d.msgs || [];
+      S.rxAt = d.rxt || 0;
       drawReqBar();
       if (!S.me) S.me = { id: d.me };
       if (!S.username && d.myName) S.username = d.myName;
@@ -905,7 +906,8 @@
     postJSON('/api/chat/react', { mid: parseInt(mid, 10), emoji: emoji || '' }).then(function (d) {
       if (!d || !d.ok) { toast((d && d.message) || 'معرفتش أعمل ريأكت.'); return; }
       var m = S.msgs.filter(function (x) { return String(x.id) === String(mid); })[0];
-      if (m) { m.rx = d.rx; drawThread(false); }
+      if (d.rxt) S.rxAt = Math.max(S.rxAt || 0, d.rxt);
+      if (m) { m.rx = (d.rx && d.rx.length) ? d.rx : null; drawThread(false); }
     }).catch(function () { toast('النت قطع، جرّب تاني.'); });
   }
   function drawReply() {
@@ -1103,7 +1105,7 @@
       var tid = S.cur;
       pollTicks++;
       if (tid && pollTicks % 12 === 0) { loadThread(tid); }
-      var q = '/api/chat/poll?after=' + S.lastId + '&wait=' + (tid ? 9000 : 12000) + (tid ? '&thread=' + encodeURIComponent(tid) : '');
+      var q = '/api/chat/poll?after=' + S.lastId + '&wait=' + (tid ? 9000 : 12000) + (tid ? '&thread=' + encodeURIComponent(tid) + '&rx=' + (S.rxAt || 0) : '');
       getJSON(q).then(function (d) {
         if (gen !== pollGen) return;
         if (d && d.error === 'unauthorized') { needLogin(); return; }
@@ -1119,6 +1121,15 @@
             }
           } else if (!tid) fresh++;
         });
+        if (tid && d && d.rx && d.rx.length) {
+          var rxHit = 0;
+          d.rx.forEach(function (x) {
+            var mm = S.msgs.filter(function (y) { return y.id === x.id; })[0];
+            if (mm) { mm.rx = (x.rx && x.rx.length) ? x.rx : null; rxHit++; }
+          });
+          if (d.rxt) S.rxAt = d.rxt;
+          if (rxHit && !fresh) drawThread(false);
+        } else if (tid && d && d.rxt) S.rxAt = d.rxt;
         if (fresh && tid) { drawThread(true); markRead(); }
         if (fresh && !tid) { loadList(); loadReq(S.seg !== 'req'); }
         setTimeout(loop, 60);

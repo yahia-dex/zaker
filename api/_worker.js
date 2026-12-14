@@ -1831,7 +1831,8 @@ var CHAT_DDL = [
   "CREATE TABLE IF NOT EXISTS chat_reacts (msg_id INTEGER NOT NULL, user_id TEXT NOT NULL, emoji TEXT NOT NULL, at INTEGER, PRIMARY KEY (msg_id, user_id))",
   "CREATE TABLE IF NOT EXISTS unames (user_id TEXT PRIMARY KEY, uname TEXT NOT NULL, uname_lc TEXT NOT NULL UNIQUE, set_at INTEGER, changes INTEGER NOT NULL DEFAULT 0)",
   "CREATE INDEX IF NOT EXISTS idx_chat_msgs_thread ON chat_msgs(thread_id, id)",
-  "CREATE INDEX IF NOT EXISTS idx_chat_members_user ON chat_members(user_id)"
+  "CREATE INDEX IF NOT EXISTS idx_chat_members_user ON chat_members(user_id)",
+  "CREATE INDEX IF NOT EXISTS idx_chat_msgs_rx ON chat_msgs(thread_id, rx_at)"
 ];
 async function chatEnsure(db) {
   if (CHAT_READY) return;
@@ -1840,6 +1841,7 @@ async function chatEnsure(db) {
     "ALTER TABLE chat_msgs ADD COLUMN reply_to INTEGER DEFAULT 0",
     "ALTER TABLE chat_msgs ADD COLUMN edited_at INTEGER DEFAULT 0",
     "ALTER TABLE chat_msgs ADD COLUMN deleted INTEGER DEFAULT 0",
+    "ALTER TABLE chat_msgs ADD COLUMN rx_at INTEGER DEFAULT 0",
     "ALTER TABLE chat_reports ADD COLUMN auto TEXT DEFAULT ''",
     "ALTER TABLE chat_threads ADD COLUMN req_to TEXT DEFAULT ''",
     "ALTER TABLE chat_threads ADD COLUMN req_at INTEGER DEFAULT 0"
@@ -2162,7 +2164,8 @@ async function chatMsgsGet({ request, env }) {
   var list = (rows.results || []).map(chatMsgOut).reverse();
   await chatDecorate(db, list, me.id);
   var mems = await db.prepare("SELECT cm.user_id, cm.role, u.name, un.uname, av.ver AS av FROM chat_members cm LEFT JOIN users u ON u.id = cm.user_id LEFT JOIN unames un ON un.user_id = cm.user_id LEFT JOIN chat_avatars av ON av.user_id = cm.user_id WHERE cm.thread_id = ?").bind(tid).all();
-  return json({ thread: { id: tid, kind: th ? th.kind : "dm", title: th ? (th.title || "") : "", createdBy: th ? th.created_by : "", role: mem.role, reqTo: th ? (th.req_to || "") : "" }, members: (mems.results || []).map(function (r) { return { id: r.user_id, name: r.name || "طالب", h: r.uname || "", role: r.role, av: r.av || 0 }; }), msgs: list, me: me.id, myName: await unameOf(db, me.id) });
+  var rxmax = await db.prepare("SELECT MAX(rx_at) AS m FROM chat_msgs WHERE thread_id = ?").bind(tid).first();
+  return json({ thread: { id: tid, kind: th ? th.kind : "dm", title: th ? (th.title || "") : "", createdBy: th ? th.created_by : "", role: mem.role, reqTo: th ? (th.req_to || "") : "" }, members: (mems.results || []).map(function (r) { return { id: r.user_id, name: r.name || "طالب", h: r.uname || "", role: r.role, av: r.av || 0 }; }), msgs: list, rxt: (rxmax && rxmax.m) || 0, me: me.id, myName: await unameOf(db, me.id) });
 }
 
 async function chatSendPost({ request, env, waitUntil }) {
@@ -2248,6 +2251,8 @@ async function chatPollGet({ request, env }) {
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB, u = new URL(request.url);
   var after = parseInt(u.searchParams.get("after") || "0", 10) || 0;
+  var hasRx = u.searchParams.has("rx");
+  var rxSince = parseInt(u.searchParams.get("rx") || "0", 10) || 0;
   var tid = String(u.searchParams.get("thread") || "");
   var waitMs = Math.min(12000, Math.max(0, parseInt(u.searchParams.get("wait") || "8000", 10) || 0));
   var deadline = Date.now() + waitMs;
@@ -2258,8 +2263,12 @@ async function chatPollGet({ request, env }) {
     if (tid) { sql = CHAT_SELECT + "WHERE m.id > ? AND m.thread_id = ? AND NOT EXISTS (SELECT 1 FROM chat_blocks b WHERE b.user_id = ? AND b.blocked = m.user_id) ORDER BY m.id ASC LIMIT 60"; args = [after, tid, me.id]; }
     rows = await db.prepare(sql).bind.apply(null, args).all();
     if ((rows.results || []).length) break;
+    if (tid && hasRx) {
+      var chk = await db.prepare("SELECT id FROM chat_msgs WHERE thread_id = ? AND rx_at > ? LIMIT 1").bind(tid, rxSince).first();
+      if (chk) break;
+    }
     if (Date.now() >= deadline) break;
-    await new Promise(function (r) { setTimeout(r, 900); });
+    await new Promise(function (r) { setTimeout(r, 600); });
   }
   var un = await db.prepare("SELECT m.thread_id, COUNT(*) AS n FROM chat_msgs m JOIN chat_members cm ON cm.thread_id = m.thread_id AND cm.user_id = ? WHERE m.id > cm.last_read GROUP BY m.thread_id").bind(me.id).all();
   var unread = {};
@@ -2267,7 +2276,31 @@ async function chatPollGet({ request, env }) {
   var tl = await db.prepare("SELECT MAX(t.last_at) AS m FROM chat_threads t JOIN chat_members cm ON cm.thread_id = t.id WHERE cm.user_id = ?").bind(me.id).first();
   var outList = (rows.results || []).map(chatMsgOut);
   await chatDecorate(db, outList, me.id);
-  return json({ msgs: outList, unread: unread, threadsAt: tl ? (tl.m || 0) : 0 });
+  var rxs = [], rxt = rxSince;
+  if (tid && hasRx) {
+    try {
+      var rr = await db.prepare("SELECT id, rx_at FROM chat_msgs WHERE thread_id = ? AND rx_at > ? ORDER BY rx_at ASC LIMIT 60").bind(tid, rxSince).all();
+      var changed = rr.results || [];
+      if (changed.length) {
+        var cids = changed.map(function (r) { return r.id; });
+        var ph3 = cids.map(function () { return "?"; }).join(",");
+        var rxr = await db.prepare("SELECT msg_id, emoji, COUNT(*) AS n, MAX(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS mine FROM chat_reacts WHERE msg_id IN (" + ph3 + ") GROUP BY msg_id, emoji ORDER BY MIN(at) ASC").bind.apply(null, [me.id].concat(cids)).all();
+        var bym = {};
+        (rxr.results || []).forEach(function (r) { (bym[r.msg_id] = bym[r.msg_id] || []).push({ e: r.emoji, n: r.n, me: !!r.mine }); });
+        /* a react can land in the same instant as this read; if a message is fresh and looks empty, read it once more before we tell the client "removed" */
+        var fresh = cids.filter(function (id) { return !bym[id] && (changed.filter(function (c) { return c.id === id; })[0] || {}).rx_at > (chatNow() - 5); });
+        if (fresh.length) {
+          await new Promise(function (r) { setTimeout(r, 250); });
+          var ph4 = fresh.map(function () { return "?"; }).join(",");
+          var rx2 = await db.prepare("SELECT msg_id, emoji, COUNT(*) AS n, MAX(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS mine FROM chat_reacts WHERE msg_id IN (" + ph4 + ") GROUP BY msg_id, emoji ORDER BY MIN(at) ASC").bind.apply(null, [me.id].concat(fresh)).all();
+          (rx2.results || []).forEach(function (r) { (bym[r.msg_id] = bym[r.msg_id] || []).push({ e: r.emoji, n: r.n, me: !!r.mine }); });
+        }
+        rxs = cids.map(function (id) { return { id: id, rx: bym[id] || [] }; });
+        rxt = changed[changed.length - 1].rx_at || rxSince;
+      }
+    } catch (e) {}
+  }
+  return json({ msgs: outList, unread: unread, threadsAt: tl ? (tl.m || 0) : 0, rx: rxs, rxt: rxt });
 }
 
 async function chatReadPost({ request, env }) {
@@ -2464,8 +2497,10 @@ async function chatReactPost({ request, env }) {
     if (cur && cur.emoji === emoji) await db.prepare("DELETE FROM chat_reacts WHERE msg_id = ? AND user_id = ?").bind(mid, me.id).run();
     else await db.prepare("INSERT INTO chat_reacts (msg_id, user_id, emoji, at) VALUES (?, ?, ?, ?) ON CONFLICT(msg_id, user_id) DO UPDATE SET emoji = ?, at = ?").bind(mid, me.id, emoji, chatNow(), emoji, chatNow()).run();
   }
+  var rxt = chatNow();
+  await db.prepare("UPDATE chat_msgs SET rx_at = ? WHERE id = ?").bind(rxt, mid).run();
   var rx = await db.prepare("SELECT emoji, COUNT(*) AS n, MAX(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS mine FROM chat_reacts WHERE msg_id = ? GROUP BY emoji ORDER BY MIN(at) ASC").bind(me.id, mid).all();
-  return json({ ok: true, mid: mid, rx: (rx.results || []).map(function (r) { return { e: r.emoji, n: r.n, me: !!r.mine }; }) });
+  return json({ ok: true, mid: mid, rxt: rxt, rx: (rx.results || []).map(function (r) { return { e: r.emoji, n: r.n, me: !!r.mine }; }) });
 }
 
 async function chatEditPost({ request, env }) {
