@@ -954,3 +954,68 @@ body.gate-full{padding-inline-start:0}
   .pl-term{max-width:420px;margin-inline:auto;margin-bottom:16px}
   .pl-card{padding:20px 20px 12px}
 }
+
+/* ============================================================
+   زر التاج في الهيدر (14 ديسمبر 2026)
+   بيفتح الباقات، وبيهتز مرة واحدة على اللمس أو مع مرور الماوس.
+   مقاسه ثابت 34px فمش بيزحزح باقي أزرار الهيدر ولا بيغطي عليها.
+   ============================================================ */
+.crn{width:34px;height:34px;flex:0 0 auto;display:grid;place-items:center;border-radius:50%;
+  border:1px solid color-mix(in srgb,var(--gold) 42%,var(--line));
+  background:color-mix(in srgb,var(--gold) 9%,var(--card));color:var(--gold);
+  transition:background 160ms var(--ease),border-color 160ms var(--ease)}
+.crn svg{width:18px;height:18px;display:block}
+.crn:active{transform:scale(.94)}
+.crn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media (hover:hover){
+  .crn:hover{background:color-mix(in srgb,var(--gold) 16%,var(--card));border-color:color-mix(in srgb,var(--gold) 65%,var(--line))}
+  .crn:hover svg{animation:crnNudge 620ms var(--ease) 1}
+}
+.crn.nudge svg{animation:crnNudge 620ms var(--ease) 1}
+@keyframes crnNudge{
+  0%{transform:rotate(0) scale(1)}
+  14%{transform:rotate(-11deg) scale(1.04)}
+  32%{transform:rotate(8deg) scale(1.03)}
+  50%{transform:rotate(-5deg) scale(1.01)}
+  68%{transform:rotate(3deg) scale(1)}
+  84%{transform:rotate(-1.5deg) scale(1)}
+  100%{transform:rotate(0) scale(1)}
+}
+@media (prefers-reduced-motion:reduce){.crn svg{animation:none!important}}
+@media (max-width:359px){.crn{width:32px;height:32px}.crn svg{width:17px;height:17px}}
+:root[data-theme="dark"] .crn{background:color-mix(in srgb,var(--gold) 14%,#243531);border-color:color-mix(in srgb,var(--gold) 50%,#243531)}
+
+/* Plus هو الخطة المميزة: شريط ذهبي خفيف فوق الكارت، ومفتاح التفعيل جواه */
+.pl-pick{font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;color:#201a08;background:var(--gold)}
+:root[data-theme="dark"] .pl-pick{color:#201a08}
+.pl-card.plus{border-color:color-mix(in srgb,var(--gold) 62%,var(--line));
+  background:linear-gradient(180deg,color-mix(in srgb,var(--gold) 7%,var(--card)) 0%,var(--card) 34%)}
+.pl-card.plus .pl-amt b{color:var(--gold)}
+.pl-card.plus .pl-cta{margin:14px 0 10px}
+
+/* الهيدر بقى فيه زر تاج كمان، فبنخلي الشريط يتوزّع من غير ما حاجة تتغطى:
+   العلامة بتصغّر بنسبتها، وشريط السلسلة بيقصر، والمسافات تضيق على الموبايل. */
+@media (max-width:480px){
+  .top{padding-left:14px;padding-right:14px}
+  .topr{gap:6px}
+  .top .brand{flex:0 0 auto;min-width:0}
+  .top .brand .lg{min-width:0}
+  .top .brand img{height:auto;max-height:26px;width:auto;max-width:100%}
+  .top .topr .chip,.top .topr .chip.zero{flex:0 1 auto;min-width:0;max-width:96px}
+  .top .topr .thb{width:34px;height:34px;flex:0 0 auto}
+  .top .ava{max-width:44px;width:auto;min-width:34px;height:34px;padding:0 8px;flex:0 0 auto}
+  .top .ava.in{padding:0;width:34px}
+  .crn{width:30px;height:30px}
+  .crn svg{width:17px;height:17px}
+}
+
+/* شاشات ضيقة (360px وأقل): الهيدر فيه قائمة وشعار وتاج وثيم وسلسلة وحساب،
+   فبنقصّ شريط السلسلة والمسافات شوية بدل ما أي حاجة تتقطع. */
+@media (max-width:380px){
+  .top{padding-left:12px;padding-right:12px}
+  .topr{gap:5px}
+  .top .topr .chip,.top .topr .chip.zero{max-width:74px}
+  .top .brand img{max-height:24px}
+  .crn{width:28px;height:28px}
+  .crn svg{width:16px;height:16px}
+}

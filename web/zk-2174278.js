@@ -209,6 +209,7 @@
     chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>',
     flame: '<svg viewBox="0 0 24 24"><path d="M12 2.5c.6 3.2 4.5 5.2 4.5 10.2A4.5 4.5 0 0 1 12 17.2a4.5 4.5 0 0 1-4.5-4.5c0-1.8.8-2.9 1.7-3.9.2 1.3.9 2 1.6 2.3C10.2 8.2 10.4 5 12 2.5z" fill="#d2452f"/><path d="M12 21.5a6.2 6.2 0 0 0 6.2-6.2c0-2.2-1-3.7-1.9-4.7.1 3.9-2.6 5.6-4.3 5.6s-3.7-1.2-3.9-3.6c-.9 1.1-2.3 2.6-2.3 4.7a6.2 6.2 0 0 0 6.2 4.2z" fill="#e8892a" opacity=".0"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+    crown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17.5 2.8 7.6l4.9 3.2L12 5l4.3 5.8 4.9-3.2L20 17.5z"/><path d="M4.4 20h15.2"/></svg>',
     close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
     lamp: '<svg viewBox="0 0 48 48"><path d="M24 4c1.4 5.6 8 9 8 16a8 8 0 0 1-16 0c0-3.6 2-5.4 3.6-7.4.4 2.4 1.6 3.8 3 4.2C21.6 12.6 21.4 8 24 4z" fill="#c8962a"/><path d="M7 31h34l-3 12H10z" fill="currentColor"/><path d="M12 31c0-3.5 5-6 12-6s12 2.5 12 6" fill="none" stroke="currentColor" stroke-width="3"/></svg>',
@@ -422,7 +423,7 @@
       io.observe(el);
     } catch (e) { el.classList.add('in'); }
   }
-  function render(h, opt) { opt = opt || {}; app.innerHTML = '<div class="scr' + (opt.still ? ' still' : '') + '">' + h + '<div class="cpr"><span class="cprk">© 2026</span> <span class="sig">يحيى رضا</span><span class="cprk"> · جميع الحقوق محفوظة</span></div></div>'; document.body.classList.toggle('noNav', !!opt.noNav); document.body.classList.toggle('gate-full', h.indexOf('class="gate2"') !== -1); cprReveal(app.querySelector('.cpr')); navEl.hidden = !!opt.noNav; $$('#nav a, #navd a').forEach(function (a) { a.classList.toggle('on', a.dataset.t === opt.tab); }); navPaint(); window.scrollTo(0, 0); a11y(app); setTimeout(fitFoot, 0); var ac = $('#acc'); if (ac) ac.onclick = function () { go('#/account'); }; typeset(app); }
+  function render(h, opt) { opt = opt || {}; app.innerHTML = '<div class="scr' + (opt.still ? ' still' : '') + '">' + h + '<div class="cpr"><span class="cprk">© 2026</span> <span class="sig">يحيى رضا</span><span class="cprk"> · جميع الحقوق محفوظة</span></div></div>'; document.body.classList.toggle('noNav', !!opt.noNav); document.body.classList.toggle('gate-full', h.indexOf('class="gate2"') !== -1); cprReveal(app.querySelector('.cpr')); navEl.hidden = !!opt.noNav; $$('#nav a, #navd a').forEach(function (a) { a.classList.toggle('on', a.dataset.t === opt.tab); }); navPaint(); window.scrollTo(0, 0); a11y(app); setTimeout(fitFoot, 0); var ac = $('#acc'); if (ac) ac.onclick = function () { go('#/account'); }; try { bindCrown(); } catch (e) {} typeset(app); }
   function go(h) { location.hash = h; }
   function toast(t) { var e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 2200); }
   function isIOS() { var u = navigator.userAgent; return /iPhone|iPad|iPod/.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
@@ -449,7 +450,7 @@
 
   function topbar(streakOn) {
     var ini = S.user ? esc(String(S.user.name || S.user.email || '؟').trim().slice(0, 1)) : '';
-    return '<div class="top"><button class="mnb" id="mnb" aria-label="القائمة" aria-expanded="false" aria-controls="navd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16"></path><path d="M4 12h16"></path><path d="M4 17h16"></path></svg></button><div class="brand"><span class="lg nbl"><img class="wm" src="/logo/brand-wordmark-light.svg" alt="ذاكر" decoding="async"><img class="em" src="/logo/brand-emblem-light.svg" alt="" decoding="async"></span><span class="lg nbd"><img class="wm" src="/logo/brand-wordmark-dark.svg" alt="ذاكر" decoding="async"><img class="em" src="/logo/brand-emblem-dark.svg" alt="" decoding="async"></span></div><div class="topr">' + themeBtn() + (streakOn ? streakChip() : '') + (S.user ? '<button class="ava in" id="acc" aria-label="حسابك">' + ini + '</button>' : '<button class="ava guest" id="acc" aria-label="حسابك — داخل كضيف">ضيف</button>') + '</div></div>';
+    return '<div class="top"><button class="mnb" id="mnb" aria-label="القائمة" aria-expanded="false" aria-controls="navd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16"></path><path d="M4 12h16"></path><path d="M4 17h16"></path></svg></button><div class="brand"><span class="lg nbl"><img class="wm" src="/logo/brand-wordmark-light.svg" alt="ذاكر" decoding="async"><img class="em" src="/logo/brand-emblem-light.svg" alt="" decoding="async"></span><span class="lg nbd"><img class="wm" src="/logo/brand-wordmark-dark.svg" alt="ذاكر" decoding="async"><img class="em" src="/logo/brand-emblem-dark.svg" alt="" decoding="async"></span></div><div class="topr">' + crownBtn() + themeBtn() + (streakOn ? streakChip() : '') + (S.user ? '<button class="ava in" id="acc" aria-label="حسابك">' + ini + '</button>' : '<button class="ava guest" id="acc" aria-label="حسابك — داخل كضيف">ضيف</button>') + '</div></div>';
   }
 
   /* ---------- auth (same endpoints as the main site, through the worker proxy) ---------- */
@@ -1871,6 +1872,31 @@
 
   /* ---------- theme toggle button (visible, sticks across reloads) ---------- */
   function themeDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
+  /* زر التاج: بيفتح الباقات. بيهتز مرة واحدة لما الماوس يعدّي عليه، ومرة واحدة
+     أول ما يظهر على شاشة باللمس، ومش بيلف في حلقة. */
+  function crownBtn() {
+    return '<button class="crn" id="crn" type="button" aria-label="الباقات: المجاني و Plus" title="الباقات">' + IC.crown + '</button>';
+  }
+  function crownNudge(el) {
+    if (!el || el.dataset.nudged) return;
+    el.dataset.nudged = '1';
+    el.classList.add('nudge');
+    setTimeout(function () { el.classList.remove('nudge'); }, 900);
+  }
+  function bindCrown() {
+    var el = document.getElementById('crn');
+    if (!el) return;
+    el.onclick = function () { go('#/plans'); };
+    var touch = false;
+    try { touch = window.matchMedia && window.matchMedia('(hover: none)').matches; } catch (e) { touch = false; }
+    var seen = '';
+    try { seen = localStorage.getItem('zk.crn.v1') || ''; } catch (e) { seen = ''; }
+    if (touch && !seen) {
+      try { localStorage.setItem('zk.crn.v1', '1'); } catch (e) {}
+      /* الريندر بيعيد بناء الهيدر بعد ما الجلسة تتأكد، فبنجيب الزر من جديد */
+      setTimeout(function () { crownNudge(document.getElementById('crn')); }, 800);
+    }
+  }
   function themeBtn() { return '<button class="thb" id="thb" aria-label="' + (themeDark() ? 'الوضع النهاري' : 'الوضع الليلي') + '">' + (themeDark() ? IC.sun : IC.moon) + '</button>'; }
   function syncThemeBtns() { var d = themeDark(), l = document.querySelectorAll('#thb'); for (var i = 0; i < l.length; i++) { l[i].innerHTML = d ? IC.sun : IC.moon; l[i].setAttribute('aria-label', d ? 'الوضع النهاري' : 'الوضع الليلي'); } }
   document.addEventListener('click', function (e) {
@@ -3173,14 +3199,15 @@
       '<p class="pl-sub">كل الأسئلة والدروس مفتوحة. مفيش سؤال بيتقفل على حد.</p>' +
       plList(PL_FREE) + '</div>';
   }
-  function plCardPlus() {
+  function plCardPlus(cta) {
     var me = PL.d && PL.d.plan === 'plus';
     var q = PL.term === 'q';
-    return '<div class="pl-card plus"><div class="pl-top"><span class="pl-lab">Plus</span>' + (me ? '<span class="pl-tag on">خطتك دلوقتي</span>' : '') + '</div>' +
+    return '<div class="pl-card plus"><div class="pl-top"><span class="pl-lab">Plus</span>' +
+      (me ? '<span class="pl-tag on">خطتك دلوقتي</span>' : '<span class="pl-pick">الأكثر اختيارًا</span>') + '</div>' +
       '<div class="pl-amt"><b>' + (q ? 129 : 49) + '</b><span>' + (q ? 'جنيه لـ 3 شهور' : 'جنيه في الشهر') + '</span></div>' +
       '<div class="pl-hint">' + (q ? 'يعني 43 جنيه في الشهر، توفير 18 جنيه.' : 'أو 129 جنيه لـ 3 شهور، توفير 18 جنيه.') + '</div>' +
       '<p class="pl-sub">كل اللي في المجاني، وكمان:</p>' +
-      plList(PL_PLUS) + '</div>';
+      plList(PL_PLUS) + (cta || '') + '</div>';
   }
   function plStateBox() {
     var d = PL.d || {}, r = d.req, h = '';
@@ -3236,7 +3263,12 @@
       '<button type="button" data-term="m" class="' + (PL.term === 'm' ? 'on' : '') + '" aria-pressed="' + (PL.term === 'm') + '">شهري</button>' +
       '<button type="button" data-term="q" class="' + (PL.term === 'q' ? 'on' : '') + '" aria-pressed="' + (PL.term === 'q') + '">3 شهور · توفير 18 جنيه</button></div>';
     h += plCardFree();
-    h += plCardPlus();
+    var cta = '';
+    if (!d.signed) cta = '<button class="pl-cta" id="placc2" type="button">افتح حسابك وابدأ Plus</button>';
+    else if (d.plan === 'free' && !(d.req && d.req.state === 'pending') && !(PL.open || (d.req && d.req.state === 'rejected'))) {
+      cta = '<button class="pl-cta" id="plopen" type="button">فعّل Plus بـ ' + plMoney() + ' جنيه</button>';
+    }
+    h += plCardPlus(cta);
     h += plStateBox();
     if (d.signed && !(d.req && d.req.state === 'pending') && (PL.open || (d.req && d.req.state === 'rejected'))) {
       h += '<div class="pl-pay"><h3>الدفع</h3><p class="pl-sub">الدفع بإنستاباي أو فودافون كاش، وبعد ما نتأكد من التحويل بنفعّل حسابك.</p>' +
@@ -3244,10 +3276,7 @@
         '<button type="button" data-rail="instapay" class="' + (PL.rail === 'instapay' ? 'on' : '') + '" aria-pressed="' + (PL.rail === 'instapay') + '">إنستاباي</button>' +
         '<button type="button" data-rail="vodafone" class="' + (PL.rail === 'vodafone' ? 'on' : '') + '">فودافون كاش</button></div>' +
         plRailBox() + plForm() + '</div>';
-    } else if (d.signed && d.plan === 'free' && !(d.req && d.req.state === 'pending')) {
-      h += '<button class="pl-cta" id="plopen" type="button">فعّل Plus بـ ' + plMoney() + ' جنيه</button>';
     }
-    if (!d.signed) h += '<button class="pl-cta" id="placc2" type="button">افتح حسابك وابدأ Plus</button>';
     box.innerHTML = h;
     var acc = document.getElementById('placc'), acc2 = document.getElementById('placc2');
     if (acc) acc.onclick = function () { go('#/account'); };
