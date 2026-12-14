@@ -46,6 +46,29 @@ Live effect, measured on the question feed (immediate) rather than the cached co
 biology 529 -> 616 servable plus the essay rows, German 280 -> 305, Italian 320 -> 351,
 Spanish 244 -> 275, statistics 336, applied maths 366 -> 384, Islamic religious education 227.
 
+## 2b. Second pass: the 2016 ministry models
+
+Same rules, same database. These came from the ministry model papers in the archive; all four were
+read from their own text layers, so nothing was transcribed by guesswork.
+
+| # | Paper | Year / model | Rows | Ids |
+|---|---|---|---|---|
+| 16 | Italian, ministry trial models 1-2 (half-year, second language) | 2016 | 48 mcq + 4 essay | `it2016-tm1-*`, `it2016-tm2-*` |
+| 17 | Italian, ministry trial models 3-4 (half-year, second language) | 2016 | 47 mcq + 4 essay | `it2016-tm3-*`, `it2016-tm4-*` |
+| 18 | Spanish, ministry guidance paper (أسئلة استرشادية 2015/2016) | 2016 | 37 mcq + 4 essay | `es2016-gm1-001..037`, `101..104` |
+| 19 | German, ministry guidance paper (Experimentalfragen Klasse 12) | 2016 | 47 mcq + 4 essay | `de2016-gm1-001..047`, `101..104` |
+
+Notes that apply to these four:
+- The language papers give three options per question. The third option is stored in `c` and `d` is
+  left empty, which is how the bank already stores its Italian, French, Spanish and German
+  three-option rows.
+- Each paper also has a true/false block (six items per model). The bank has no two-choice format, so
+  those items are left out rather than forced into four options.
+- One question was dropped by the duplicate check: the Spanish and Italian papers repeat a
+  "chiedo il prezzo" situation item across models, and the bank keeps one copy.
+
+Part 2 total: 455 rows across 19 papers.
+
 ## 3. Gaps that cannot be filled from the papers he has
 
 **A. The archive holds no paper at all for these subject-years**, so nothing can be extracted:
@@ -67,6 +90,12 @@ options. Transcribing it would mean guessing at missing words, so it was skipped
 **C. The year is a duplicate, not a gap.** Statistics 2022 is the same file as 2023; economics 2022
 is the same file as 2023. Nothing to add.
 
-**D. Still open, fillable but not yet done:** the 2016 model papers for English, Italian, pure maths,
-applied maths (2016 and 2017), philosophy, history, geography, geology, Arabic, psychology and
-economics; statistics 2022/2024 models; national education 2025 exists as an answer key only.
+**D. Still open, fillable but not yet done:** the 2016 model papers for English, Arabic, philosophy,
+history, geography, geology, psychology and economics; the pure maths and applied maths models for
+2016 and 2017; Spanish 2017 (the actual first-round exam, `b4_2017`, 17 pages); national education 2025
+exists as an answer key only.
+
+**E. Needs visual transcription, not text extraction.** The maths model papers (`Diff_Int`, `Algebra_Geometry`,
+`Statics`, `Dynamics` 2016-2017) and Spanish 2017 are image-based or have a text layer that scrambles
+the formulas. Rebuilding an equation from that extraction would be guessing, so they are left for a
+page-by-page visual pass.
