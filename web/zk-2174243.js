@@ -301,13 +301,15 @@
   function loadSubject(sn, raw) {
     var cacheKey = (raw ? 'raw:' : '') + sn;
     if (D[cacheKey]) return D[cacheKey];
-    return D[cacheKey] = Promise.all([loadCur(), lessonCounts(sn)]).then(function (r) {
+    var real = Promise.all([loadCur(), lessonCounts(sn)]).then(function (r) {
       return Promise.all(r[1].map(function (l) { return jget('/api/questions?subject=' + enc(sn) + '&lesson=' + enc(l.lesson)).then(function (d) { return d.questions || d; }).catch(function () { return []; }); }));
     }).then(function (all) {
       var seen = {}, A = cleanQs([].concat.apply([], all), raw).filter(function (q) { if (seen[q.id]) return false; seen[q.id] = 1; return true; });
       A.forEach(function (q) { q._d = difficulty(q); q._s = sn; });
       return A;
     });
+    var tmo = new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 15000); });
+    return D[cacheKey] = Promise.race([real, tmo]);
   }
   function nodesOf(sn, A, src) {
     var C = CUR[sn] || [], by = {};
@@ -1491,7 +1493,7 @@
   var SUBJ_NODES = {};
   function vSubject(sn) {
     var s = sub(sn);
-    render('<div class="sh" style="background:' + s.c + '"><span class="gl">' + gl(s.g) + '</span><button class="bk" id="bk">' + IC.back + '</button><h1>' + esc(sn) + '</h1><p id="sp">...</p><div class="mix" id="mix"></div><div class="legend" id="lg"></div></div><div id="path"><div class="sk" style="margin-top:20px"></div><div class="sk"></div><div class="sk"></div></div>', { tab: 'subjects' });
+    render('<div class="sh" style="background:' + s.c + '"><span class="gl">' + gl(s.g) + '</span><button class="bk" id="bk">' + IC.back + '</button><h1>' + esc(sn) + '</h1><p id="sp">بنجهّز الدروس…</p><div class="mix" id="mix"></div><div class="legend" id="lg"></div></div><div id="path"><div class="sk" style="margin-top:20px"></div><div class="sk"></div><div class="sk"></div></div>', { tab: 'subjects' });
     $('#bk').onclick = function () { go('#/subjects'); };
     loadSubject(sn).then(function (A) {
       if (!$('#path')) return;
@@ -1854,10 +1856,12 @@
     timer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4.5l3 2M9 2.5h6"/></svg>'
   };
   IC.grid = FI.grid;
+  var TSTAT = { ok: { t: 'متاح', c: 'ok' }, exp: { t: 'تجريبي', c: 'exp' }, draft: { t: 'مسودة', c: 'drf' }, soon: { t: 'قريبًا', c: 'soon' } };
   function tile(o) {
-    return '<button class="tool" data-go="' + o.h + '" style="--tc:' + (o.c || 'var(--nile)') + '"><span class="ti">' + (FI[o.i] || FI.grid) + '</span><span class="tx"><b>' + esc(o.t) + '</b><small>' + esc(o.d) + '</small></span></button>';
+    var k = o.st || 'ok', st = TSTAT[k] || TSTAT.ok, soon = k === 'soon';
+    return '<button class="tool' + (soon ? ' off' : '') + '" data-go="' + (soon ? '' : o.h) + '"' + (soon ? ' aria-disabled="true"' : '') + ' style="--tc:' + (o.c || 'var(--nile)') + '"><span class="ti">' + (FI[o.i] || FI.grid) + '</span><span class="tx"><b>' + esc(o.t) + '<em class="tst ' + st.c + '">' + st.t + '</em></b><small>' + esc(o.d) + '</small></span></button>';
   }
-  function bindTools(root) { $$('[data-go]', root).forEach(function (b) { b.onclick = function () { go(b.dataset.go); }; }); }
+  function bindTools(root) { $$('[data-go]', root).forEach(function (b) { if (!b.dataset.go) return; b.onclick = function () { go(b.dataset.go); }; }); }
   function head(t, back) { return '<div class="top"><button class="bk2" data-back="' + esc(back == null ? '#/' : back) + '">' + IC.back + '</button><div class="brand" style="font-size:21px">' + esc(t) + '</div>' + themeBtn() + '</div>'; }
   function bindHead(root) { $$('[data-back]', root).forEach(function (b) { b.onclick = function () { go(b.dataset.back); }; }); }
 
@@ -1916,7 +1920,7 @@
         { t: 'جولة من كل المواد', d: '30 سؤال متنوّع، 45 دقيقة', i: 'dice', h: '#/mixed', c: '#3f8f87' },
         { t: 'امتحانات سابقة', d: 'أسئلة امتحانات حقيقية بالسنة', i: 'book', h: '#/past', c: '#6b5b8a' },
         { t: 'أخبار الوزارة', d: 'إعلانات رسمية تخص المذاكرة', i: 'bell', h: '#/news', c: '#0e4a5a' },
-        { t: 'بنك الأسئلة', d: 'أسئلة كتب الوزارة (مسودة) والامتحانات', i: 'exam', h: '#/bank', c: '#2b7a58' },
+        { t: 'بنك الأسئلة', d: 'أسئلة كتب الوزارة والامتحانات', i: 'exam', h: '#/bank', c: '#2b7a58', st: 'draft' },
         { t: 'تحدّي 60 ثانية', d: 'أقصى عدد صح في دقيقة', i: 'timer', h: '#/chal', c: '#c8962a' }
       ] },
       { t: 'المراجعة', items: [

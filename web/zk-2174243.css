@@ -851,3 +851,14 @@ body.gate-full{padding-inline-start:0}
 .g2-forgot[hidden]{display:none}
 .g2-forgot:focus-visible{outline:2px solid #1E5D58;outline-offset:2px;border-radius:8px}
 :root[data-theme="dark"] .g2-forgot{color:#a7b0bd}
+
+/* tool status badges */
+.tool .tx b .tst{display:inline-block;margin-inline-start:6px;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:700;font-style:normal;vertical-align:middle;letter-spacing:.2px}
+.tool .tx b .tst.ok{background:rgba(63,143,135,.12);color:#2b7a58}
+.tool .tx b .tst.exp{background:rgba(200,150,42,.16);color:#8a6410}
+.tool .tx b .tst.drf{background:rgba(90,98,112,.14);color:#5a6270}
+.tool .tx b .tst.soon{background:rgba(90,98,112,.1);color:#6b7280}
+.tool.off{opacity:.62}
+:root[data-theme="dark"] .tool .tx b .tst.ok{background:rgba(143,217,201,.14);color:#8FD9C9}
+:root[data-theme="dark"] .tool .tx b .tst.exp{background:rgba(240,220,160,.14);color:#f0dca0}
+:root[data-theme="dark"] .tool .tx b .tst.drf,:root[data-theme="dark"] .tool .tx b .tst.soon{background:rgba(167,176,189,.14);color:#a7b0bd}

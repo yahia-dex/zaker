@@ -182,6 +182,13 @@
   /* ---------- list ---------- */
   function openList() {
     S.cur = ''; S.msgs = []; S.thread = null;
+    if (!S.user) {
+      mount('<div class="cz-top" style="padding-top:16px"><h1>الشات</h1></div><div class="cz-body" style="padding-top:6px"><div class="cz-empty">الشات محتاج حساب. سجّل أو ادخل عشان تكلّم الطلاب وتشوف المحادثات.</div><button class="btn gold block" id="czsign" style="margin:14px 18px">سجّل أو ادخل</button><button class="skip" id="czback" style="display:block;margin:6px auto 0">رجوع للرئيسية</button></div>');
+      var sb = document.getElementById('czsign'), bb = document.getElementById('czback');
+      if (sb) sb.onclick = function () { location.hash = '#/me'; };
+      if (bb) bb.onclick = function () { location.hash = '#/'; };
+      return;
+    }
     mount('<div class="cz-top"><h1>الشات</h1>' +
       '<button class="cz-me" id="czmeprof" aria-label="بروفايلي">' + avBox(S.username || '', (S.me && S.me.av) || 0, S.username || S.name || 'أنا', 'sm') + '</button>' +
       '<button class="cz-ico" id="cznew" aria-label="محادثة جديدة">' + IC.plus + '</button></div>' +
