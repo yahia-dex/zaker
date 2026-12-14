@@ -196,7 +196,7 @@
       }).join("") || '<div class="empty">مفيش حسابات جديدة.</div>';
       var reps = d.reports.map(function (r) {
         return '<div class="row r" data-report="' + r.id + '" style="cursor:pointer">' +
-          '<div style="min-width:0"><div class="nm">' + esc(r.target_uname ? "@" + r.target_uname : r.target_name || "طالب") + "</div>" +
+          '<div style="min-width:0"><div class="nm">' + (r.target_uname ? '<bdi dir="ltr">@' + esc(r.target_uname) + "</bdi>" : esc(r.target_name || "طالب")) + "</div>" +
           '<div class="hd2"><span>' + esc(String(r.snapshot || r.reason || "").slice(0, 70)) + "</span></div></div>" +
           '<span class="when">' + ago(r.created_at) + "</span></div>";
       }).join("") || '<div class="empty">' + ic("check") + "<div>مفيش بلاغات مفتوحة.</div></div>";
@@ -329,8 +329,8 @@
         var open = r.state === "open";
         return '<div class="card" data-rid="' + r.id + '"><div class="hd">' +
           '<span class="dot ' + (open ? "open" : r.state === "ignored" ? "ign" : "done") + '"></span>' +
-          "<h2>" + esc(r.reporter_uname ? "@" + r.reporter_uname : r.reporter_name || "طالب") + " بلّغ عن " +
-          esc(r.target_uname ? "@" + r.target_uname : r.target_name || "طالب") + "</h2><span class=\"sp\"></span>" +
+          "<h2>" + (r.reporter_uname ? '<bdi dir="ltr">@' + esc(r.reporter_uname) + "</bdi>" : esc(r.reporter_name || "طالب")) + " بلّغ عن " +
+          (r.target_uname ? '<bdi dir="ltr">@' + esc(r.target_uname) + "</bdi>" : esc(r.target_name || "طالب")) + "</h2><span class=\"sp\"></span>" +
           '<span class="when">' + ago(r.created_at) + "</span></div>" +
           '<div class="bd pad">' +
           (r.reason ? '<div class="mut" style="margin-bottom:6px">السبب: ' + esc(r.reason) + "</div>" : "") +
