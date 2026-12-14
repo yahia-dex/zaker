@@ -193,13 +193,22 @@ var enc2 = new TextEncoder();
 var b642 = /* @__PURE__ */ __name((u8) => btoa(String.fromCharCode(...u8)), "b64");
 var unb642 = /* @__PURE__ */ __name((s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)), "unb64");
 var ITER = 1e5;
-async function hashPassword(password, saltB64) {
+var ITER_LEGACY = 1e5;
+async function hashPassword(password, saltB64, iter) {
   const salt = saltB64 ? unb642(saltB64) : crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey("raw", enc2.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: ITER }, key, 256);
-  return { salt: b642(salt), hash: b642(new Uint8Array(bits)) };
+  const it = iter || ITER;
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: it }, key, 256);
+  return { salt: b642(salt), hash: "pbkdf2$" + it + "$" + b642(new Uint8Array(bits)) };
 }
 __name(hashPassword, "hashPassword");
+function parseHash(stored) {
+  const v = String(stored || "");
+  const m = v.match(/^pbkdf2\$(\d+)\$(.+)$/);
+  if (m) return { iter: parseInt(m[1], 10) || ITER_LEGACY, b64: m[2] };
+  return { iter: ITER_LEGACY, b64: v };
+}
+__name(parseHash, "parseHash");
 function safeEqual(a, b) {
   if (a.length !== b.length)
     return false;
@@ -259,19 +268,27 @@ async function onRequestPost2({ request, env }) {
     return json({ error: "rate_limited", message: "\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0643\u062A\u064A\u0631\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629" }, { status: 429 });
   }
   const row = await db.prepare("SELECT user_id, salt, hash FROM creds WHERE email = ?").bind(email).first();
-  const h = await hashPassword(password, row ? row.salt : "AAAAAAAAAAAAAAAAAAAAAA==");
+  const ph = parseHash(row ? row.hash : "");
+  const storedIter = ph.iter;
+  const h = await hashPassword(password, row ? row.salt : "AAAAAAAAAAAAAAAAAAAAAA==", row ? storedIter : ITER);
   if (!row) {
     await rlHit(db, "lem:" + email);
     await rlHit(db, "lip:" + ip);
     const g = await db.prepare("SELECT id FROM users WHERE lower(email) = ? AND google_sub IS NOT NULL").bind(email).first();
     return json({ error: "no_account", message: g ? "الحساب ده متسجل بجوجل، ادخل بجوجل" : "مفيش حساب بالإيميل ده، اضغط «معييش حساب» وسجّل جديد" }, { status: 401 });
   }
-  if (!safeEqual(h.hash, row.hash)) {
+  if (!safeEqual(parseHash(h.hash).b64, ph.b64)) {
     await rlHit(db, "lem:" + email);
     await rlHit(db, "lip:" + ip);
     return json({ error: "bad_login", message: "الباسورد غلط، جرّب تاني" }, { status: 401 });
   }
   await rlClear(db, "lem:" + email);
+  if (storedIter < ITER) {
+    try {
+      const up = await hashPassword(password, null, ITER);
+      await db.prepare("UPDATE creds SET salt = ?, hash = ? WHERE user_id = ?").bind(up.salt, up.hash, row.user_id).run();
+    } catch (e) {}
+  }
   const user = await db.prepare("SELECT id, name, email, avatar, created_at FROM users WHERE id = ?").bind(row.user_id).first();
   if (!user)
     return json({ error: "bad_login", message: "\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u0623\u0648 \u0627\u0644\u0628\u0627\u0633\u0648\u0631\u062F \u063A\u0644\u0637" }, { status: 401 });
@@ -290,7 +307,7 @@ async function onRequestPost3({ request, env }) {
   }
   const email = String(body.email || "").trim().toLowerCase();
   const password = String(body.password || "");
-  const name = String(body.name || "").trim().slice(0, 60);
+  const name = String(body.name || "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 60);
   if (!EMAIL_RE.test(email))
     return json({ error: "bad_email", message: "\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u0645\u0634 \u0645\u0638\u0628\u0648\u0637" }, { status: 400 });
   if (password.length < 8 || password.length > 100)
@@ -570,7 +587,7 @@ ${opts}
       last = String(e && e.message || e).slice(0, 120);
     }
   }
-  return json({ error: "ai_failed", detail: last, message: "\u0627\u0644\u0645\u0633\u0627\u0639\u062F \u0645\u0634 \u0645\u062A\u0627\u062D \u062F\u0644\u0648\u0642\u062A\u064A\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 502 });
+  return json({ error: "ai_failed", message: "\u0627\u0644\u0645\u0633\u0627\u0639\u062F \u0645\u0634 \u0645\u062A\u0627\u062D \u062F\u0644\u0648\u0642\u062A\u064A\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 502 });
 }
 __name(onRequestPost4, "onRequestPost");
 
@@ -666,7 +683,7 @@ async function onRequestPost5({ request, env }) {
       last = String(e && e.message || e).slice(0, 100);
     }
   }
-  return json({ error: "ai_failed", detail: last, reply: "\u0627\u0644\u0645\u062F\u0631\u0651\u0628 \u0645\u0634 \u0645\u062A\u0627\u062D \u062F\u0644\u0648\u0642\u062A\u064A\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 502 });
+  return json({ error: "ai_failed", reply: "\u0627\u0644\u0645\u062F\u0631\u0651\u0628 \u0645\u0634 \u0645\u062A\u0627\u062D \u062F\u0644\u0648\u0642\u062A\u064A\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 502 });
 }
 __name(onRequestPost5, "onRequestPost");
 
@@ -942,7 +959,7 @@ async function onRequestPost7({ request, env }) {
       last = String(e && e.message || e).slice(0, 100);
     }
   }
-  return json({ error: "ai_failed", detail: last }, { status: 502 });
+  return json({ error: "ai_failed" }, { status: 502 });
 }
 __name(onRequestPost7, "onRequestPost");
 
@@ -1245,7 +1262,7 @@ async function onRequestPost9({ request, env }) {
       last = String(e && e.message || e).slice(0, 80);
     }
   }
-  return json({ error: "ai_failed", transcript, detail: last, note: "\u0641\u0647\u0645\u062A \u0643\u0644\u0627\u0645\u0643 \u0628\u0633 \u0645\u0639\u0631\u0641\u062A\u0634 \u0623\u0637\u0644\u0651\u0639 \u062C\u062F\u0648\u0644\u060C \u062C\u0631\u0651\u0628 \u062A\u0642\u0648\u0644 \u0627\u0644\u0645\u0648\u0627\u062F \u0648\u0627\u0644\u0623\u064A\u0627\u0645 \u0623\u0648\u0636\u062D." }, { status: 502 });
+  return json({ error: "ai_failed", transcript, note: "\u0641\u0647\u0645\u062A \u0643\u0644\u0627\u0645\u0643 \u0628\u0633 \u0645\u0639\u0631\u0641\u062A\u0634 \u0623\u0637\u0644\u0651\u0639 \u062C\u062F\u0648\u0644\u060C \u062C\u0631\u0651\u0628 \u062A\u0642\u0648\u0644 \u0627\u0644\u0645\u0648\u0627\u062F \u0648\u0627\u0644\u0623\u064A\u0627\u0645 \u0623\u0648\u0636\u062D." }, { status: 502 });
 }
 __name(onRequestPost9, "onRequestPost");
 
@@ -1339,7 +1356,7 @@ async function onRequestPost10({ request, env }) {
       last = String(e && e.message || e).slice(0, 100);
     }
   }
-  return json({ error: "ai_failed", detail: last, message: "\u0627\u0644\u0645\u0633\u0627\u0639\u062F \u0645\u0634 \u0645\u062A\u0627\u062D \u062F\u0644\u0648\u0642\u062A\u064A\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 502 });
+  return json({ error: "ai_failed", message: "\u0627\u0644\u0645\u0633\u0627\u0639\u062F \u0645\u0634 \u0645\u062A\u0627\u062D \u062F\u0644\u0648\u0642\u062A\u064A\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 502 });
 }
 __name(onRequestPost10, "onRequestPost");
 
@@ -1732,7 +1749,7 @@ async function onRequestPostGrade({ request, env }) {
       return json({ score: sc, feedback: String(o.feedback || "").slice(0, 600), model: model.slice(0, 1500), answerKind: "ai_model", label: "\u062a\u0635\u062d\u064a\u062d \u062a\u0642\u0631\u064a\u0628\u064a \u0628\u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064a\u060c \u0645\u0634 \u062f\u0631\u062c\u0629 \u0631\u0633\u0645\u064a\u0629" });
     } catch (e) { last = String(e && e.message || e).slice(0, 100); }
   }
-  return json({ error: "ai_failed", detail: last, message: "\u0627\u0644\u062a\u0635\u062d\u064a\u062d \u0645\u0634 \u0645\u062a\u0627\u062d \u062f\u0644\u0648\u0642\u062a\u064a\u060c \u062c\u0631\u0651\u0628 \u062a\u0627\u0646\u064a." }, { status: 502 });
+  return json({ error: "ai_failed", message: "\u0627\u0644\u062a\u0635\u062d\u064a\u062d \u0645\u0634 \u0645\u062a\u0627\u062d \u062f\u0644\u0648\u0642\u062a\u064a\u060c \u062c\u0631\u0651\u0628 \u062a\u0627\u0646\u064a." }, { status: 502 });
 }
 __name(onRequestPostGrade, "onRequestPostGrade");
 
@@ -1780,7 +1797,7 @@ async function newsPost({ request, env }) {
     await env.DB.prepare("INSERT INTO news (id, title, summary, url, source, subject, stage, published_at, created_at, hidden) VALUES (?,?,?,?,?,?,?,?,?,0) ON CONFLICT(id) DO UPDATE SET title=excluded.title, summary=excluded.summary, url=excluded.url, source=excluded.source, subject=excluded.subject, stage=excluded.stage, published_at=excluded.published_at").bind(id, title, summary, link, source, subject, stage, published_at, created_at).run();
     return json({ ok: true, id });
   } catch (e) {
-    return json({ error: "db_error", detail: String(e).slice(0, 200) }, { status: 500 });
+    return json({ error: "db_error", message: "حصلت مشكلة مؤقتة، جرّب تاني." }, { status: 500 });
   }
 }
 __name(newsPost, "newsPost");
@@ -1957,6 +1974,13 @@ async function chatRate(db, k, winSec, max) {
   await db.prepare("INSERT INTO chat_rl (k, win, n) VALUES (?, ?, 1) ON CONFLICT(k, win) DO UPDATE SET n = n + 1").bind(k, win).run();
   return true;
 }
+function cleanText(v) {
+  return String(v == null ? "" : v)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+    .replace(/\r\n/g, "\n")
+    .trim();
+}
+__name(cleanText, "cleanText");
 var CHAT_IMG_RE = /^image\/(png|jpe?g|webp|gif)$/;
 var CHAT_FILE_RE = /^(application\/pdf|application\/zip|application\/x-zip-compressed|application\/msword|application\/vnd\.ms-powerpoint|application\/vnd\.ms-excel|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|presentationml\.presentation|spreadsheetml\.sheet)|text\/plain)$/;
 var CHAT_MAX_B64 = 2600000;
@@ -2161,7 +2185,7 @@ async function chatSendPost({ request, env, waitUntil }) {
   }
   if (!(await chatRate(db, "m:" + me.id, 60, 30))) return json({ error: "slow_down", message: "بتبعت بسرعة. استنى شوية." }, { status: 429 });
   if (!(await chatRate(db, "d:" + me.id, 86400, 500))) return json({ error: "slow_down", message: "وصلت لحد الرسايل النهاردة." }, { status: 429 });
-  var text = String(body.body || "").trim().slice(0, tid === CHAT_ROOM ? 600 : 1200);
+  var text = cleanText(body.body).slice(0, tid === CHAT_ROOM ? 600 : 1200);
   var file = body.file && typeof body.file === "object" ? body.file : null;
   if (!text && !file) return json({ error: "empty" }, { status: 400 });
 
@@ -2272,7 +2296,9 @@ async function chatFileGet({ request, env }) {
       "Content-Length": String(bytes && bytes.length || f.size || 0),
       "Content-Disposition": disp + "; filename*=UTF-8''" + safeName,
       "Cache-Control": "private, max-age=604800",
-      "X-Content-Type-Options": "nosniff"
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Cross-Origin-Resource-Policy": "same-origin"
     }
   });
 }
@@ -2445,7 +2471,7 @@ async function chatEditPost({ request, env }) {
   var db = env.DB, body = {};
   try { body = await request.json(); } catch (e) { body = {}; }
   var mid = parseInt(body.mid || "0", 10) || 0;
-  var text = String(body.body || "").trim().slice(0, 1200);
+  var text = cleanText(body.body).slice(0, 1200);
   if (!text) return json({ error: "empty", message: "الرسالة فاضية." }, { status: 400 });
   var m = await db.prepare("SELECT id, thread_id, user_id, kind, deleted FROM chat_msgs WHERE id = ?").bind(mid).first();
   if (!m) return json({ error: "not_found" }, { status: 404 });
@@ -3616,11 +3642,42 @@ function* executeRequest(request) {
   }
 }
 __name(executeRequest, "executeRequest");
+async function guardRequest(req, env) {
+  var m = String(req.method || "GET").toUpperCase();
+  if (m === "GET" || m === "HEAD" || m === "OPTIONS") return null;
+  var u = new URL(req.url);
+  if (u.pathname.indexOf("/api/") !== 0) return null;
+  var org = req.headers.get("Origin");
+  var sfs = req.headers.get("Sec-Fetch-Site");
+  var cross = false;
+  if (org) {
+    try { var o = new URL(org); if (o.host !== u.host) cross = true; } catch (e) { cross = true; }
+  } else if (sfs && sfs !== "same-origin" && sfs !== "none") {
+    cross = true;
+  }
+  if (cross) return json({ error: "csrf", message: "الطلب ده مش من الموقع." }, { status: 403 });
+  var cl = parseInt(req.headers.get("Content-Length") || "0", 10) || 0;
+  if (cl > 3500000) return json({ error: "too_big", message: "الطلب كبير أوي." }, { status: 413 });
+  try {
+    var ip = req.headers.get("CF-Connecting-IP") || "0.0.0.0";
+    var isAuth = u.pathname.indexOf("/api/auth/") === 0;
+    var win = Math.floor(Date.now() / 1000 / 60);
+    var key = (isAuth ? "sip:" : "cip:") + ip;
+    var max = isAuth ? 30 : 180;
+    var row = await env.DB.prepare("SELECT n FROM auth_rl WHERE k = ? AND win = ?").bind(key, win).first();
+    if (row && row.n >= max) return json({ error: "slow_down", message: "طلبات كتير من الشبكة دي، استنى دقيقة." }, { status: 429 });
+    await env.DB.prepare("INSERT INTO auth_rl (k, win, n) VALUES (?, ?, 1) ON CONFLICT(k, win) DO UPDATE SET n = n + 1").bind(key, win).run();
+  } catch (e) {}
+  return null;
+}
+__name(guardRequest, "guardRequest");
 var pages_template_worker_default = {
   async fetch(originalRequest, env, workerContext) {
     if (env && env.TURSO_URL && !env.__tursoWrapped) {
       env = Object.assign({}, env, { DB: tursoDB(env.TURSO_URL, env.TURSO_TOKEN), __tursoWrapped: true });
     }
+    var pre = await guardRequest(originalRequest, env);
+    if (pre) return withSecurityHeaders(pre);
     let request = originalRequest;
     const handlerIterator = executeRequest(request);
     let data = {};
@@ -3680,13 +3737,25 @@ var pages_template_worker_default = {
     }
   }
 };
-var cloneResponse = /* @__PURE__ */ __name((response) => (
-  // https://fetch.spec.whatwg.org/#null-body-status
-  new Response(
+var SEC_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; sandbox"
+};
+function withSecurityHeaders(response) {
+  var h = new Headers(response.headers);
+  for (var k in SEC_HEADERS) { if (!h.has(k)) h.set(k, SEC_HEADERS[k]); }
+  return new Response(
     [101, 204, 205, 304].includes(response.status) ? null : response.body,
-    response
-  )
-), "cloneResponse");
+    { status: response.status, statusText: response.statusText, headers: h }
+  );
+}
+__name(withSecurityHeaders, "withSecurityHeaders");
+var cloneResponse = /* @__PURE__ */ __name((response) => withSecurityHeaders(response), "cloneResponse");
 export {
   pages_template_worker_default as default
 };
