@@ -85,23 +85,27 @@ export default function Subject() {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>
         </button>
         <h1>{subject}</h1>
-        <p>{total} سؤال في {all.length} درس · حليت صح {stats.ok}</p>
-        <div className="mix">
-          <i style={{ width: '0%', background: '#fff' }} />
-          <i style={{ width: '0%', background: '#3f8f87' }} />
-          <i style={{ width: '0%', background: '#9fc3b6' }} />
-          <i style={{ width: '0%', background: '#e3d5ad' }} />
-        </div>
-        <div className="legend">
-          <span><s style={{ background: '#fff' }} />مُتقن 0</span>
-          <span><s style={{ background: '#3f8f87' }} />متمكّن 0</span>
-          <span><s style={{ background: '#9fc3b6' }} />فاهم 0</span>
-          <span><s style={{ background: '#e3d5ad' }} />بدأت 0</span>
-        </div>
+        {loading ? <p>بنجهّز الدروس…</p> : <p>{total} سؤال في {all.length} درس · حليت صح {stats.ok}</p>}
+        {!loading && (
+          <>
+            <div className="mix">
+              <i style={{ width: '0%', background: '#fff' }} />
+              <i style={{ width: '0%', background: '#3f8f87' }} />
+              <i style={{ width: '0%', background: '#9fc3b6' }} />
+              <i style={{ width: '0%', background: '#e3d5ad' }} />
+            </div>
+            <div className="legend">
+              <span><s style={{ background: '#fff' }} />مُتقن 0</span>
+              <span><s style={{ background: '#3f8f87' }} />متمكّن 0</span>
+              <span><s style={{ background: '#9fc3b6' }} />فاهم 0</span>
+              <span><s style={{ background: '#e3d5ad' }} />بدأت 0</span>
+            </div>
+          </>
+        )}
       </div>
 
       <div id="path">
-        {loading && <div className="trail"><div className="chap"><span className="n">...</span><b>بيتحمّل</b></div></div>}
+        {loading && <><div className="sk" style={{ marginTop: 20 }} /><div className="sk" /><div className="sk" /></>}
         {failed && <div className="trail"><div className="chap"><span className="n">!</span><b>مش قادر أجيب الدروس</b></div></div>}
         {chapters.map((ch, ci) => {
           const lessons = ch.lessons || []
