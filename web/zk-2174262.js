@@ -570,7 +570,7 @@
     var uid0 = S.user && S.user.id;
     var fin = function () {
       fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).catch(function () {}).then(function () {
-        S.user = null; S.guest = 1; S.seen = 1;
+        S.user = null; S.guest = 1; S.seen = 1; S.name = ''; S.username = '';
         if (!S.syncErr) { S.q = {}; S.days = {}; S.qAt = 0; S.resetAt = 0; S.pushAt = 0; S.pushUid = ''; S.owner = ''; }
         else { S.owner = uid0 || S.owner; S.pushAt = 0; }
         saveLocal();
