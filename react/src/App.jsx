@@ -108,10 +108,11 @@ export default function App() {
   const location = useLocation()
   useEffect(() => { window.scrollTo({ top: 0 }) }, [location.pathname])
   const bare = location.pathname === '/' || location.pathname === '/subjects' || location.pathname.startsWith('/s/')
+  const full = location.pathname.startsWith('/practice')
   return (
     <div id="app" className="min-h-screen">
-      {!bare && <Header />}
-      <main className={bare ? '' : 'mx-auto max-w-[560px] px-4 pb-28 pt-4'}>
+      {!bare && !full && <Header />}
+      <main className={bare || full ? '' : 'mx-auto max-w-[560px] px-4 pb-28 pt-4'}>
         <AnimatePresence initial={false}>
           <motion.div
             key={location.pathname + location.search}
@@ -139,7 +140,7 @@ export default function App() {
           </motion.div>
         </AnimatePresence>
       </main>
-      <LiveNav />
+      {!full && <LiveNav />}
       <LiveDrawer />
     </div>
   )
