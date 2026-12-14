@@ -2720,7 +2720,7 @@ async function resetPost({ request, env }) {
    ============================================================ */
 
 var ADM_READY = false;
-var ADM_OWNER_SHA = ["648fa6ed997f86ebc7d23143d96c202e276053423f5f7a7e1d93377a02c50aea"];
+var ADM_OWNER_SHA = ["648fa6ed997f86ebc7d23143d96c202e276053423f5f7a7e1d93377a02c50aea", "9761c1ab3f1275fa1e22b24ce6136e32a9eb5bfd1c99858717f075cdb9d9ccd7"];
 var ADM_ROLES = ["student", "teacher", "mod", "admin"];
 var ADM_BADGES = ["founder", "verified", "teacher"];
 var ADM_DDL = [
@@ -2771,7 +2771,8 @@ async function admMe(request, env) {
   var db = env.DB;
   var u = await db.prepare("SELECT id, name, email, created_at FROM users WHERE id = ?").bind(s.uid).first();
   if (!u) return null;
-  var row = await db.prepare("SELECT role, badges, muted_until, banned FROM adm_users WHERE user_id = ?").bind(u.id).first();
+  var row = null;
+  try { row = await db.prepare("SELECT role, badges, muted_until, banned FROM adm_users WHERE user_id = ?").bind(u.id).first(); } catch (e) { row = null; }
   var owner = await admOwner(env, u.email);
   var role = row ? String(row.role || "student") : "student";
   var badges = admParseBadges(row && row.badges);
@@ -2838,12 +2839,13 @@ async function admPost({ request, env }) { return admApi(request, env); }
 async function admApi(request, env) {
   var url = new URL(request.url);
   var path = url.pathname.replace(/^\/api\/admin\/?/, "").replace(/\/+$/, "");
+  var db = env.DB;
+  await admEnsure(db);
   var me = await admMe(request, env);
   if (!me) return json({ error: "unauthorized", message: "ادخل بحسابك الأول." }, { status: 401 });
   if (me.role !== "admin") return json({ error: "not_admin", message: "الحساب ده مش أدمن.", me: me }, { status: 403 });
-  var db = env.DB;
-  await admEnsure(db);
   var q = url.searchParams;
+  if (request.method !== "POST") {
   if (path === "me") return json({ me: me });
   if (path === "overview") return json(await admOverview(db));
   if (path === "users") return json(await admUsers(db, q));
@@ -2854,9 +2856,12 @@ async function admApi(request, env) {
   if (path === "log") return json(await admLogList(db, q));
   if (path === "announce") return json(await admAnnounceList(db));
   if (path === "badges") return json(await admBadgeList(db));
+  }
   if (request.method === "POST") {
-    var b = {};
-    try { b = await request.json(); } catch (e) { b = {}; }
+    var b = {}, raw = "", perr = "";
+    try { raw = await request.text(); } catch (e) { perr = "text:" + (e && e.message); }
+    try { b = raw ? JSON.parse(raw) : {}; } catch (e) { b = {}; perr += " json:" + (e && e.message); }
+    if (perr) return json({ error: "bad_json", detail: perr, len: raw.length, head: raw.slice(0, 120) }, { status: 400 });
     if (path === "user") return json(await admUserAction(db, me, b));
     if (path === "message") return json(await admMessageAction(db, me, b));
     if (path === "thread") return json(await admThreadAction(db, me, b));
@@ -2926,6 +2931,12 @@ async function admUsers(db, q) {
     x.n = Number(x.n || 0); x.created_at = Number(x.created_at || 0); x.last = Number(x.last || 0);
     return x;
   });
+  for (var i = 0; i < rows.length; i++) {
+    if (await admOwner({}, rows[i].email)) {
+      rows[i].role = "admin";
+      if (rows[i].badges.indexOf("founder") < 0) rows[i].badges.push("founder");
+    }
+  }
   if (role) rows = rows.filter(function (x) { return x.role === role; });
   return { count: rows.length, users: rows, now: admNow() };
 }
@@ -3190,6 +3201,18 @@ async function admThreadAction(db, me, b) {
   if (!tid) return { error: "no_thread" };
   var t = await db.prepare("SELECT id, title, kind FROM chat_threads WHERE id = ?").bind(tid).first();
   if (!t) return { error: "not_found" };
+  if (b.action === "delete") {
+    if (t.id === CHAT_ROOM) return { error: "room_locked", message: "ساحة ذاكر مش بتتحذف." };
+    await db.batch([
+      db.prepare("DELETE FROM chat_files WHERE thread_id = ?").bind(tid),
+      db.prepare("DELETE FROM chat_msgs WHERE thread_id = ?").bind(tid),
+      db.prepare("DELETE FROM chat_members WHERE thread_id = ?").bind(tid),
+      db.prepare("DELETE FROM adm_room WHERE thread_id = ?").bind(tid),
+      db.prepare("DELETE FROM chat_threads WHERE id = ?").bind(tid)
+    ]);
+    await admLog(db, me.id, me.name, "thread_delete", tid, t.title || tid, t.kind || "");
+    return { ok: true };
+  }
   if (b.action === "close" || b.action === "open") {
     var on = b.action === "close" ? 1 : 0;
     await db.prepare("INSERT INTO adm_room (thread_id, closed, closed_at, closed_by) VALUES (?,?,?,?) ON CONFLICT(thread_id) DO UPDATE SET closed = excluded.closed, closed_at = excluded.closed_at, closed_by = excluded.closed_by")
@@ -3267,7 +3290,7 @@ async function badgesGet({ request, env }) {
     var q = new URL(request.url).searchParams;
     var us = String(q.get("us") || "").split(",").map(function (x) { return x.trim().replace(/^@+/, "").toLowerCase(); }).filter(Boolean).slice(0, 60);
     var ids = String(q.get("ids") || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 60);
-    var out = [];
+    var out = [], i;
     if (us.length) {
       var r1 = await env.DB.prepare("SELECT a.user_id AS id, un.uname, a.role, a.badges FROM adm_users a JOIN unames un ON un.user_id = a.user_id WHERE un.uname_lc IN (" + us.map(function () { return "?"; }).join(",") + ")").bind.apply(null, us).all();
       out = out.concat(r1.results || []);
@@ -3276,7 +3299,18 @@ async function badgesGet({ request, env }) {
       var r2 = await env.DB.prepare("SELECT a.user_id AS id, un.uname, a.role, a.badges FROM adm_users a LEFT JOIN unames un ON un.user_id = a.user_id WHERE a.user_id IN (" + ids.map(function () { return "?"; }).join(",") + ")").bind.apply(null, ids).all();
       out = out.concat(r2.results || []);
     }
-    return json({ people: out.map(function (x) { return { id: x.id, uname: x.uname || "", role: x.role || "student", badges: admParseBadges(x.badges) }; }) });
+    /* the owner's account carries «المؤسس» even before it ever opens the panel */
+    var owners = {};
+    try {
+      var all = await env.DB.prepare("SELECT id, email FROM users").all();
+      var rows = all.results || [];
+      for (i = 0; i < rows.length; i++) if (await admOwner(env, rows[i].email)) owners[rows[i].id] = 1;
+    } catch (e) {}
+    return json({ people: out.map(function (x) {
+      var b = admParseBadges(x.badges);
+      if (owners[x.id] && b.indexOf("founder") < 0) b.push("founder");
+      return { id: x.id, uname: x.uname || "", role: owners[x.id] ? "admin" : (x.role || "student"), badges: b };
+    }) });
   } catch (e) {
     return json({ people: [] });
   }

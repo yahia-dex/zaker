@@ -80,7 +80,7 @@
     }
     return fetch("/api/admin/" + path, o).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
-        if (!r.ok) {
+        if (!r.ok || (d && d.error && !d.ok)) {
           var e = new Error((d && d.message) || "حصلت مشكلة (" + r.status + ")");
           e.data = d; e.status = r.status;
           throw e;
@@ -112,7 +112,7 @@
     return '<span class="pill role-' + r + '">' + ROLES[r] + "</span>";
   }
   function av(u, cls) {
-    if (u && u.uname) return '<img class="av ' + (cls || "") + '" src="/api/av?u=' + encodeURIComponent(u.uname) + "&v=" + (u.av || 0) + '" alt="">';
+    if (u && u.uname && Number(u.av) > 0) return '<img class="av ' + (cls || "") + '" src="/api/av?u=' + encodeURIComponent(u.uname) + "&v=" + u.av + '" alt="">';
     var n = (u && (u.name || u.uname)) || "؟";
     return '<span class="av ' + (cls || "") + '">' + esc(n.trim().charAt(0)) + "</span>";
   }
@@ -136,7 +136,7 @@
       return '<button type="button" data-nav="' + n.k + '">' + ic(n.i) + "<span>" + n.t + "</span>" + c + "</button>";
     }).join("");
     $("#me").innerHTML =
-      (m.uname ? '<img class="av" src="/api/av?u=' + encodeURIComponent(m.uname) + "&v=" + (m.av || 0) + '" alt="">' : '<span class="av">' + esc((m.name || "؟").charAt(0)) + "</span>") +
+      (m.uname && Number(m.av) > 0 ? '<img class="av" src="/api/av?u=' + encodeURIComponent(m.uname) + "&v=" + m.av + '" alt="">' : '<span class="av">' + esc((m.name || "؟").charAt(0)) + "</span>") +
       '<div style="min-width:0"><div class="nm">' + esc(m.name) + '</div><div class="rl">' +
       (m.owner ? "المؤسس · أدمن" : ROLES[m.role] || m.role) + "</div></div>";
     $("#theme").innerHTML = document.documentElement.getAttribute("data-theme") === "dark" ? ic("sun") : ic("moon");
@@ -659,7 +659,7 @@
       if (!res.ok) {
         if (res.status === 401) return gate("الصفحة دي للإدارة. ادخل بحسابك من الموقع الأول وبعدين ارجع هنا.", "/", "افتح ذاكر وادخل");
         if (res.status === 403) return gate("الحساب اللي داخل مش أدمن. لو المفروض يبقى معاك صلاحية، كلّم صاحب المنصة.", "/", "ارجع للموقع");
-        return gate((res.d && res.d.message) || "مش عارفين نفتح اللوحة.", "/");
+        return gate((res.d && res.d.message) || ("مش عارفين نفتح اللوحة (" + res.status + ")."), "/");
       }
       S.me = res.d.me;
       if (S.me.role !== "admin") return gate("الحساب اللي داخل مش أدمن.", "/");
