@@ -427,7 +427,7 @@
   }
   function render(h, opt) { opt = opt || {}; app.innerHTML = '<div class="scr' + (opt.still ? ' still' : '') + '">' + h + '<div class="cpr"><span class="cprk">© 2026</span> <span class="sig">يحيى رضا</span><span class="cprk"> · جميع الحقوق محفوظة</span></div></div>'; document.body.classList.toggle('noNav', !!opt.noNav); document.body.classList.toggle('gate-full', h.indexOf('class="gate2"') !== -1); cprReveal(app.querySelector('.cpr')); navEl.hidden = !!opt.noNav; $$('#nav a, #navd a').forEach(function (a) { var on = a.dataset.t === opt.tab; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); navPaint(); window.scrollTo(0, 0); a11y(app); setTimeout(fitFoot, 0); var ac = $('#acc'); if (ac) ac.onclick = function () { go('#/account'); }; typeset(app); }
   function go(h) { location.hash = h; }
-  function toast(t) { var e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 2200); }
+  function toast(t, k) { var e = document.createElement('div'); e.className = 'toast' + (k === 'err' ? ' err' : k === 'ok' ? ' ok' : ''); if (k === 'err') { e.setAttribute('role', 'alert'); } else { e.setAttribute('role', 'status'); e.setAttribute('aria-live', 'polite'); } e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, k === 'err' ? 3600 : 2200); }
   function isIOS() { var u = navigator.userAgent; return /iPhone|iPad|iPod/.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
   function isStandalone() { return window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
   function iosBtn() { return (isIOS() && !isStandalone()) ? '<button class="btn ghost block" id="iosb" style="margin-top:10px">تثبيت على الآيفون</button>' : ''; }
@@ -573,7 +573,7 @@
         if (!S.syncErr) { S.q = {}; S.days = {}; S.qAt = 0; S.resetAt = 0; S.pushAt = 0; S.pushUid = ''; S.owner = ''; }
         else { S.owner = uid0 || S.owner; S.pushAt = 0; }
         saveLocal();
-        toast('خرجت من الحساب'); go('#/'); route();
+        toast('خرجت من الحساب','ok'); go('#/'); route();
       });
     };
     if (S.user) syncPush(true).then(fin); else fin();
@@ -938,7 +938,7 @@
     }
     fill(null);
     jget('/api/me').then(function (d) {
-      if (!d || !d.user) { toast('الحساب مش مفتوح، ادخل تاني'); S.user = null; saveLocal(); go('#/account'); route(); return; }
+      if (!d || !d.user) { toast('الحساب مش مفتوح، ادخل تاني','err'); S.user = null; saveLocal(); go('#/account'); route(); return; }
       fill(d);
     }).catch(function () { accSyncLine(); });
 
@@ -960,11 +960,11 @@
             if (d.indexOf('data:image/webp') !== 0) d = c.toDataURL('image/jpeg', .88);
             toast('بنحفظ الصورة…');
             post('/api/av/set', { d: d }).then(function (r) {
-              if (r && r.ok) { S.user.av = r.ver || 1; saveLocal(); var av = $('#acav'); if (av) av.innerHTML = avHtml(); toast('اتحفظت'); }
-              else toast((r && r.message) || 'مش عارف أحفظ الصورة');
-            }).catch(function () { toast('النت قطع، جرّب تاني'); });
+              if (r && r.ok) { S.user.av = r.ver || 1; saveLocal(); var av = $('#acav'); if (av) av.innerHTML = avHtml(); toast('اتحفظت','ok'); }
+              else toast((r && r.message) || 'مش عارف أحفظ الصورة','err');
+            }).catch(function () { toast('النت قطع، جرّب تاني','err'); });
           };
-          im.onerror = function () { toast('الصورة دي مش مقروءة'); };
+          im.onerror = function () { toast('الصورة دي مش مقروءة','err'); };
           im.src = String(fr.result || '');
         };
         fr.readAsDataURL(file);
@@ -989,7 +989,7 @@
           if (!n) { $('#nmsg', el).textContent = 'اكتب اسم'; return; }
           b.disabled = true; b.innerHTML = '<span class="sp"></span>ثواني...';
           post('/api/profile', { name: n }).then(function (d) {
-            if (d && d.ok) { S.user.name = n; S.name = n.split(' ')[0]; saveLocal(); closeSheet(); toast('اتحفظ'); vAccount(); }
+            if (d && d.ok) { S.user.name = n; S.name = n.split(' ')[0]; saveLocal(); closeSheet(); toast('اتحفظ','ok'); vAccount(); }
             else { b.disabled = false; b.textContent = 'حفظ'; $('#nmsg', el).textContent = (d && d.message) || 'مش عارف أحفظ دلوقتي'; }
           }).catch(function () { b.disabled = false; b.textContent = 'حفظ'; $('#nmsg', el).textContent = 'النت قطع، جرّب تاني'; });
         };
@@ -1033,7 +1033,7 @@
           unSet(v).then(function (d) {
             if (d && d.ok) {
               S.user.username = d.username || v.toLowerCase(); saveLocal();
-              closeSheet(); toast('اتحفظ اسم المستخدم'); vAccount(); return;
+              closeSheet(); toast('اتحفظ اسم المستخدم','ok'); vAccount(); return;
             }
             b.disabled = false; b.textContent = 'احفظ';
             var m = (d && d.message) || 'مش عارف أحفظ الاسم دلوقتي';
@@ -1055,7 +1055,7 @@
           if (b1 !== b2) { msg.textContent = 'الجديد مش زي التاني'; return; }
           b.disabled = true; b.innerHTML = '<span class="sp"></span>ثواني...';
           post('/api/auth/password', { current: a, next: b1 }).then(function (d) {
-            if (d && d.ok) { closeSheet(); toast('الباسورد اتغير'); }
+            if (d && d.ok) { closeSheet(); toast('الباسورد اتغير','ok'); }
             else { b.disabled = false; b.textContent = 'احفظ'; msg.textContent = (d && d.message) || 'مش عارف أغيّره دلوقتي'; }
           }).catch(function () { b.disabled = false; b.textContent = 'احفظ'; msg.textContent = 'النت قطع، جرّب تاني'; });
         };
@@ -1075,9 +1075,9 @@
         $('#y', el).onclick = function () {
           var b = this; b.disabled = true; b.innerHTML = '<span class="sp"></span>ثواني...';
           post('/api/sync', { reset: true }).then(function (d) {
-            if (d && d.ok) { S.q = {}; S.pushAt = 0; S.pushUid = S.user.id; S.resetAt = d.now || 0; saveLocal(); closeSheet(); toast('اتمسح'); vAccount(); }
-            else { b.disabled = false; b.textContent = 'امسح'; toast('مش عارف أمسح دلوقتي'); }
-          }).catch(function () { b.disabled = false; b.textContent = 'امسح'; toast('النت قطع، جرّب تاني'); });
+            if (d && d.ok) { S.q = {}; S.pushAt = 0; S.pushUid = S.user.id; S.resetAt = d.now || 0; saveLocal(); closeSheet(); toast('اتمسح','ok'); vAccount(); }
+            else { b.disabled = false; b.textContent = 'امسح'; toast('مش عارف أمسح دلوقتي','err'); }
+          }).catch(function () { b.disabled = false; b.textContent = 'امسح'; toast('النت قطع، جرّب تاني','err'); });
         };
       });
     };
@@ -1096,7 +1096,7 @@
           var b = this, p = $('#dp', el).value;
           b.disabled = true; b.innerHTML = '<span class="sp"></span>ثواني...';
           post('/api/auth/delete', { password: p, confirm: p ? '' : 'delete' }).then(function (d) {
-            if (d && d.ok) { S.q = {}; S.days = {}; S.user = null; S.owner = ''; S.pushAt = 0; S.pushUid = ''; saveLocal(); closeSheet(); toast('اتمسح الحساب'); go('#/'); route(); }
+            if (d && d.ok) { S.q = {}; S.days = {}; S.user = null; S.owner = ''; S.pushAt = 0; S.pushUid = ''; saveLocal(); closeSheet(); toast('اتمسح الحساب','ok'); go('#/'); route(); }
             else { b.disabled = false; b.textContent = 'امسح حسابي'; $('#dmsg', el).textContent = (d && d.message) || 'مش عارف أمسح الحساب دلوقتي'; }
           }).catch(function () { b.disabled = false; b.textContent = 'امسح حسابي'; $('#dmsg', el).textContent = 'النت قطع، جرّب تاني'; });
         };
@@ -1118,7 +1118,7 @@
     render(h, { tab: 'me' }); bindHead(app);
     paintProg(); navPaint();
     bindAuth(app, 'up', function (u) {
-      afterAuth(u).then(function () { toast('أهلاً ' + (u.name || '')); go('#/account'); route(); });
+      afterAuth(u).then(function () { toast('أهلاً ' + (u.name || ''),'ok'); go('#/account'); route(); });
     });
     mountGoogle('gbtn', 'amsg');
   }
@@ -1318,7 +1318,7 @@
       '</div></div>', { noNav: true });
     var cpr = app.querySelector('.cpr'); if (cpr && cpr.parentNode) cpr.parentNode.removeChild(cpr);
     bindAuth(app, 'up', function (u) {
-      afterAuth(u).then(function () { toast('أهلاً ' + (u.name || '')); go('#/'); route(); });
+      afterAuth(u).then(function () { toast('أهلاً ' + (u.name || ''),'ok'); go('#/'); route(); });
     });
     g2Count($('#g2num'), 11930, reduce);
     if (!wv) mountGoogle('gbtn', 'amsg');
@@ -1555,7 +1555,7 @@
     return uns.concat(wr, rt).slice(0, size);
   }
   function startCustom(o) {
-    if (!o.qs || !o.qs.length) { toast('مفيش أسئلة هنا'); return; }
+    if (!o.qs || !o.qs.length) { toast('مفيش أسئلة هنا','err'); return; }
     o.qs.forEach(function (q) { if (!q._s) q._s = q.subject || o.sn || ''; });
     run = { sn: o.sn || '', n: { key: o.key || '*', title: o.title || '', qs: o.nodeQs || o.qs }, tier: o.tier || 2, qs: o.qs, i: 0, sel: null, checked: false, res: [], s: { c: o.color || (o.sn ? sub(o.sn).c : '#0e4a5a') }, mode: o.mode || 'normal', back: o.back || ('#/s/' + enc(o.sn || '')), t0: Date.now(), secs: o.secs || 0, ans: {}, small: o.small };
     if (run.mode === 'normal' && o.sn) { S.last = { sn: o.sn, key: run.n.key, title: run.n.title }; save(); }
@@ -2002,7 +2002,7 @@
           list.sort(function (a, b) { var ka = keyAcc(sn, keyOf(sn, a)).acc, kb = keyAcc(sn, keyOf(sn, b)).acc; return (ka == null ? 1 : ka) - (kb == null ? 1 : kb); });
           if (!list.length) { render(head(sn, '#/night') + '<div class="empty">الأسئلة مش موجودة دلوقتي. جرّب تاني.</div>', { tab: 'tools' }); bindHead(app); return; }
           startCustom({ sn: sn, key: '*', title: 'مراجعة ليلة الامتحان · ' + sn, tier: 2, qs: list.slice(0, 20), nodeQs: list, mode: 'normal', back: '#/night', color: sub(sn).c });
-        }).catch(function () { toast('النت واقف، جرّب تاني'); go('#/night'); });
+        }).catch(function () { toast('النت واقف، جرّب تاني','err'); go('#/night'); });
       };
     });
   }
@@ -2038,7 +2038,7 @@
       set = shuffle(set).slice(0, N);
       var nk = set.filter(function (q) { return !q.answer || !q[q.answer]; }).length;
       examIntro({ sn: sn, title: 'امتحان ' + sn, qs: set, secs: set.length * 90, back: '#/exam', color: sub(sn).c, nk: nk });
-    }).catch(function () { toast('النت واقف، جرّب تاني'); go('#/exam'); });
+    }).catch(function () { toast('النت واقف، جرّب تاني','err'); go('#/exam'); });
   }
   function vMixed() {
     render(head('جولة من كل المواد', '#/tools') + '<div class="sk" style="height:80px"></div><div class="sk" style="height:80px"></div>', { tab: 'tools' }); bindHead(app);
@@ -2048,7 +2048,7 @@
       set.forEach(function (q) { q._d = difficulty(q); q._t = 2; if (!q._s) q._s = q.subject || ''; });
       var nk = set.filter(function (q) { return q.answer === '?'; }).length;
       examIntro({ sn: '', title: 'جولة من كل المواد', qs: set, secs: set.length * 90, back: '#/tools', color: '#c8962a', nk: nk, note: 'أسئلة من كل موادك، مش من مادة واحدة.' });
-    }).catch(function () { toast('النت واقف، جرّب تاني'); go('#/tools'); });
+    }).catch(function () { toast('النت واقف، جرّب تاني','err'); go('#/tools'); });
   }
   function vNews() {
     render(head('أخبار الوزارة', '#/tools') + '<div class="lead">إعلانات رسمية من وزارة التربية والتعليم، بروابطها الأصلية. بننشر اللي يخص المذاكرة بس: مواعيد الامتحانات، النتائج، تغييرات المناهج، التسجيل، والإجازات اللي بتأثر على الدراسة.</div><div id="nwl"><div class="sk" style="height:80px"></div></div>', { tab: 'tools' });
@@ -2091,7 +2091,7 @@
       set.sort(function (a, b) { return String(a.id).localeCompare(String(b.id)); });
       var nk = set.filter(function (q) { return !q.answer || !q[q.answer]; }).length;
       examIntro({ sn: sn, title: 'امتحان ' + sn + ' ' + ar(yr), qs: set, secs: set.length * 90, back: '#/past', color: sub(sn).c, nk: nk });
-    }).catch(function () { toast('النت واقف، جرّب تاني'); go('#/past'); });
+    }).catch(function () { toast('النت واقف، جرّب تاني','err'); go('#/past'); });
   }
 
   /* ---------- ministry map ---------- */
@@ -2209,7 +2209,7 @@
       fcT = setInterval(function () {
         var el = $('#fk'); if (!el) { clearInterval(fcT); return; }
         var left = Math.round((f.until - Date.now()) / 1000);
-        if (left <= 0) { f.until = 0; f.mins[dkey()] = (f.mins[dkey()] || 0) + 25; save(); clearInterval(fcT); try { if (window.Notification && Notification.permission === 'granted') new Notification('خلّصت 25 دقيقة تركيز'); } catch (e) {} toast('خلّصت 25 دقيقة تركيز. تستاهل راحة.'); vFocus(); return; }
+        if (left <= 0) { f.until = 0; f.mins[dkey()] = (f.mins[dkey()] || 0) + 25; save(); clearInterval(fcT); try { if (window.Notification && Notification.permission === 'granted') new Notification('خلّصت 25 دقيقة تركيز'); } catch (e) {} toast('خلّصت 25 دقيقة تركيز. تستاهل راحة.','ok'); vFocus(); return; }
         el.textContent = mmss(left);
       }, 500);
     }
@@ -2219,14 +2219,14 @@
     toast('بنجهّز الجولة…');
     loadSubject(sn).then(function (A) {
       var Q = realOf(A).filter(function (q) { return q.answer && q[q.answer]; });
-      if (!Q.length) { toast('مفيش أسئلة في المادة دي'); return; }
+      if (!Q.length) { toast('مفيش أسئلة في المادة دي','err'); return; }
       var wr = shuffle(Q.filter(function (q) { return S.q[q.id] && S.q[q.id].ok === 0; }));
       var un = shuffle(Q.filter(function (q) { return !S.q[q.id]; }));
       var rt = shuffle(Q.filter(function (q) { return S.q[q.id] && S.q[q.id].ok; }));
       var set = wr.concat(un, rt).slice(0, n);
       startCustom({ sn: sn, key: '*', title: 'جولة تركيز · ' + sn, tier: 2, qs: set, nodeQs: Q, mode: 'calm', back: '#/focus', color: sub(sn).c });
       if (run) run.again = function () { launchSprint(n); };
-    }).catch(function () { toast('النت واقف، جرّب تاني'); });
+    }).catch(function () { toast('النت واقف، جرّب تاني','err'); });
   }
 
   /* ---------- start now helper ---------- */
@@ -2286,13 +2286,13 @@
       var short = P.filter(function (q) { return String(q.body || '').length <= 200 && KEYS.every(function (k) { return String(q[k] || '').length <= 70; }); });
       var pool = short.length ? short : P;
       var fresh = pool.filter(function (q) { return !S.q[q.id]; }); if (!fresh.length) fresh = pool;
-      if (!fresh.length) { toast('مفيش أسئلة كفاية في المادة دي.'); return; }
+      if (!fresh.length) { toast('مفيش أسئلة كفاية في المادة دي.','err'); return; }
       fresh.forEach(function (q) { if (q._d == null) q._d = difficulty(q); });
       fresh.sort(function (a, b) { return a._d - b._d; });
       var q = fresh[Math.floor(Math.random() * Math.min(5, fresh.length))];
       startCustom({ sn: o.sn, key: keyOf(o.sn, q), title: titleOf(o.sn, keyOf(o.sn, q)), tier: 1, qs: [q], mode: 'calm', back: '#/start', color: sub(o.sn).c });
       if (run) run.again = stQuestion;
-    }).catch(function () { toast('النت وحش شوية. جرّب تاني.'); });
+    }).catch(function () { toast('النت وحش شوية. جرّب تاني.','err'); });
   }
 
   /* ---------- reminders ---------- */
@@ -2449,7 +2449,7 @@
         b.onclick = function () { var i = S.planDraft.subs.indexOf(b.dataset.sn); if (i >= 0) S.planDraft.subs.splice(i, 1); else S.planDraft.subs.push(b.dataset.sn); b.classList.toggle('on'); save(); };
       });
     });
-    $('#go').onclick = function () { if (!S.planDraft.subs.length) { toast('اختار مادة واحدة على الأقل'); return; } go('#/plan/units/0'); };
+    $('#go').onclick = function () { if (!S.planDraft.subs.length) { toast('اختار مادة واحدة على الأقل','err'); return; } go('#/plan/units/0'); };
   }
   function vPlanUnits(i) {
     var Dr = S.planDraft; if (!Dr || !Dr.subs.length) return vPlanDate();
@@ -2483,10 +2483,10 @@
     $('#am').onchange = function () { P.mins = +this.value; save(); };
     $('#at').onchange = function () { P.start = this.value || '17:00'; save(); };
     $('#ag').onclick = function () {
-      if (!P.subs.length) { toast('اختار مادة واحدة على الأقل'); return; }
+      if (!P.subs.length) { toast('اختار مادة واحدة على الأقل','err'); return; }
       P.subs.forEach(function (n) { if (!P.exams[n]) P.exams[n] = d0; });
       var bad = P.subs.filter(function (n) { return P.exams[n] <= dkey(); });
-      if (bad.length) { toast('ميعاد امتحان ' + bad[0] + ' لازم يكون بعد النهاردة'); return; }
+      if (bad.length) { toast('ميعاد امتحان ' + bad[0] + ' لازم يكون بعد النهاردة','err'); return; }
       var btn = this; btn.disabled = true; btn.textContent = 'بنرتّب...';
       Promise.all(P.subs.map(function (n) { return loadSubject(n); })).then(function (all) { buildAuto(P, all); });
     };
