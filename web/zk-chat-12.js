@@ -7,6 +7,7 @@
   'use strict';
 
   var IC = {
+    chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
     chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12.5c0 3.6-3.6 6.5-8 6.5a9.6 9.6 0 0 1-2.6-.35L5 20.5l1-3.1A6.6 6.6 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z"/></svg>',
     group: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-2.7 2.8-4.3 5.5-4.3s4.9 1.6 5.5 4.3"/><circle cx="17" cy="10" r="2.4"/><path d="M16 14.6c2.3.2 3.9 1.6 4.4 4"/></svg>',
@@ -419,9 +420,12 @@
   /* ---------- thread ---------- */
   function openThread(id) {
     S.cur = id; S.msgs = []; S.members = []; S.thread = null;
-    mount('<div class="cz-top"><button class="cz-back" id="czback" aria-label="رجوع">' + IC.back + '</button><span class="cz-hav" id="czhav"></span>' +
-      '<span style="flex:1;min-width:0"><h1 id="czttl">…</h1><span class="cz-sub" id="cztsub"></span></span>' +
-      '<button class="cz-ico" id="czmenu" aria-label="خيارات">' + IC.more + '</button></div>' +
+    mount('<div class="cz-gtop" id="czgtop"><div class="cz-gbar">' +
+      '<button class="cz-gbtn" id="czback" aria-label="رجوع">' + IC.back + '</button>' +
+      '<div class="cz-gav" id="czhav"></div>' +
+      '<button class="cz-gbtn" id="czmenu" aria-label="خيارات">' + IC.more + '</button></div>' +
+      '<div class="cz-gcap"><span class="cz-gchev" aria-hidden="true">' + IC.chev + '</span>' +
+      '<span class="cz-gtxt"><b id="czttl">…</b><span class="cz-sub" id="cztsub"></span></span></div></div>' +
       '<div class="cz-thread" id="czthread"><div class="cz-empty">بنفتح المحادثة…</div></div>' +
       '<form class="cz-form" id="czform"><div class="in"><button type="button" class="at" id="czimg" aria-label="صورة">' + IC.img + '</button>' +
       '<button type="button" class="at" id="czfile" aria-label="ملف">' + IC.file + '</button>' +
@@ -431,6 +435,11 @@
     $('#czback').onclick = function () { location.hash = '#/chat'; };
     $('#czmenu').onclick = sheetThreadMenu;
     wireComposer();
+    var th0 = $('#czthread');
+    if (th0) th0.addEventListener('scroll', function () {
+      var g = $('#czgtop'); if (!g) return;
+      if (th0.scrollTop > 36) g.classList.add('is-min'); else g.classList.remove('is-min');
+    }, { passive: true });
     loadThread(id).then(function () { startPoll(); });
   }
   function loadThread(id) {
