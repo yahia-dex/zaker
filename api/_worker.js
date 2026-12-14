@@ -1862,6 +1862,10 @@ async function chatEnsure(db) {
   CHAT_READY = true;
   await chatRoomBoot(db);
 }
+/* Group/room AI is OFF on purpose: student group text must not leave the platform
+   until the AI policy is signed off. Flip to true to re-enable. */
+var CHAT_ZIKA_GROUP = false;
+function chatWantsZika(t) { return /(^|\s)زيكا(\s|$|[.!؟?،,])/.test(String(t || "")); }
 var CHAT_ROOM = "c-room";
 var CHAT_ROOM_TITLE = "ساحة ذاكر";
 var CHAT_ROOM_OWNER = "test";
@@ -2245,7 +2249,7 @@ async function chatSendPost({ request, env, waitUntil }) {
   await db.prepare("UPDATE chat_threads SET last_at = ?, last_text = ?, last_user = ? WHERE id = ?").bind(now, preview, me.name || "", tid).run();
   await db.prepare("UPDATE chat_members SET last_read = ? WHERE thread_id = ? AND user_id = ?").bind(mid, tid, me.id).run();
   var th = await db.prepare("SELECT kind, title FROM chat_threads WHERE id = ?").bind(tid).first();
-  if (text && th && (th.kind === "group" || th.kind === "room") && chatWantsZika(text)) {
+  if (CHAT_ZIKA_GROUP && text && th && (th.kind === "group" || th.kind === "room") && chatWantsZika(text)) {
     var asker = { id: me.id, name: me.name || "طالب" };
     waitUntil(zikaGroupReply(env, db, tid, asker, text).catch(function () {}));
   }
