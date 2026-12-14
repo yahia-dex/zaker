@@ -107,7 +107,7 @@
 @keyframes czFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 
 /* ---------- thread ---------- */
-.cz-thread{min-height:calc(100vh - 210px);padding:14px var(--gutter,18px) 96px;display:flex;flex-direction:column;gap:10px;
+.cz-thread{min-height:calc(100vh - 210px);padding:14px var(--gutter,18px) 176px;display:flex;flex-direction:column;gap:10px;
   background:
     radial-gradient(90% 40% at 50% -8%, rgba(255,255,255,.55), transparent 70%),
     radial-gradient(rgba(28,27,25,.035) 1px, transparent 1px);
@@ -325,6 +325,7 @@
   transition:width .24s var(--ease,ease),height .24s var(--ease,ease),box-shadow .24s var(--ease,ease)}
 .cz-gav .cz-avt{width:100%;height:100%;border:0;border-radius:50%;font-size:34px}
 .cz-gav .zkav{width:100%!important;height:100%!important;object-fit:contain;border-radius:50%}
+.cz-gav .roomav{object-fit:cover;object-position:50% 46%;transform:scale(1.02)}
 .cz-gcap{position:relative;z-index:2;display:inline-flex;align-items:center;gap:9px;justify-content:center;
   margin-top:calc(var(--gd) * -.27);
   width:min(calc(var(--gd) * 2.3),calc(100% - 128px));max-width:100%;
@@ -371,7 +372,7 @@
   .cz.is-thread .cz-gtop{position:relative;top:auto;flex:none;width:100%;max-width:none;margin:0;padding-inline:0;border-radius:0 0 26px 26px}
   .cz.is-thread .cz-gbar{max-width:none;width:100%}
   .cz.is-thread .cz-thread{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
-    max-width:none;width:100%;margin:0;padding-bottom:22px;
+    max-width:none;width:100%;margin:0;padding-bottom:104px;
     scrollbar-width:none;-ms-overflow-style:none}
   .cz.is-thread .cz-thread::-webkit-scrollbar{width:0;height:0;display:none}
   .cz.is-thread .cz-form{position:static;left:auto;right:auto;bottom:auto;flex:none;width:100%;max-width:none;
@@ -393,3 +394,33 @@
   background-size:auto,15px 15px}
 [data-theme="dark"] .cz-day span,[data-theme="dark"] .cz-sys{background:color-mix(in srgb,var(--card) 80%,transparent);
   border-color:color-mix(in srgb,var(--line) 85%,transparent);color:var(--soft)}
+
+/* ---------- the floating companion: sits above the composer, never over the messages ---------- */
+.cz-fab{position:fixed;z-index:8;display:none;align-items:center;justify-content:center;
+  width:54px;height:54px;padding:0;border:0;border-radius:50%;cursor:pointer;
+  inset-inline-start:14px;bottom:calc(var(--bar,64px) + 16px + env(safe-area-inset-bottom));
+  background:radial-gradient(120% 120% at 30% 20%,#FFFDF7,var(--paper) 62%,color-mix(in srgb,var(--gold) 16%,var(--paper)) 100%);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--gold) 55%,transparent),0 18px 34px -22px rgba(24,22,18,.7),0 2px 8px -6px rgba(24,22,18,.5);
+  animation:czFloat 3.6s ease-in-out infinite alternate;
+  transition:opacity .26s var(--ease,ease),translate .3s var(--ease,ease);
+  -webkit-tap-highlight-color:transparent}
+.cz-fab.on{display:flex}
+.cz-fab img{width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 42%;pointer-events:none}
+.cz-fab:active{transform:scale(.94)}
+/* scrolling tucks the companion away downward; it comes back when the thread settles */
+.cz-fab.tuck{opacity:0;translate:0 calc(100% + 30px);pointer-events:none}
+.cz-fab.in-thread{bottom:calc(var(--bar,64px) + 82px + env(safe-area-inset-bottom))}
+.cz-fab:after{content:"";position:absolute;inset:-6px;border-radius:50%;pointer-events:none;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--gold) 22%,transparent);
+  animation:czHalo 3.6s ease-in-out infinite alternate}
+@keyframes czFloat{from{transform:translateY(0)}to{transform:translateY(-7px)}}
+@keyframes czHalo{from{opacity:.35}to{opacity:.85}}
+@media (min-width:1024px){
+  .cz-fab{width:58px;height:58px;bottom:calc(var(--bar,64px) + 18px);
+    inset-inline-start:max(16px,calc(50% - 380px + 14px))}
+  .cz-fab.in-thread{bottom:84px}
+}
+@media (prefers-reduced-motion:reduce){.cz-fab,.cz-fab:after{animation:none}}
+
+/* the thread's own column: messages render here, so a redraw never wipes anything above it */
+.cz-stream{display:flex;flex-direction:column;gap:10px;flex:0 0 auto}

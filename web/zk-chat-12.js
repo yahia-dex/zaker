@@ -153,13 +153,78 @@
     app.innerHTML = '<div class="cz scr" id="czroot">' + html + '</div>';
     setTimeout(function () { renderLock = 0; }, 60);
     setNav('chat');
+    fabSync();
     return root();
+  }
+
+  /* ---------- the floating companion ---------- */
+  function fabMount() {
+    if (document.getElementById('czfab')) return;
+    var b = document.createElement('button');
+    b.id = 'czfab'; b.className = 'cz-fab'; b.type = 'button';
+    b.setAttribute('aria-label', 'زيكا — افتح المساعد');
+    b.innerHTML = '<img src="/zika/head-256.webp" alt="" width="54" height="54">';
+    b.onclick = function () { location.hash = '#/zika'; };
+    document.body.appendChild(b);
+  }
+  /* keep the companion above the composer, and clear of the last message */
+  function fabFit() {
+    var b = document.getElementById('czfab');
+    if (!b) return;
+    var th = document.getElementById('czthread');
+    if (!th || !b.classList.contains('on')) {
+      b.style.bottom = ''; b.style.left = ''; b.style.right = '';
+      b._bottom = b._right = null;
+      return;
+    }
+    var vw = window.innerWidth || document.documentElement.clientWidth;
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    var form = document.getElementById('czform');
+    var fr = form ? form.getBoundingClientRect() : null;
+    var bh = b.offsetHeight || 54;
+    var above = fr ? Math.max(0, Math.round(vh - fr.top)) : 0;
+    var bottom = above + 12;
+    if (b._bottom !== bottom) { b.style.bottom = bottom + 'px'; b._bottom = bottom; }
+    var tr = th.getBoundingClientRect();
+    var gap = Math.round(vw - tr.right);
+    var outside = vw >= 1024 && gap >= bh + 20;
+    var right = outside ? gap - bh - 14 : 14;
+    if (b._right !== right) { b.style.left = 'auto'; b.style.right = right + 'px'; b._right = right; }
+    /* on phones the circle floats over the thread, so the thread ends above it */
+    var pad = outside ? '' : (bottom + bh + 20) + 'px';
+    if (th.style.paddingBottom !== pad) th.style.paddingBottom = pad;
+  }
+  function fabSync() {
+    var h = decodeURIComponent(location.hash || '');
+    var inChat = h.indexOf('#/chat') === 0;
+    var onZika = h.indexOf('#/zika') === 0;
+    var b = document.getElementById('czfab');
+    if (!inChat) { if (b) { b.classList.remove('on'); b.classList.remove('tuck'); fabFit(); } return; }
+    fabMount();
+    b = document.getElementById('czfab');
+    if (!b) return;
+    b.classList.toggle('on', !onZika);
+    var th = document.getElementById('czthread');
+    b.classList.toggle('in-thread', !!th);
+    if (!th) b.classList.remove('tuck');
+    fabFit();
+    if (!b._wired) {
+      b._wired = 1;
+      var tmr = 0;
+      window.addEventListener('scroll', function () {
+        if (!b.classList.contains('on')) return;
+        b.classList.add('tuck');
+        clearTimeout(tmr);
+        tmr = setTimeout(function () { b.classList.remove('tuck'); }, 620);
+      }, { passive: true, capture: true });
+      window.addEventListener('resize', function () { fabFit(); }, { passive: true });
+    }
   }
 
   /* ---------- routing ---------- */
   function route() {
     var h = decodeURIComponent(location.hash || '');
-    if (h.indexOf('#/chat') !== 0) { stopPoll(); return; }
+    if (h.indexOf('#/chat') !== 0) { stopPoll(); fabSync(); return; }
     var rest = h.replace(/^#\/chat\/?/, '');
     var p = rest.split('/').filter(Boolean);
     if (p[0] === 't' && p[1]) return openThread(p[1]);
@@ -171,8 +236,8 @@
     if (root() || renderLock) return;
     route();
   }
-  window.addEventListener('hashchange', function () { setTimeout(route, 0); });
-  setInterval(ensure, 350);
+  window.addEventListener('hashchange', function () { setTimeout(route, 0); fabSync(); });
+  setInterval(function () { ensure(); fabSync(); }, 350);
 
   /* ---------- list ---------- */
   function openList() {
@@ -426,7 +491,7 @@
       '<div class="cz-gcap"><span class="cz-gchev" aria-hidden="true">' + IC.chev + '</span>' +
       '<span class="cz-gtxt"><b id="czttl">…</b><span class="cz-sub" id="cztsub"></span></span></div></div>' +
       '<button class="cz-gbtn" id="czmenu" aria-label="خيارات">' + IC.more + '</button></div></div>' +
-      '<div class="cz-thread" id="czthread"><div class="cz-empty">بنفتح المحادثة…</div></div>' +
+      '<div class="cz-thread" id="czthread"><div class="cz-stream" id="czstream"><div class="cz-empty">بنفتح المحادثة…</div></div></div>' +
       '<form class="cz-form" id="czform"><div class="in"><button type="button" class="at" id="czimg" aria-label="صورة">' + IC.img + '</button>' +
       '<button type="button" class="at" id="czfile" aria-label="ملف">' + IC.file + '</button>' +
       '<textarea id="czin" rows="1" placeholder="اكتب رسالة…"></textarea>' +
@@ -441,7 +506,7 @@
   function loadThread(id) {
     return getJSON('/api/chat/msgs?thread=' + encodeURIComponent(id)).then(function (d) {
       if (!d || d.error) {
-        var t = $('#czthread');
+        var t = $('#czstream');
         if (t) t.innerHTML = '<div class="cz-empty">المحادثة دي مش متاحة.</div>';
         return;
       }
@@ -454,7 +519,8 @@
     });
   }
   function drawThread(scroll) {
-    var t = $('#czthread'); if (!t) return;
+    var t = $('#czthread'); var stream = $('#czstream');
+    if (!t || !stream) return;
     var ttl = $('#czttl');
     if (ttl) {
       var other = S.members.filter(function (m) { return m.id !== S.me.id; })[0] || {};
@@ -465,12 +531,12 @@
       var hav = document.getElementById('czhav');
       if (hav) {
         if (S.thread && S.thread.kind === 'group') hav.innerHTML = avBox('', 0, S.thread.title, 'grp');
-        if (S.thread && S.thread.kind === 'room') hav.innerHTML = zkAv('idle', 30);
+        if (S.thread && S.thread.kind === 'room') hav.innerHTML = '<img class="zkav roomav" src="/room/room-av-320.webp?v=4" alt="" decoding="async">';
         else { var o2 = other; hav.innerHTML = avBox(o2.h || '', o2.av || 0, o2.h || o2.name || '', ''); }
       }
     }
     if (!S.msgs.length) {
-      t.innerHTML = '<div class="cz-empty"><b>' + esc(S.thread && S.thread.kind === 'group' ? 'المجموعة جاهزة' : 'ابعت أول رسالة') + '</b>' +
+      stream.innerHTML = '<div class="cz-empty"><b>' + esc(S.thread && S.thread.kind === 'group' ? 'المجموعة جاهزة' : 'ابعت أول رسالة') + '</b>' +
         (S.thread && S.thread.kind === 'group' ? 'قولوا إيه اللي عايزين تراجعوه النهاردة، ولو حبيت اكتب «زيكا» في آخر الرسالة وهو يرد عليكم.' : 'اسأل عن درس، ابعت صورة سؤال، أو ابعت ملف.') + '</div>';
       return;
     }
@@ -487,7 +553,7 @@
       if (m.k === 'sys') { html += '<div class="cz-sys">' + esc(m.b) + '</div>'; return; }
       html += bubble(m, me);
     });
-    t.innerHTML = html;
+    stream.innerHTML = html;
     $$('img[data-fade]', t).forEach(function (im) {
       if (im.complete) im.classList.add('in');
       else im.addEventListener('load', function () { im.classList.add('in'); }, { once: true });
