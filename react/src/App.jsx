@@ -12,6 +12,7 @@ import ChatThread from './pages/ChatThread'
 import Notebook from './pages/Notebook'
 import Account from './pages/Account'
 import About from './pages/About'
+import Sharh from './pages/Sharh'
 import { useTheme, useSession } from './lib/store'
 import { Icon } from './components/icons'
 import LiveNav from './components/LiveNav'
@@ -112,6 +113,8 @@ export default function App() {
     location.pathname === '/subjects' ||
     location.pathname === '/tools' ||
     location.pathname === '/me' ||
+    location.pathname === '/about' ||
+    location.pathname.startsWith('/sharh') ||
     location.pathname.startsWith('/s/')
   const full = location.pathname.startsWith('/practice') || location.pathname === '/notebook'
   return (
@@ -139,6 +142,9 @@ export default function App() {
                 <Route path="/tools" element={<Tools />} />
                 <Route path="/me" element={<Account />} />
                 <Route path="/about" element={<About />} />
+                <Route path="/sharh" element={<Sharh />} />
+                <Route path="/sharh/:si" element={<Sharh />} />
+                <Route path="/sharh/:si/:vid" element={<Sharh />} />
                 <Route path="*" element={<Home />} />
               </Routes>
             </Suspense>

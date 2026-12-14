@@ -24,6 +24,10 @@
 .brand .lg.nbd,.nav .nb .lg.nbd{display:none}
 [data-theme="dark"] .brand .lg.nbl,[data-theme="dark"] .nav .nb .lg.nbl{display:none}
 [data-theme="dark"] .brand .lg.nbd,[data-theme="dark"] .nav .nb .lg.nbd{display:flex}
+/* Deliberate fix over the live site: the notebook answer line keeps a hardcoded
+   dark green (#1d4a37) in dark mode, which is unreadable on the dark --okbg.
+   Use the palette's own success colour for dark mode instead. */
+[data-theme="dark"] .nba{color:var(--ok)}
 </style>
 </head>
 <body>
