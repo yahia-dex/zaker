@@ -1,70 +1,148 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { progress } from '../lib/store'
-import { Bar, Empty, Monogram, Skeleton } from '../components/ui'
-import { Icon } from '../components/icons'
+import { subjectIcons } from '../data/subjects'
+import subjectPalette from '../data/palette'
+
+let curriculumCache = null
+let lessonMapCache = null
+
+async function getJson(url) {
+  const r = await fetch(url)
+  if (!r.ok) throw new Error('http_' + r.status)
+  return r.json()
+}
 
 export default function Subject() {
   const { subject = '' } = useParams()
-  const [state, setState] = useState({ loading: true, lessons: [] })
+  const nav = useNavigate()
+  const [chapters, setChapters] = useState([])
+  const [counts, setCounts] = useState({})
+  const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
+
+  const color = (subjectPalette[subject] && subjectPalette[subject].c) || '#b0840f'
+  const icon = subjectIcons[subject]
 
   useEffect(() => {
     let alive = true
-    setState({ loading: true, lessons: [] })
-    api.lessons(subject)
-      .then((d) => { if (alive) setState({ loading: false, lessons: d.lessons || [] }) })
-      .catch(() => { if (alive) setState({ loading: false, lessons: [], error: true }) })
+    setLoading(true)
+    setFailed(false)
+    async function load() {
+      if (!curriculumCache) curriculumCache = await getJson('/curriculum.json')
+      if (!lessonMapCache) lessonMapCache = await getJson('/lessonmap2.json')
+      const chs = curriculumCache[subject] || []
+      const map = lessonMapCache
+      const lessons = await api.lessons(subject)
+      const per = {}
+      for (const l of lessons.lessons || []) {
+        if (l.lesson === 'كل الأسئلة') continue
+        const qs = await api.questions(subject, l.lesson)
+        for (const q of qs.questions || []) {
+          const hit = map[q.id]
+          if (hit && hit.l) per[hit.l] = (per[hit.l] || 0) + 1
+        }
+      }
+      if (!alive) return
+      setChapters(chs)
+      setCounts(per)
+      setLoading(false)
+    }
+    load().catch(() => { if (alive) { setFailed(true); setLoading(false) } })
     return () => { alive = false }
   }, [subject])
 
-  const lessons = state.lessons.filter((l) => l.lesson !== 'كل الأسئلة')
-  const total = lessons.reduce((n, l) => n + l.count, 0)
+  const all = useMemo(() => chapters.flatMap((c) => c.lessons || []), [chapters])
+  const total = all.reduce((n, l) => n + (counts[l.id] || 0), 0)
+  const stats = useMemo(() => {
+    let ok = 0
+    let done = 0
+    for (const l of all) {
+      const p = progress.of(subject, l.t)
+      done += p.done.length
+      ok += p.ok.length
+    }
+    return { ok, done }
+  }, [all, subject])
+
+  function open(l) {
+    nav('/practice?subject=' + encodeURIComponent(subject) + '&lesson=' + encodeURIComponent(l.t))
+  }
 
   return (
-    <div>
-      <Link to="/subjects" className="inline-flex min-h-[40px] items-center gap-1 text-[13.5px] font-semibold text-soft">
-        <Icon name="chevron" className="h-4 w-4 rotate-180" />
-        المواد
-      </Link>
-
-      <div className="mt-1 flex items-center gap-3">
-        <Monogram name={subject} size="lg" />
-        <div className="min-w-0">
-          <h1 className="truncate text-[24px]">{subject}</h1>
-          <p className="num text-[13px] text-soft">{lessons.length} درس · {total} سؤال</p>
+    <div className="scr">
+      <div className="sh" style={{ background: color }}>
+        <span className="gl" dangerouslySetInnerHTML={icon ? { __html: icon } : undefined} />
+        <button className="bk" aria-label="رجوع" onClick={() => nav('/subjects')}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>
+        </button>
+        <h1>{subject}</h1>
+        <p>{total} سؤال في {all.length} درس · حليت صح {stats.ok}</p>
+        <div className="mix">
+          <i style={{ width: '0%', background: '#fff' }} />
+          <i style={{ width: '0%', background: '#3f8f87' }} />
+          <i style={{ width: '0%', background: '#9fc3b6' }} />
+          <i style={{ width: '0%', background: '#e3d5ad' }} />
+        </div>
+        <div className="legend">
+          <span><s style={{ background: '#fff' }} />مُتقن 0</span>
+          <span><s style={{ background: '#3f8f87' }} />متمكّن 0</span>
+          <span><s style={{ background: '#9fc3b6' }} />فاهم 0</span>
+          <span><s style={{ background: '#e3d5ad' }} />بدأت 0</span>
         </div>
       </div>
 
-      <div className="mt-5 space-y-2.5">
-        {state.loading && <Skeleton rows={4} />}
-        {state.error && <Empty title="مش قادر أجيب الدروس" note="جرّب تحديث الصفحة." />}
-        {!state.loading && !state.error && lessons.length === 0 && <Empty title="مفيش دروس للمادة دي" />}
-        {lessons.map((l, i) => {
-          const p = progress.of(subject, l.lesson)
+      <div id="path">
+        {loading && <div className="trail"><div className="chap"><span className="n">...</span><b>بيتحمّل</b></div></div>}
+        {failed && <div className="trail"><div className="chap"><span className="n">!</span><b>مش قادر أجيب الدروس</b></div></div>}
+        {chapters.map((ch, ci) => {
+          const lessons = ch.lessons || []
+          const step = 92
+          const d = lessons
+            .map((_, i) => {
+              const x1 = i % 2 === 0 ? 318 : 292
+              const x2 = i % 2 === 0 ? 292 : 318
+              const y1 = i * step + 48
+              return 'C' + x1 + ' ' + (y1 + 44) + ' ' + x2 + ' ' + (y1 + 44) + ' ' + x2 + ' ' + (y1 + 92)
+            })
+            .join(' ')
           return (
-            <motion.div
-              key={l.lesson}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: Math.min(i * 0.03, 0.24), duration: 0.28 }}
-            >
-              <Link
-                to={'/practice?subject=' + encodeURIComponent(subject) + '&lesson=' + encodeURIComponent(l.lesson)}
-                className="block rounded-xl2 border border-line bg-card p-4 shadow-soft active:scale-[.99] transition-transform"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="min-w-0 flex-1 truncate text-[15.5px] font-bold">{l.lesson}</span>
-                  <span className="num shrink-0 text-[12.5px] text-soft">{l.count} سؤال</span>
-                </div>
-                <Bar value={p.done.length} max={l.count} className="mt-2.5" />
-                <div className="num mt-1.5 flex items-center justify-between text-[11.5px] text-soft">
-                  <span>{p.done.length} محلول</span>
-                  {p.ok.length > 0 && <span className="text-ok">{p.ok.length} صح</span>}
-                </div>
-              </Link>
-            </motion.div>
+            <div key={ch.t + ci}>
+              <div className="chap"><span className="n">الباب {ci + 1}</span><b>{ch.t}</b></div>
+              <div className="trail">
+                {lessons.length > 1 && (
+                  <svg className="riv" viewBox="0 0 390 1000" preserveAspectRatio="none">
+                    <path d={'M318 48 ' + d} fill="none" stroke="#cfc4ac" strokeWidth="5" strokeDasharray="2 11" strokeLinecap="round" />
+                  </svg>
+                )}
+                {lessons.map((l, i) => {
+                  const p = progress.of(subject, l.t)
+                  const n = counts[l.id] || 0
+                  const lv = p.done.length === 0 ? 0 : p.ok.length >= p.done.length ? 4 : p.ok.length > 0 ? 3 : 2
+                  return (
+                    <button
+                      key={l.id}
+                      className={'nd' + (i === 0 && ci === 0 ? ' next' : '') + (p.done.length > 0 ? ' done' : '')}
+                      style={{ '--sc': color, '--p': n ? Math.round((p.done.length / n) * 100) : 0 }}
+                      onClick={() => open(l)}
+                    >
+                      <span className="c" style={{ '--off': (i % 3) * 26 }}>
+                        <span className="rg" />
+                        <span className="in num">{i + 1}</span>
+                      </span>
+                      <span className="tx">
+                        <b>{l.t}</b>
+                        {n > 0 && <small className="num">{n} سؤال</small>}
+                        <span className="lvl">
+                          <i className={lv > 0 ? 'f' : ''} /><i className={lv > 1 ? 'f' : ''} /><i className={lv > 2 ? 'f' : ''} /><i className={lv > 3 ? 'f' : ''} />
+                        </span>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
           )
         })}
       </div>
