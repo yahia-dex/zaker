@@ -882,5 +882,8 @@ body.gate-full{padding-inline-start:0}
 :root[data-theme="dark"] .toast.ok{background:#123F36;color:#EAF6F1;border-color:#1E6B58}
 :root[data-theme="dark"] .toast.err{background:#4A1A15;color:#FBE9E6;border-color:#7A2C24}
 
-/* QA: on wide screens there is no tab bar, so the 90px toast offset lands on the page's primary button. */
-@media (min-width:760px){.toast{bottom:32px}}
+/* QA: on wide screens there is no tab bar and the page's primary button sits at the bottom edge,
+   so a bottom-anchored toast lands on it. Put the toast at the top there instead, and let taps
+   pass through it everywhere. */
+.toast{pointer-events:none}
+@media (min-width:760px){.toast{bottom:110px}}
