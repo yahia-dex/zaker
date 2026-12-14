@@ -316,7 +316,9 @@ async function onRequestPost2({ request, env }) {
   if (!safeEqual(parseHash(h.hash).b64, ph.b64)) {
     await rlHit(db, "lem:" + email);
     await rlHit(db, "lip:" + ip);
-    return json({ error: "bad_login", message: "الباسورد غلط، جرّب تاني" }, { status: 401 });
+    /* the same answer as an unknown email: a different one told anyone which
+       passwords were wrong on a real account, i.e. which emails exist. */
+    return json({ error: "bad_login", message: "\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u0623\u0648 \u0627\u0644\u0628\u0627\u0633\u0648\u0631\u062F \u063A\u0644\u0637" }, { status: 401 });
   }
   await rlClear(db, "lem:" + email);
   if (storedIter < ITER) {
