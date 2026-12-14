@@ -3244,6 +3244,7 @@ async function admEnsure(db) {
   if (ADM_READY) return;
   await chatEnsure(db);
   await db.batch(ADM_DDL.map(function (s) { return db.prepare(s); }));
+  await plansEnsure(db);
   ADM_READY = true;
   try { await db.prepare("DELETE FROM adm_users WHERE user_id NOT IN (SELECT id FROM users)").run(); } catch (e) {}
   var cols = [["resolved_by", "TEXT DEFAULT ''"], ["resolved_at", "INTEGER DEFAULT 0"], ["decision", "TEXT DEFAULT ''"]];
@@ -3872,6 +3873,10 @@ async function admUserAction(db, me, b) {
       db.prepare("DELETE FROM progress WHERE user_id = ?").bind(id),
       db.prepare("DELETE FROM guest_merges WHERE user_id = ?").bind(id),
       db.prepare("DELETE FROM creds WHERE user_id = ?").bind(id),
+      db.prepare("DELETE FROM plans WHERE user_id = ?").bind(id),
+      db.prepare("DELETE FROM plan_reqs WHERE user_id = ?").bind(id),
+      db.prepare("DELETE FROM adm_users WHERE user_id = ?").bind(id),
+      db.prepare("DELETE FROM adm_verify WHERE user_id = ?").bind(id),
       db.prepare("DELETE FROM users WHERE id = ?").bind(id)
     ]);
     try {

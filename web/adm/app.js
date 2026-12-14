@@ -384,7 +384,7 @@
   /* ---------- الاشتراكات (14 ديسمبر 2026) ----------
      الطالب بيحوّل على إنستاباي أو فودافون كاش وبيبعت رقم العملية،
      والأدمن بيأكد التحويل من هنا فالحساب يبقى Plus. */
-  var PK = { m: "شهري", q: "3 شهور" };
+  var PK = { m: "شهر واحد", q: "3 شهور" };
   var PM = { instapay: "إنستاباي", vodafone: "فودافون كاش" };
   function renderPlans(v) {
     loading(v);
@@ -400,7 +400,7 @@
           '<span class="when">' + ago(r.created_at) + "</span></div>" +
           '<div class="bd pad">' +
           '<dl class="kv">' +
-          "<dt>الخطة</dt><dd>" + (PK[r.plan] || r.plan) + " · " + num(r.months) + " شهر</dd>" +
+          "<dt>الخطة</dt><dd>" + (PK[r.plan] || r.plan) + " · " + num(r.amount) + " جنيه</dd>" +
           "<dt>الطريقة</dt><dd>" + (PM[r.method] || r.method || "—") + "</dd>" +
           "<dt>رقم العملية</dt><dd><bdi dir=\"ltr\">" + esc(r.ref || "—") + "</bdi></dd>" +
           (r.sender ? "<dt>حوّل من</dt><dd><bdi dir=\"ltr\">" + esc(r.sender) + "</bdi></dd>" : "") +

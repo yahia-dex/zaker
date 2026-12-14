@@ -1938,7 +1938,8 @@
         { t: 'خطة كاملة تلقائي', d: 'موادك ومواعيد امتحاناتك ووقتك', i: 'cal', h: '#/auto', c: '#3f8f87' },
         { t: 'جدولي بالصوت', d: 'اتكلم وهو يرتب الجدول', i: 'mic', h: '#/voice', c: '#a25b3a' },
         { t: 'مدرّبي', d: 'مساعد بيفهم خطتك ويرتبها معاك', i: 'coach', h: '#/coach', c: '#6b5b8a' },
-        { t: 'قبل وبعد', d: 'مستواك أول ما بدأت ومستواك دلوقتي', i: 'grow', h: '#/growth', c: '#2b7a58' }
+        { t: 'قبل وبعد', d: 'مستواك أول ما بدأت ومستواك دلوقتي', i: 'grow', h: '#/growth', c: '#2b7a58' },
+        { t: 'خطط ذاكر', d: 'المجاني كامل، وPlus للمساعد والتحليل', i: 'chart', h: '#/plans', c: '#c8962a' }
       ] }
     ];
     var h = topbar() + '<div class="hello"><h1>الأدوات</h1><small>تركيز وتدريب ومراجعة وخطة، كل أداة في مكانها</small></div>';
@@ -3166,7 +3167,7 @@
   function plMoney() { return PL.term === 'q' ? 129 : 49; }
   function plList(arr) { return '<ul class="pl-list">' + arr.map(function (t) { return '<li>' + plTick() + '<span>' + esc(t) + '</span></li>'; }).join('') + '</ul>'; }
   function plCardFree() {
-    var me = PL.d && PL.d.plan === 'free';
+    var me = PL.d && PL.d.signed && PL.d.plan === 'free';
     return '<div class="pl-card"><div class="pl-top"><span class="pl-lab">المجاني</span>' + (me ? '<span class="pl-tag on">خطتك دلوقتي</span>' : '') + '</div>' +
       '<div class="pl-amt"><b>0</b><span>جنيه</span></div><div class="pl-hint">مجاني للأبد، من غير كارت ومن غير حد أقصى للأسئلة.</div>' +
       '<p class="pl-sub">كل الأسئلة والدروس مفتوحة. مفيش سؤال بيتقفل على حد.</p>' +
@@ -3182,20 +3183,18 @@
       plList(PL_PLUS) + '</div>';
   }
   function plStateBox() {
-    var d = PL.d || {};
+    var d = PL.d || {}, r = d.req, h = '';
     if (d.plan === 'plus' && d.until) {
-      return '<div class="pl-state ok"><b>خطتك Plus</b><p>مفعّلة لحد ' + plDay(d.until) + '. كل حاجة في الصفحة دي مفتوحة لك.</p>' +
-        '<button class="pl-b" id="plmore" type="button">مدّد الاشتراك</button></div>';
+      h += '<div class="pl-state ok"><b>خطتك Plus</b><p>مفعّلة لحد ' + plDay(d.until) + '. كل حاجة في الصفحة دي مفتوحة لك.</p>' +
+        (r && r.state === 'pending' ? '' : '<button class="pl-b" id="plmore" type="button">مدّد الاشتراك</button>') + '</div>';
     }
-    var r = d.req;
     if (r && r.state === 'pending') {
-      return '<div class="pl-state wait"><b>طلبك وصل</b><p>سجّلنا تحويل ' + r.amount + ' جنيه على ' + (r.method === 'instapay' ? 'إنستاباي' : 'فودافون كاش') + ' برقم ' + esc(r.ref) + '. بنتأكد منه وبنفعّل حسابك، عادة في نفس اليوم.</p>' +
+      h += '<div class="pl-state wait"><b>طلبك وصل</b><p>سجّلنا تحويل ' + r.amount + ' جنيه على ' + (r.method === 'instapay' ? 'إنستاباي' : 'فودافون كاش') + ' برقم ' + esc(r.ref) + '. بنتأكد منه وبنفعّل حسابك، عادة في نفس اليوم.</p>' +
         '<p class="pl-mini">لو استنيت أكتر من يوم، ابعتلنا في الشات.</p></div>';
+    } else if (r && r.state === 'rejected') {
+      h += '<div class="pl-state no"><b>الطلب اللي فات اترفض</b><p>' + esc(r.reason || 'مش قادرين نتأكد من التحويل.') + '</p><p class="pl-mini">تقدر تبعت رقم عملية تاني من تحت.</p></div>';
     }
-    if (r && r.state === 'rejected') {
-      return '<div class="pl-state no"><b>الطلب اللي فات اترفض</b><p>' + esc(r.reason || 'مش قادرين نتأكد من التحويل.') + '</p><p class="pl-mini">تقدر تبعت رقم عملية تاني من تحت.</p></div>';
-    }
-    return '';
+    return h;
   }
   function plRailBox() {
     var insta = PL.rail === 'instapay';
@@ -3216,7 +3215,7 @@
   }
   function plForm() {
     var err = PL.err ? '<div class="pl-err" role="alert">' + esc(PL.err) + '</div>' : '';
-    return '<div class="pl-form"><h3>أنا دفعت</h3>' +
+    return '<div class="pl-form"><h3>بيانات التحويل</h3>' +
       '<label for="plref">رقم العملية أو المرجع</label><input id="plref" dir="ltr" autocomplete="off" placeholder="مثال: 66321849" maxlength="60">' +
       '<label for="plsender">الرقم اللي حوّلت منه (اختياري)</label><input id="plsender" dir="ltr" autocomplete="off" inputmode="tel" maxlength="20">' +
       '<label for="plnote">ملاحظة (اختياري)</label><input id="plnote" maxlength="200" placeholder="اسم تاني حوّلت بيه، أو وقت التحويل">' +
@@ -3239,7 +3238,7 @@
     h += plCardFree();
     h += plCardPlus();
     h += plStateBox();
-    if (d.signed && (PL.open || (d.req && d.req.state === 'rejected'))) {
+    if (d.signed && !(d.req && d.req.state === 'pending') && (PL.open || (d.req && d.req.state === 'rejected'))) {
       h += '<div class="pl-pay"><h3>الدفع</h3><p class="pl-sub">الدفع بإنستاباي أو فودافون كاش، وبعد ما نتأكد من التحويل بنفعّل حسابك.</p>' +
         '<div class="pl-rails" role="group" aria-label="طريقة الدفع">' +
         '<button type="button" data-rail="instapay" class="' + (PL.rail === 'instapay' ? 'on' : '') + '" aria-pressed="' + (PL.rail === 'instapay') + '">إنستاباي</button>' +
@@ -3248,9 +3247,11 @@
     } else if (d.signed && d.plan === 'free' && !(d.req && d.req.state === 'pending')) {
       h += '<button class="pl-cta" id="plopen" type="button">فعّل Plus بـ ' + plMoney() + ' جنيه</button>';
     }
+    if (!d.signed) h += '<button class="pl-cta" id="placc2" type="button">افتح حسابك وابدأ Plus</button>';
     box.innerHTML = h;
-    var acc = document.getElementById('placc');
+    var acc = document.getElementById('placc'), acc2 = document.getElementById('placc2');
     if (acc) acc.onclick = function () { go('#/account'); };
+    if (acc2) acc2.onclick = function () { go('#/account'); };
     $$('[data-term]').forEach(function (b) {
       b.onclick = function () { PL.term = b.dataset.term; plPaint(); };
     });
