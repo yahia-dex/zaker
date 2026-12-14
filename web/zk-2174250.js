@@ -57,7 +57,7 @@
     });
   }
   function optHtml(raw) {
-    var src = String(raw == null ? '' : raw);
+    var src = String(raw == null ? '' : raw).replace(/[\u2066-\u2069\u200e\u200f\u061c]/g, '');
     if (src.indexOf('$') >= 0) {
       return src.split(/(\$[^$]{1,160}\$)/).map(function (seg, i) {
         if (i % 2) return '<span class="miso" dir="ltr">' + esc(seg) + '</span>';
