@@ -105,10 +105,11 @@ function BottomBar() {
 export default function App() {
   const location = useLocation()
   useEffect(() => { window.scrollTo({ top: 0 }) }, [location.pathname])
+  const bare = location.pathname === '/'
   return (
-    <div className="min-h-screen">
-      <Header />
-      <main className="mx-auto max-w-[560px] px-4 pb-28 pt-4">
+    <div id="app" className="min-h-screen">
+      {!bare && <Header />}
+      <main className={bare ? '' : 'mx-auto max-w-[560px] px-4 pb-28 pt-4'}>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={location.pathname + location.search}

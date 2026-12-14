@@ -42,6 +42,12 @@ for (const dir of ["figures", "logo", "fonts", "katex"]) {
   await cp(from, path.join(dist, dir), { recursive: true });
 }
 
+// The live site's own stylesheets, linked from index.html, so the copy looks identical.
+const { readdir } = await import('node:fs/promises');
+for (const f of await readdir(path.join(root, "web"))) {
+  if (f.endsWith(".css")) await cp(path.join(root, "web", f), path.join(dist, f));
+}
+
 // Pages advanced mode: one worker at the root serves /api and falls back to the app.
 await cp(path.join(root, "api", "_worker.js"), path.join(dist, "_worker.js"));
 

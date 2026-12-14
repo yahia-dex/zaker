@@ -1,112 +1,176 @@
-import { Link } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { useSubjects, useSession, progress } from '../lib/store'
-import { SubjectCard, SectionHead, Bar, Skeleton } from '../components/ui'
-import { Icon } from '../components/icons'
+import { Link, useNavigate } from 'react-router-dom'
+import { useSubjects, useSession, progress, useTheme } from '../lib/store'
+
+const WD = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت']
+const MO = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
+
+function Flame() {
+  return (
+    <svg viewBox="0 0 24 24">
+      <path d="M12 2.5c.6 3.2 4.5 5.2 4.5 10.2A4.5 4.5 0 0 1 12 17.2a4.5 4.5 0 0 1-4.5-4.5c0-1.8.8-2.9 1.7-3.9.2 1.3.9 2 1.6 2.3C10.2 8.2 10.4 5 12 2.5z" fill="#d2452f" />
+    </svg>
+  )
+}
 
 export default function Home() {
-  const { list, loading } = useSubjects()
+  const { list } = useSubjects()
   const [session] = useSession()
-  const user = session.user
+  const [theme, setTheme] = useTheme()
+  const nav = useNavigate()
   const last = progress.last()
-  const solved = progress.totalDone()
+  const now = new Date()
   const streak = (session.stats && session.stats.streak) || 0
-  const first = (user && (user.name || user.email || '').split(' ')[0]) || ''
-  const top = list.slice(0, 6)
+  const answered = (session.stats && session.stats.answered) || 0
+  const accuracy = (session.stats && session.stats.accuracy) || 0
+  const hour = now.getHours()
+  const greet = hour < 12 ? 'صباح الخير' : hour < 17 ? 'مساء الخير' : 'مساء النور'
+
+  const subs = list.slice(0, 6)
+  const pct = last ? Math.round(((last.done || []).length / Math.max(1, (last.done || []).length + 9)) * 100) : 0
 
   return (
-    <div>
-      <div className="mb-1 pt-1">
-        <p className="text-[13.5px] text-soft">{first ? 'أهلًا يا ' + first : 'أهلًا بيك'}</p>
-        <h1 className="mt-0.5 text-[26px]">مذاكرة النهاردة</h1>
+    <div className="scr still">
+      <div className="top">
+        <button className="mnb" aria-label="القائمة" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <path d="M4 7h16" /><path d="M4 12h16" /><path d="M4 17h16" />
+          </svg>
+        </button>
+        <div className="brand">
+          <span className="lg nbl">
+            <img className="wm" src="/logo/brand-wordmark-light.svg" alt="ذاكر" />
+            <img className="em" src="/logo/brand-emblem-light.svg" alt="" />
+          </span>
+          <span className="lg nbd">
+            <img className="wm" src="/logo/brand-wordmark-dark.svg" alt="ذاكر" />
+            <img className="em" src="/logo/brand-emblem-dark.svg" alt="" />
+          </span>
+        </div>
+        <div className="topr">
+          <button className="thb" aria-label={theme === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />
+            </svg>
+          </button>
+          <div className="chip num" title="أيام متتالية" role="img" aria-label={'أيام متتالية: ' + streak}>
+            <Flame />
+            {streak}
+          </div>
+          <button className="ava guest" aria-label="حسابك" onClick={() => nav('/me')}>
+            {session.user ? (session.user.name || 'حسابي').split(' ')[0] : 'ضيف'}
+          </button>
+        </div>
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.32, ease: [0.22, 0.9, 0.24, 1] }}
-        className="relative mt-3 overflow-hidden rounded-[26px] bg-nile p-5 text-white"
-        style={{ boxShadow: '0 14px 30px -14px rgba(14,74,90,.7)' }}
-      >
-        <div
-          className="pointer-events-none absolute inset-0 opacity-[.13]"
-          style={{ backgroundImage: 'repeating-linear-gradient(0deg,transparent 0 31px,#fff 31px 32px)' }}
-        />
-        {last ? (
-          <div className="relative">
-            <p className="text-[12.5px] text-white/75">كمّل من حيث ما وقفت</p>
-            <h2 className="mt-1 text-[22px]">{last.lesson}</h2>
-            <p className="text-[13.5px] text-white/80">{last.subject}</p>
-            <div className="mt-4 flex items-center justify-between gap-4">
-              <Link
-                to={'/practice?subject=' + encodeURIComponent(last.subject) + '&lesson=' + encodeURIComponent(last.lesson)}
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-gold px-5 font-bold text-[#201a08] active:translate-y-[1px]"
-              >
-                <Icon name="play" className="h-5 w-5" />
-                كمّل
-              </Link>
-              <span className="num text-[12.5px] text-white/75">{last.done.length} سؤال محلول</span>
-            </div>
-          </div>
-        ) : (
-          <div className="relative">
-            <p className="text-[12.5px] text-white/75">أسئلة امتحانات حقيقية من 2014 لـ 2026</p>
-            <h2 className="mt-1 text-[22px]">اختار مادتك وابدأ</h2>
-            <p className="mt-1 text-[13.5px] text-white/80">سؤال ورا سؤال، وإجابة وشرح بعد كل محاولة.</p>
-            <Link
-              to="/subjects"
-              className="mt-4 inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-gold px-5 font-bold text-[#201a08] active:translate-y-[1px]"
-            >
-              <Icon name="books" className="h-5 w-5" />
-              المواد
-            </Link>
-          </div>
-        )}
-      </motion.div>
+      <div className="hello">
+        <small>{WD[now.getDay()] + ' ' + now.getDate() + ' ' + MO[now.getMonth()]}</small>
+        <h1>{greet}</h1>
+      </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-2">
-        {[
-          { k: 'محلولة', v: solved, icon: 'check' },
-          { k: 'مواد', v: list.length, icon: 'books' },
-          { k: 'سلسلة', v: streak, icon: 'flame' }
-        ].map((s, i) => (
-          <motion.div
-            key={s.k}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.06 + i * 0.05, duration: 0.3 }}
-            className="rounded-2xl border border-line bg-card p-3 shadow-soft"
+      <div className="bhero">
+        <div className="bcol">
+          <section className="bresume">
+            <div className="bring">
+              <svg width="56" height="56" aria-hidden="true">
+                <circle cx="28" cy="28" r="24" fill="none" stroke="#e9e6dc" strokeWidth="6" />
+                <circle
+                  cx="28" cy="28" r="24" fill="none" stroke="#0e7c74" strokeWidth="6" strokeLinecap="round"
+                  strokeDasharray="150.8" strokeDashoffset={150.8 - (150.8 * pct) / 100}
+                />
+              </svg>
+              <span className="num">{pct}٪</span>
+            </div>
+            <div className="btxt">
+              <div className="bk">متابعة من حيث وقفت</div>
+              <h2>{last ? last.lesson : 'اختار مادة وابدأ'}</h2>
+              <div className="bs num">
+                {last ? last.subject + ' · فاضل ' + Math.max(0, 10 - (last.done || []).length) + ' على هدف النهاردة' : 'مفيش درس بدأته لسه'}
+              </div>
+            </div>
+          </section>
+          <button
+            className="btn gold bcta"
+            onClick={() => nav(last
+              ? '/practice?subject=' + encodeURIComponent(last.subject) + '&lesson=' + encodeURIComponent(last.lesson)
+              : '/subjects')}
           >
-            <span className="flex items-center gap-1.5 text-soft">
-              <Icon name={s.icon} className="h-4 w-4" />
-              <span className="text-[12px] font-semibold">{s.k}</span>
+            {last ? 'كمّل الدرس' : 'ابدأ'}
+          </button>
+        </div>
+        <div className="bstat3">
+          <div><b className="num">{answered}</b><small>سؤال النهاردة</small></div>
+          <div><b className="num">{accuracy}٪</b><small>نسبة الصح</small></div>
+          <div><b className="num">{streak}</b><small>يوم متتالي</small></div>
+        </div>
+      </div>
+
+      <button className="tracklink" onClick={() => nav('/subjects')}>
+        <span className="tl-i">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3.5" y="4" width="5" height="16" rx="1" />
+            <rect x="10" y="4" width="5" height="16" rx="1" />
+            <path d="M16.5 6.5l4 1-3.4 12.6-4-1" />
+          </svg>
+        </span>
+        <span className="tl-t">
+          <b>اختار شعبتك</b>
+          <small>عشان نعرض لك موادك الأساسية بس</small>
+        </span>
+        <span className="tl-c">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 5l7 7-7 7" />
+          </svg>
+        </span>
+      </button>
+
+      <div className="sec">
+        <h3>الأدوات</h3>
+        <Link to="/tools">الكل</Link>
+      </div>
+      <div className="trow">
+        {[
+          { t: 'تركيز', to: '/quick' },
+          { t: 'الغلطات', to: '/notebook' },
+          { t: 'امتحان', to: '/quick' },
+          { t: 'خطتي', to: '/tools' }
+        ].map((x) => (
+          <button key={x.t} className="tbtn" onClick={() => nav(x.to)}>
+            <span style={{ color: '#0e7c74' }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+                <circle cx="12" cy="12" r="8.2" />
+                <circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none" />
+              </svg>
             </span>
-            <span className="num mt-1 block text-[20px] font-bold">{s.v}</span>
-          </motion.div>
+            {x.t}
+          </button>
         ))}
       </div>
 
-      <SectionHead title="المواد" action={<Link to="/subjects" className="text-[13.5px] font-semibold text-nile">كل المواد</Link>} />
-      {loading ? <Skeleton rows={3} /> : (
-        <div className="grid grid-cols-1 gap-2.5">
-          {top.map((s, i) => (
-            <SubjectCard key={s.subject} subject={s.subject} count={s.n} index={i} to={'/s/' + encodeURIComponent(s.subject)} />
-          ))}
-        </div>
-      )}
-
-      {solved > 0 && (
-        <div className="mt-6 rounded-xl2 border border-line bg-card p-4 shadow-soft">
-          <div className="flex items-baseline justify-between">
-            <p className="text-[14px] font-bold">تقدّمك</p>
-            <span className="num text-[12.5px] text-soft">{solved} سؤال</span>
-          </div>
-          <Bar value={solved} max={Math.max(solved, 50)} className="mt-2" tone="gold" />
-          <p className="mt-2 text-[12.5px] text-soft">كل سؤال بتحله بيتسجل على الجهاز ده. سجّل دخول عشان يتحفظ على حسابك.</p>
-        </div>
-      )}
-
-      <p className="mt-8 text-center text-[12px] text-soft">© يحيى رضا</p>
+      <div className="sec">
+        <h3>موادك</h3>
+        <Link to="/subjects">كل المواد</Link>
+      </div>
+      <div className="bsub">
+        {subs.map((s) => {
+          const done = Object.entries(progress.all())
+            .filter(([k]) => k.startsWith(s.subject + '|'))
+            .reduce((n, [, v]) => n + (v.done || []).length, 0)
+          const pc = s.n ? Math.round((done / s.n) * 100) : 0
+          return (
+            <button key={s.subject} className="bsub-i" onClick={() => nav('/s/' + encodeURIComponent(s.subject))}>
+              <span className="bsub-h">
+                <b>{s.subject}</b>
+                <span className="bsub-pc num">{pc}٪</span>
+              </span>
+              <span className="bsub-ct">
+                <span className="cnt num">{s.n} سؤال</span>
+                {done > 0 && <span className="dn num"> · حليت {done}</span>}
+              </span>
+              <span className="pb"><i style={{ width: pc + '%' }} /></span>
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }
