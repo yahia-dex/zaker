@@ -153,78 +153,13 @@
     app.innerHTML = '<div class="cz scr" id="czroot">' + html + '</div>';
     setTimeout(function () { renderLock = 0; }, 60);
     setNav('chat');
-    fabSync();
     return root();
-  }
-
-  /* ---------- the floating companion ---------- */
-  function fabMount() {
-    if (document.getElementById('czfab')) return;
-    var b = document.createElement('button');
-    b.id = 'czfab'; b.className = 'cz-fab'; b.type = 'button';
-    b.setAttribute('aria-label', 'زيكا — افتح المساعد');
-    b.innerHTML = '<img src="/zika/head-256.webp" alt="" width="54" height="54">';
-    b.onclick = function () { location.hash = '#/zika'; };
-    document.body.appendChild(b);
-  }
-  /* keep the companion above the composer, and clear of the last message */
-  function fabFit() {
-    var b = document.getElementById('czfab');
-    if (!b) return;
-    var th = document.getElementById('czthread');
-    if (!th || !b.classList.contains('on')) {
-      b.style.bottom = ''; b.style.left = ''; b.style.right = '';
-      b._bottom = b._right = null;
-      return;
-    }
-    var vw = window.innerWidth || document.documentElement.clientWidth;
-    var vh = window.innerHeight || document.documentElement.clientHeight;
-    var form = document.getElementById('czform');
-    var fr = form ? form.getBoundingClientRect() : null;
-    var bh = b.offsetHeight || 54;
-    var above = fr ? Math.max(0, Math.round(vh - fr.top)) : 0;
-    var bottom = above + 12;
-    if (b._bottom !== bottom) { b.style.bottom = bottom + 'px'; b._bottom = bottom; }
-    var tr = th.getBoundingClientRect();
-    var gap = Math.round(vw - tr.right);
-    var outside = vw >= 1024 && gap >= bh + 20;
-    var right = outside ? gap - bh - 14 : 14;
-    if (b._right !== right) { b.style.left = 'auto'; b.style.right = right + 'px'; b._right = right; }
-    /* on phones the circle floats over the thread, so the thread ends above it */
-    var pad = outside ? '' : (bottom + bh + 20) + 'px';
-    if (th.style.paddingBottom !== pad) th.style.paddingBottom = pad;
-  }
-  function fabSync() {
-    var h = decodeURIComponent(location.hash || '');
-    var inChat = h.indexOf('#/chat') === 0;
-    var onZika = h.indexOf('#/zika') === 0;
-    var b = document.getElementById('czfab');
-    if (!inChat) { if (b) { b.classList.remove('on'); b.classList.remove('tuck'); fabFit(); } return; }
-    fabMount();
-    b = document.getElementById('czfab');
-    if (!b) return;
-    b.classList.toggle('on', !onZika);
-    var th = document.getElementById('czthread');
-    b.classList.toggle('in-thread', !!th);
-    if (!th) b.classList.remove('tuck');
-    fabFit();
-    if (!b._wired) {
-      b._wired = 1;
-      var tmr = 0;
-      window.addEventListener('scroll', function () {
-        if (!b.classList.contains('on')) return;
-        b.classList.add('tuck');
-        clearTimeout(tmr);
-        tmr = setTimeout(function () { b.classList.remove('tuck'); }, 620);
-      }, { passive: true, capture: true });
-      window.addEventListener('resize', function () { fabFit(); }, { passive: true });
-    }
   }
 
   /* ---------- routing ---------- */
   function route() {
     var h = decodeURIComponent(location.hash || '');
-    if (h.indexOf('#/chat') !== 0) { stopPoll(); fabSync(); return; }
+    if (h.indexOf('#/chat') !== 0) { stopPoll(); return; }
     var rest = h.replace(/^#\/chat\/?/, '');
     var p = rest.split('/').filter(Boolean);
     if (p[0] === 't' && p[1]) return openThread(p[1]);
@@ -236,8 +171,8 @@
     if (root() || renderLock) return;
     route();
   }
-  window.addEventListener('hashchange', function () { setTimeout(route, 0); fabSync(); });
-  setInterval(function () { ensure(); fabSync(); }, 350);
+  window.addEventListener('hashchange', function () { setTimeout(route, 0); });
+  setInterval(function () { ensure(); }, 350);
 
   /* ---------- list ---------- */
   function openList() {
@@ -419,12 +354,14 @@
     }).join('') + '</div>';
     if (t.kind === 'group' && isAdmin) html += '<button class="go" id="addm">أضف أعضاء</button>';
     if (t.kind === 'dm' && other.id) html += '<button class="go danger" id="blk" style="background:var(--card);color:var(--pen);border:1px solid var(--line)">احظر ' + esc(other.name || 'الطالب') + '</button>';
+    if (t.kind === 'room' && S.me && S.me.mod) html += '<button class="go" id="czglog" style="background:var(--card);color:var(--nile);border:1px solid color-mix(in srgb,var(--nile) 22%,var(--line))">سجل حرس الساحة</button>';
     if (t.kind === 'room' && S.me && S.me.mod) html += '<div class="cz-modh">إشراف الساحة</div><div class="cz-mlist cz-modl">' + (S.msgs || []).slice(-12).reverse().map(function (m) {
       return '<div class="r"><b>' + esc((m.n || 'طالب') + ': ' + String(m.b || (m.f ? 'ملف' : '')).slice(0, 26)) + '</b><button class="cz-mdel" data-mid="' + m.id + '">امسح</button></div>';
     }).join('') + '</div>';
     if (t.kind !== 'room') html += '<button class="go danger" id="leave" style="background:var(--card);color:var(--pen);border:1px solid var(--line)">' + (t.kind === 'group' ? 'اسيب المجموعة' : 'امسح المحادثة من عندي') + '</button>';
     html += '<button class="cancel">إغلاق</button>';
     sheet(html, function (w, close) {
+      if ($('#czglog', w)) $('#czglog', w).onclick = function () { close(); sheetGuard(); };
       if ($('#addm', w)) $('#addm', w).onclick = function () {
         close();
         sheet('<h2>أضف أعضاء</h2><div class="sub">أسماء المستخدمين اللي عايز تضيفهم.</div><textarea id="mb" rows="2" placeholder="adam_x"></textarea><div class="err" id="er"></div><button class="go" id="ok">ضيف</button><button class="cancel">إلغاء</button>', function (w2, c2) {
@@ -551,6 +488,7 @@
       var d = dayOf(m.at);
       if (d !== lastDay) { html += '<div class="cz-day"><span>' + esc(d) + '</span></div>'; lastDay = d; }
       if (m.k === 'sys') { html += '<div class="cz-sys">' + esc(m.b) + '</div>'; return; }
+      if (m.k === 'guard' || m.u === 'guard') { html += guardRow(m); return; }
       html += bubble(m, me);
     });
     stream.innerHTML = html;
@@ -583,6 +521,31 @@
       .replace(/^\s*#{1,6}\s*/gm, '')
       .replace(/\\\(|\\\)|\\\[|\\\]/g, '')
       .replace(/`/g, '');
+  }
+  /* حرس الساحة: اسم وشكل ثابت، وسطر قصير */
+  function guardRow(m) {
+    return '<div class="cz-guard"><img src="/room/guard-96.webp" alt="" width="26" height="26" loading="lazy" decoding="async">' +
+      '<span class="cz-gtx"><b>حرس الساحة</b><span>' + esc(m.b) + '</span></span></div>';
+  }
+  var GUARD_WHY = { profanity: 'سب أو إساءة', link: 'لينك', phone: 'رقم تليفون', repeat: 'رسالة مكررة', caps: 'حروف كابس', rate: 'إرسال سريع', mute: 'كتم' };
+  function sheetGuard() {
+    getJSON('/api/chat/guard').then(function (d) {
+      if (!d || d.error) { toast((d && d.message) || 'السجل مش متاح.'); return; }
+      var mutes = (d.muted || []).map(function (m) {
+        var who = m.uname ? '@' + m.uname : (m.name || m.user_id);
+        var mins = Math.max(1, Math.ceil((m.muted_until - d.now) / 60));
+        return '<div class="r"><b>' + esc(who) + ' مكتوم</b><span>' + mins + ' دقيقة · ' + (m.strikes || 0) + ' مخالفات</span></div>';
+      }).join('') || '<div class="sub">مفيش حد مكتوم دلوقتي.</div>';
+      var rows = (d.log || []).map(function (r) {
+        var who = r.uname ? '@' + r.uname : (r.name || r.msg_user || 'طالب');
+        var why = GUARD_WHY[String(r.kind || '').replace('guard:', '')] || 'مخالفة';
+        return '<div class="r"><b>' + esc(who) + ' · ' + esc(why) + '</b><span>' + esc(timeOf(r.at)) + '</span></div>';
+      }).join('') || '<div class="sub">مفيش مخالفات لسه.</div>';
+      sheet('<h2>سجل حرس الساحة</h2><div class="sub">آخر ٣٠ مخالفة، والمكتومين دلوقتي. البوت بيشتغل بقواعد محلية.</div>' +
+        '<div class="cz-modh">مكتومين دلوقتي</div><div class="cz-mlist">' + mutes + '</div>' +
+        '<div class="cz-modh">آخر المخالفات</div><div class="cz-mlist cz-modl">' + rows + '</div>' +
+        '<button class="cancel">إغلاق</button>', null);
+    }).catch(function () { toast('النت قطع، جرّب تاني.'); });
   }
   function bubble(m, me) {
     var mine = m.u === me;

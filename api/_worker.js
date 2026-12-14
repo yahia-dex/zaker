@@ -1806,6 +1806,7 @@ var CHAT_DDL = [
   "CREATE TABLE IF NOT EXISTS chat_codes (user_id TEXT PRIMARY KEY, code TEXT UNIQUE)",
   "CREATE TABLE IF NOT EXISTS chat_avatars (user_id TEXT PRIMARY KEY, mime TEXT NOT NULL, bytes BLOB NOT NULL, ver INTEGER NOT NULL, at INTEGER)",
   "CREATE TABLE IF NOT EXISTS chat_rl (k TEXT NOT NULL, win INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (k, win))",
+  "CREATE TABLE IF NOT EXISTS chat_guard (user_id TEXT PRIMARY KEY, strikes INTEGER NOT NULL DEFAULT 0, last_at INTEGER NOT NULL DEFAULT 0, muted_until INTEGER NOT NULL DEFAULT 0)",
   "CREATE TABLE IF NOT EXISTS unames (user_id TEXT PRIMARY KEY, uname TEXT NOT NULL, uname_lc TEXT NOT NULL UNIQUE, set_at INTEGER, changes INTEGER NOT NULL DEFAULT 0)",
   "CREATE INDEX IF NOT EXISTS idx_chat_msgs_thread ON chat_msgs(thread_id, id)",
   "CREATE INDEX IF NOT EXISTS idx_chat_members_user ON chat_members(user_id)"
@@ -1961,6 +1962,166 @@ function chatOkText(t) {
   var n = chatNorm(t).replace(/كلب حراسه|كلاب الحراسه|حمار وحشي|حماره وحشي/g, " ");
   return !CHAT_BAD_RE.test(n);
 }
+
+/* ============================================================
+   حرس الساحة: قواعد محلية وقوايم كلمات، من غير أي استدعاء موديل.
+   بيشتغل على الساحة العامة بس (CHAT_ROOM). الرسالة المخالفة مبتتخزنش
+   خالص، وبيتنشر مكانها سطر نظام قصير، وكل حاجة تتسجل في chat_mod_log.
+   ============================================================ */
+var GUARD_ID = "guard";
+var GUARD_NAME = "حرس الساحة";
+var GUARD_STRIKES = 3;        /* مخالفات قبل الكتم */
+var GUARD_MUTE_MIN = 20;      /* مدة الكتم بالدقايق */
+var GUARD_CLEAN_RESET = 3600; /* ساعة من غير مخالفة = العداد يرجع صفر */
+var GUARD_RATE_MAX = 5;       /* أقصى رسايل في الدقيقة من نفس الحساب */
+
+/* كلمات مكتوبة بعد التطبيع (من غير تشكيل، الألف والياء والهاء موحدة) */
+var GUARD_AR = [
+  "غبي", "غبيه", "غبيين", "اغبياء", "حمار", "حماره", "حمير", "كلب", "كلبه", "كلاب",
+  "حقير", "حقيره", "تافه", "تافهه", "زباله", "زبال", "قذر", "قذره", "وسخ", "وسخه",
+  "خول", "خولات", "عرص", "عارص", "عارس", "عرصه", "متناك", "منيك", "منيوك", "لبوه", "شرموط",
+  "شرموطه", "شراميط", "عاهر", "عاهره", "قحبه", "قحب", "طيز", "زبي", "زبر", "نيك",
+  "نياكه", "سكس", "طز", "خرا", "كس", "خنزير", "خنزيره", "كسمك", "كسم", "يلعن",
+  "هقتلك", "هقتل", "اقتلك", "هذبحك", "هكسرك", "هضربك", "هعورك", "هموتك", "هفشخك",
+  "هفضحك", "هبهدلك", "هعلقك", "هحرقك", "هجيبلك", "هبعتلك", "هخليك", "هندمك",
+  "اتحرش", "تحرش", "مشتهيك", "نودز", "بدون هدوم", "من غير هدوم", "زنجي"
+];
+/* إنجليزي + عربي فرانكو */
+var GUARD_EN = [
+  "fuck", "fucking", "fucked", "fucker", "motherfucker", "shit", "shitty", "bitch",
+  "bitches", "bastard", "asshole", "dick", "cock", "pussy", "cunt", "whore", "slut",
+  "faggot", "nigger", "nigga", "retard", "retarded", "rape", "rapist", "kill yourself",
+  "kys", "stfu", "dumbass", "idiot", "porn", "porno", "nudes", "kosomk", "kosom",
+  "ksmk", "sharmoot", "sharmota", "metnayek", "nayek", "labwa", "3ahra", "3ars"
+];
+function guardEscRe(w) { return w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+"); }
+var GUARD_RE_AR = new RegExp("(?:^|[^\\u0621-\\u064A])(?:" + GUARD_AR.map(guardEscRe).join("|") + ")(?![\\u0621-\\u064A])");
+var GUARD_RE_EN = new RegExp("\\b(?:" + GUARD_EN.map(guardEscRe).join("|") + ")\\b");
+/* استثناءات بريئة: كلب حراسة، حمار وحشي */
+var GUARD_SAFE_RE = /كلب (ال)?حراسه|كلاب (ال)?حراسه|حمار (ال)?وحشي|حماره (ال)?وحشي/g;
+var GUARD_LINK_RE = /(https?:\/\/|www\.|t\.me\/|wa\.me\/|telegram\.me\/|discord\.gg|youtu\.be\/|bit\.ly\/|\b[a-z0-9][a-z0-9-]{1,}\.(com|net|org|io|me|ly|co|app|dev|info|xyz|link|site|online|store|shop|tv|cc|ws|edu|gov|eg|sa|ae|uk|de|fr|tr|ru|in|pk)\b)/i;
+
+function guardDigits(t) {
+  return String(t || "")
+    .replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
+    .replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); });
+}
+/* تطبيع: يشيل التشكيل والتطويل، يوحد الألف والياء والهاء، يحول أرقام الفرانكو لحروف، ويقص التكرار */
+function guardNorm(t) {
+  var s = String(t || "").toLowerCase();
+  s = s.replace(/[\u064B-\u0652\u0670\u0640\u06D6-\u06ED]/g, "");
+  s = s.replace(/[\u0623\u0625\u0622\u0671]/g, "\u0627")
+       .replace(/\u0649/g, "\u064A")
+       .replace(/\u0629/g, "\u0647")
+       .replace(/[\u0624\u0626]/g, "\u064A");
+  s = s.replace(/3/g, "\u0639").replace(/7/g, "\u062D").replace(/5/g, "\u062E")
+       .replace(/2/g, "\u0621").replace(/6/g, "\u0637").replace(/9/g, "\u0635")
+       .replace(/4/g, "\u063A").replace(/8/g, "\u0642").replace(/1/g, "\u0627")
+       .replace(/0/g, "\u0648");
+  s = s.replace(/@/g, "a").replace(/\$/g, "s");
+  s = s.replace(/(.)\1{2,}/g, "$1$1");
+  return s;
+}
+/* نسخة خفيفة التطبيع بتحافظ على أرقام الفرانكو، عشان العربي فرانكو زي 3ars و kosomk */
+function guardLatin(t) {
+  var s = String(t || "").toLowerCase();
+  s = s.replace(/[\u064B-\u0652\u0670\u0640\u06D6-\u06ED]/g, "");
+  s = s.replace(/[\u0623\u0625\u0622\u0671]/g, "\u0627").replace(/\u0649/g, "\u064A").replace(/\u0629/g, "\u0647");
+  s = s.replace(/(.)\1{2,}/g, "$1$1");
+  return s;
+}
+function guardPhone(raw) {
+  var d = guardDigits(raw).replace(/[^\d]/g, "");
+  if (/\d{9,}/.test(d)) return true;
+  return /(?:\+?\d[\s\-().]{0,2}){9,}\d/.test(guardDigits(raw));
+}
+function guardCaps(raw) {
+  var t = String(raw || "");
+  var latin = t.replace(/[^A-Za-z]/g, "");
+  if (latin.length < 12) return false;
+  var up = t.replace(/[^A-Z]/g, "").length;
+  return up / latin.length >= 0.7;
+}
+/* بيرجع "" لو الرسالة سليمة، أو كود المخالفة */
+function guardScan(text, prevBodies) {
+  var raw = String(text || "");
+  var n = guardNorm(raw).replace(GUARD_SAFE_RE, " ");
+  var nl = guardLatin(raw).replace(GUARD_SAFE_RE, " ");
+  if (GUARD_RE_AR.test(n) || GUARD_RE_EN.test(n) || GUARD_RE_EN.test(nl)) return "profanity";
+  if (GUARD_LINK_RE.test(raw)) return "link";
+  if (guardPhone(raw)) return "phone";
+  if (guardCaps(raw)) return "caps";
+  var norm = guardNorm(raw);
+  for (var i = 0; i < (prevBodies || []).length; i++) {
+    if (norm && norm === guardNorm(prevBodies[i])) return "repeat";
+  }
+  return "";
+}
+var GUARD_NOTE = {
+  profanity: "حرس الساحة شال رسالة فيها كلام مش مسموح. خلينا محترمين مع بعض.",
+  link: "حرس الساحة شال رسالة فيها لينك. اللينكات مش مسموحة في الساحة.",
+  phone: "حرس الساحة شال رسالة فيها رقم تليفون. الأرقام مش مسموحة هنا.",
+  repeat: "حرس الساحة شال رسالة مكررة. قولها مرة واحدة بس.",
+  caps: "حرس الساحة شال رسالة كلها حروف كابس. اكتب عادي عشان الكل يقرا.",
+  rate: "حرس الساحة وقف الإرسال شوية. خمس رسايل في الدقيقة كفاية."
+};
+var GUARD_ERR = {
+  profanity: "الرسالة فيها كلام مش مسموح، فمبعتتش.",
+  link: "اللينكات مش مسموحة في الساحة، فالرسالة مبعتتش.",
+  phone: "أرقام التليفون مش مسموحة في الساحة، فالرسالة مبعتتش.",
+  repeat: "انت بعت نفس الرسالة قبل كده، فمبعتتش تاني.",
+  caps: "الرسالة كلها كابس، فمبعتتش. اكتب عادي.",
+  rate: "بتبعت بسرعة. خمس رسايل في الدقيقة كفاية."
+};
+async function guardState(db, uid) {
+  var r = null;
+  try { r = await db.prepare("SELECT user_id, strikes, last_at, muted_until FROM chat_guard WHERE user_id = ?").bind(uid).first(); } catch (e) { r = null; }
+  return r || { user_id: uid, strikes: 0, last_at: 0, muted_until: 0 };
+}
+async function guardLog(db, uid, reason, text) {
+  try {
+    await db.prepare("INSERT INTO chat_mod_log (at, actor, thread_id, msg_id, msg_user, body, kind, file_id) VALUES (?, 'guard', ?, 0, ?, ?, ?, '')")
+      .bind(chatNow(), CHAT_ROOM, uid, String(text || "").slice(0, 500), "guard:" + reason).run();
+  } catch (e) {}
+}
+async function guardNote(db, text) {
+  try {
+    await db.prepare("INSERT INTO chat_msgs (thread_id, user_id, body, kind, file_id, created_at) VALUES (?, 'guard', ?, 'guard', NULL, ?)")
+      .bind(CHAT_ROOM, String(text).slice(0, 200), chatNow()).run();
+  } catch (e) {}
+}
+/* تسجيل مخالفة + تصعيد: ٣ مخالفات = كتم مؤقت */
+async function guardStrike(db, uid, reason, text) {
+  var now = chatNow();
+  var st = await guardState(db, uid);
+  var strikes = (now - Number(st.last_at || 0) > GUARD_CLEAN_RESET) ? 0 : Number(st.strikes || 0);
+  strikes += 1;
+  var muted = Number(st.muted_until || 0);
+  var justMuted = false;
+  if (strikes >= GUARD_STRIKES && muted <= now) { muted = now + GUARD_MUTE_MIN * 60; justMuted = true; }
+  try {
+    await db.prepare("INSERT INTO chat_guard (user_id, strikes, last_at, muted_until) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET strikes = ?, last_at = ?, muted_until = ?")
+      .bind(uid, strikes, now, muted, strikes, now, muted).run();
+  } catch (e) {}
+  await guardLog(db, uid, reason, text);
+  return { strikes: strikes, mutedUntil: muted, justMuted: justMuted };
+}
+function guardMuteText(until) {
+  var mins = Math.max(1, Math.ceil((until - chatNow()) / 60));
+  return "انت مكتوم في الساحة " + mins + " دقيقة كمان. الاحترام شرط هنا.";
+}
+async function chatGuardGet({ request, env }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  var db = env.DB;
+  if (!(await chatIsMod(db, me.id))) return json({ error: "not_mod", message: "السجل للمشرفين بس." }, { status: 403 });
+  var now = chatNow();
+  var log = await db.prepare("SELECT l.at, l.msg_user, l.body, l.kind, u.name AS name, un.uname AS uname FROM chat_mod_log l LEFT JOIN users u ON u.id = l.msg_user LEFT JOIN unames un ON un.user_id = l.msg_user WHERE l.actor = 'guard' ORDER BY l.id DESC LIMIT 30").all();
+  var muted = await db.prepare("SELECT g.user_id, g.strikes, g.muted_until, u.name AS name, un.uname AS uname FROM chat_guard g LEFT JOIN users u ON u.id = g.user_id LEFT JOIN unames un ON un.user_id = g.user_id WHERE g.muted_until > ? ORDER BY g.muted_until DESC LIMIT 20").bind(now).all();
+  return json({ now: now, log: log.results || [], muted: muted.results || [] });
+}
+
 var CHAT_IMG_RE = /^image\/(png|jpe?g|webp|gif)$/;
 var CHAT_FILE_RE = /^(application\/pdf|application\/zip|application\/x-zip-compressed|application\/msword|application\/vnd\.ms-powerpoint|application\/vnd\.ms-excel|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|presentationml\.presentation|spreadsheetml\.sheet)|text\/plain)$/;
 var CHAT_MAX_B64 = 2600000;
@@ -1976,7 +2137,7 @@ function chatMsgOut(r) {
     id: r.id,
     t: r.thread_id,
     u: r.user_id,
-    n: r.user_id === "zika" ? "زيكا" : (r.name || "طالب"),
+    n: r.user_id === "zika" ? "زيكا" : r.user_id === "guard" ? "حرس الساحة" : (r.name || "طالب"),
     h: r.user_id === "zika" ? "" : (r.uname || ""),
     b: r.body || "",
     k: r.kind || "text",
@@ -2123,13 +2284,29 @@ async function chatSendPost({ request, env, waitUntil }) {
       if (blk0) return json({ error: "blocked", message: "مش ممكن تبعت في المحادثة دي." }, { status: 403 });
     }
   }
-  if (tid === CHAT_ROOM && !(await chatRate(db, "rm:" + me.id, 60, 15))) return json({ error: "slow_down", message: "الساحة بتمشي بسرعة. استنى دقيقة وابعت تاني." }, { status: 429 });
+  if (tid === CHAT_ROOM) {
+    var gs = await guardState(db, me.id);
+    if (Number(gs.muted_until || 0) > chatNow()) return json({ error: "muted", message: guardMuteText(Number(gs.muted_until)), until: Number(gs.muted_until) }, { status: 403 });
+  }
   if (!(await chatRate(db, "m:" + me.id, 60, 30))) return json({ error: "slow_down", message: "بتبعت بسرعة. استنى شوية." }, { status: 429 });
   if (!(await chatRate(db, "d:" + me.id, 86400, 500))) return json({ error: "slow_down", message: "وصلت لحد الرسايل النهاردة." }, { status: 429 });
   var text = String(body.body || "").trim().slice(0, tid === CHAT_ROOM ? 600 : 1200);
   var file = body.file && typeof body.file === "object" ? body.file : null;
   if (!text && !file) return json({ error: "empty" }, { status: 400 });
-  if (text && !chatOkText(text)) return json({ error: "bad_words", message: "الرسالة فيها كلام مش مسموح في ذاكر." }, { status: 400 });
+  if (tid === CHAT_ROOM) {
+    var prevRows = await db.prepare("SELECT body FROM chat_msgs WHERE thread_id = ? AND user_id = ? ORDER BY id DESC LIMIT 4").bind(CHAT_ROOM, me.id).all();
+    var prevBodies = (prevRows.results || []).map(function (r) { return r.body || ""; });
+    var why = text ? guardScan(text, prevBodies) : "";
+    if (!why && !(await chatRate(db, "rm:" + me.id, 60, GUARD_RATE_MAX))) why = "rate";
+    if (why) {
+      var st2 = await guardStrike(db, me.id, why, text || (file ? "[" + (file.mime || "ملف") + "]" : ""));
+      await guardNote(db, GUARD_NOTE[why] || GUARD_NOTE.profanity);
+      if (st2.justMuted) await guardNote(db, "حد في الساحة اتكتم " + GUARD_MUTE_MIN + " دقيقة بعد " + GUARD_STRIKES + " مخالفات. الساحة للكل، والاحترام شرط.");
+      return json({ error: "guard_" + why, reason: why, message: GUARD_ERR[why] || GUARD_ERR.profanity, strikes: st2.strikes, muted_until: st2.mutedUntil }, { status: 400 });
+    }
+  } else if (text && !chatOkText(text)) {
+    return json({ error: "bad_words", message: "الرسالة فيها كلام مش مسموح في ذاكر." }, { status: 400 });
+  }
   var fileId = null, kind = "text", fname = "", fmime = "", fsize = 0;
   if (file) {
     if (!(await chatRate(db, "f:" + me.id, 86400, 60))) return json({ error: "slow_down", message: "رفعت ملفات كتير النهاردة." }, { status: 429 });
@@ -2310,7 +2487,7 @@ async function chatRoomDelPost({ request, env }) {
   var mid = parseInt(body.mid || "0", 10) || 0;
   var m = await db.prepare("SELECT id, thread_id, user_id, body, kind, file_id FROM chat_msgs WHERE id = ?").bind(mid).first();
   if (!m || m.thread_id !== CHAT_ROOM) return json({ error: "not_found" }, { status: 404 });
-  if (m.user_id === "zika" || m.user_id === "sys") return json({ error: "pinned", message: "رسالة زيكا وقوانين الساحة مثبتة، مش ممكن تتمسح." }, { status: 400 });
+  if (m.user_id === "zika" || m.user_id === "sys" || m.user_id === "guard") return json({ error: "pinned", message: "رسالة زيكا وقوانين الساحة والحرس مثبتة، مش ممكن تتمسح." }, { status: 400 });
   await db.prepare("INSERT INTO chat_mod_log (at, actor, thread_id, msg_id, msg_user, body, kind, file_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
     .bind(chatNow(), me.id, m.thread_id, m.id, m.user_id, String(m.body || "").slice(0, 500), m.kind || "text", m.file_id || "").run();
   if (m.file_id) await db.prepare("DELETE FROM chat_files WHERE id = ?").bind(m.file_id).run();
@@ -2820,6 +2997,13 @@ var routes = [
     method: "POST",
     middlewares: [],
     modules: [chatReadPost]
+  },
+  {
+    routePath: "/api/chat/guard",
+    mountPath: "/api/chat",
+    method: "GET",
+    middlewares: [],
+    modules: [chatGuardGet]
   },
   {
     routePath: "/api/chat/file",
