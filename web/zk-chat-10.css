@@ -298,8 +298,8 @@
 /* ---------- glass header (thread views) ---------- */
 /* ratios taken from his reference: avatar D, capsule ~2.3D wide and ~0.85D tall
    overlapping the avatar's bottom by ~0.27D, side circles 0.72D at the avatar's centre. */
-.cz-gtop{--gd:104px;position:sticky;top:0;z-index:7;display:flex;flex-direction:column;align-items:center;
-  padding:calc(14px + env(safe-area-inset-top)) var(--gutter,18px) 26px;
+.cz-gtop{--gd:64px;position:sticky;top:0;z-index:7;display:flex;flex-direction:column;align-items:center;
+  padding:calc(9px + env(safe-area-inset-top)) var(--gutter,18px) 9px;
   background:none;border:0;box-shadow:none;transition:padding .24s var(--ease,ease)}
 /* the glass layer: solid where the avatar and capsule sit, then it melts into the thread */
 .cz-gtop:before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
@@ -310,45 +310,45 @@
 .cz-gtop>*{position:relative;z-index:1}
 .cz-gbar{position:relative;display:flex;justify-content:center;width:100%;max-width:none;margin-inline:auto}
 .cz-gmid{display:flex;flex-direction:column;align-items:center;min-width:0;width:100%}
-.cz-gbtn{position:absolute;top:calc(var(--gd) / 2 - 26px);width:52px;height:52px;flex:none;border:0;border-radius:50%;
+.cz-gbtn{position:absolute;top:calc(var(--gd) / 2 - 20px);width:40px;height:40px;flex:none;border:0;border-radius:50%;
   display:flex;align-items:center;justify-content:center;
   color:var(--ink);background:color-mix(in srgb,var(--paper) 86%,transparent);
   -webkit-backdrop-filter:blur(20px) saturate(1.12);backdrop-filter:blur(20px) saturate(1.12);
   box-shadow:0 1px 0 rgba(255,255,255,.32) inset,0 16px 30px -20px rgba(24,22,18,.6);
   transition:transform .16s var(--ease,ease),width .24s var(--ease,ease),height .24s var(--ease,ease)}
-.cz-gbtn svg{width:22px;height:22px}
+.cz-gbtn svg{width:18px;height:18px}
 .cz-gbtn:active{transform:scale(.94)}
 .cz-gbar .cz-gbtn:first-of-type{inset-inline-start:0}
 .cz-gbar .cz-gbtn:last-of-type{inset-inline-end:0}
 .cz-gav{width:var(--gd);height:var(--gd);border-radius:50%;overflow:hidden;flex:none;background:var(--card);
-  box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 62%,transparent),0 20px 38px -22px rgba(24,22,18,.65);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--gold) 62%,transparent),0 16px 30px -20px rgba(24,22,18,.6);
   transition:width .24s var(--ease,ease),height .24s var(--ease,ease),box-shadow .24s var(--ease,ease)}
-.cz-gav .cz-avt{width:100%;height:100%;border:0;border-radius:50%;font-size:34px}
+.cz-gav .cz-avt{width:100%;height:100%;border:0;border-radius:50%;font-size:22px}
 .cz-gav .zkav{width:100%!important;height:100%!important;object-fit:contain;border-radius:50%}
 .cz-gav .roomav{object-fit:cover;object-position:50% 46%;transform:scale(1.02)}
-.cz-gcap{position:relative;z-index:2;display:inline-flex;align-items:center;gap:9px;justify-content:center;
+.cz-gcap{position:relative;z-index:2;display:inline-flex;align-items:center;gap:7px;justify-content:center;
   margin-top:calc(var(--gd) * -.27);
-  width:min(calc(var(--gd) * 2.3),calc(100% - 128px));max-width:100%;
-  padding:6px 16px 8px;border-radius:22px;
+  width:min(calc(var(--gd) * 2.3),calc(100% - 104px));max-width:100%;
+  padding:4px 13px 5px;border-radius:17px;
   background:var(--nile);color:#FBF3E6;
   box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 20px 34px -24px rgba(24,22,18,.75);
   transition:margin .24s var(--ease,ease),padding .24s var(--ease,ease),width .24s var(--ease,ease)}
 .cz-gchev{display:flex;color:color-mix(in srgb,#FBF3E6 62%,transparent);flex:none}
-.cz-gchev svg{width:14px;height:14px}
-.cz-gtxt{display:flex;flex-direction:column;align-items:center;min-width:0;line-height:1.28;max-width:100%;overflow:hidden;padding-top:3px}
-.cz-gtxt b{font-family:"Reem Kufi",Plex,sans-serif;font-weight:700;font-size:17px;color:#FBF3E6;
-  line-height:1.6;
+.cz-gchev svg{width:12px;height:12px}
+.cz-gtxt{display:flex;flex-direction:column;align-items:center;min-width:0;line-height:1.22;max-width:100%;overflow:hidden;padding-top:1px}
+.cz-gtxt b{font-family:"Reem Kufi",Plex,sans-serif;font-weight:700;font-size:14.5px;color:#FBF3E6;
+  line-height:1.5;
   max-width:100%;white-space:nowrap;overflow:visible}
-.cz-gtop .cz-sub{font-size:11.5px;color:color-mix(in srgb,#FBF3E6 66%,transparent);font-weight:500;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.cz-gtop .cz-sub{font-size:10px;color:color-mix(in srgb,#FBF3E6 66%,transparent);font-weight:500;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .cz-gtop .cz-sub:empty{display:none}
 [data-theme="dark"] .cz-gcap{background:#22322F}
 @media (min-width:1024px){
-  .cz-gtop{--gd:120px}
+  .cz-gtop{--gd:76px}
   .cz-gtop{max-width:760px;margin-inline:auto;width:100%;border-radius:0 0 26px 26px}
   .cz-thread{max-width:760px;margin-inline:auto;width:100%}
   .cz-form{max-width:760px;margin-inline:auto;width:100%}
-  .cz-gbtn{width:60px;height:60px;top:calc(var(--gd) / 2 - 30px)}
-  .cz-gbtn svg{width:24px;height:24px}
+  .cz-gbtn{width:40px;height:40px;top:calc(var(--gd) / 2 - 20px)}
+  .cz-gbtn svg{width:18px;height:18px}
 }
 @media (prefers-reduced-motion:reduce){
   .cz-gtop,.cz-gav,.cz-gcap,.cz-gbtn{transition:none}
