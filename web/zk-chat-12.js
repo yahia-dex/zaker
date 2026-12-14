@@ -21,6 +21,7 @@
   var ZK_POSE = '/zika/pose-192.webp';
   var ZK_ST = { idle: 'pose-idle', think: 'pose-think', answer: 'pose-answer', happy: 'pose-happy', idea: 'pose-idea' };
   function zkPose(st, size) { return '/zika/' + (ZK_ST[st] || ZK_ST.idle) + '-' + (size || 192) + '.webp'; }
+  function zkAv(st, w) { w = w || 26; return '<img class="zkav zk-st-' + st + '" src="' + zkPose(st, 96) + '" alt="" width="' + w + '" height="' + w + '">'; }
   var S = {
     me: null, code: '', username: '', threads: [], unread: {}, blocked: [],
     cur: '', msgs: [], lastId: 0, members: [], thread: null,
@@ -459,6 +460,7 @@
       var hav = document.getElementById('czhav');
       if (hav) {
         if (S.thread && S.thread.kind === 'group') hav.innerHTML = avBox('', 0, S.thread.title, 'grp');
+        if (S.thread && S.thread.kind === 'room') hav.innerHTML = zkAv('idle', 30);
         else { var o2 = other; hav.innerHTML = avBox(o2.h || '', o2.av || 0, o2.h || o2.name || '', ''); }
       }
     }
@@ -469,7 +471,11 @@
     }
     var me = S.me && S.me.id;
     var html = S.msgs.length >= 40 ? '<button class="cz-more" id="czolder">حمّل رسايل أقدم</button>' : '';
+    if (S.zikaPending) html += '<div class="cz-airow">' + zkAv('think') + '<div class="cz-think">زيكا بيفكر…</div></div>';
     var lastDay = '';
+    var lastZk = null;
+    for (var zi = S.msgs.length - 1; zi >= 0; zi--) { if (S.msgs[zi].u === 'zika') { lastZk = S.msgs[zi]; break; } }
+    S.msgs.forEach(function (m) { m.live = (lastZk && m === lastZk && S.zikaAnim) ? 1 : 0; });
     S.msgs.forEach(function (m) {
       var d = dayOf(m.at);
       if (d !== lastDay) { html += '<div class="cz-day"><span>' + esc(d) + '</span></div>'; lastDay = d; }
@@ -518,7 +524,7 @@
     }
     if (m.b) body += (body ? '<div style="height:6px"></div>' : '') + esc(m.k === 'ai' ? plain(m.b) : m.b);
     if (m.k === 'ai') {
-      return '<div class="cz-airow"><img class="zkav" src="' + ZK_BADGE + '" alt="" width="26" height="26">' +
+      return '<div class="cz-airow">' + zkAv(m.live ? 'answer' : 'idle') +
         '<div class="cz-msg ai"><span class="who">زيكا <i class="cz-tag">ذكاء اصطناعي</i></span>' +
         '<div class="cz-bub">' + body + '</div><span class="tm">' + esc(timeOf(m.at)) + '</span></div></div>';
     }
@@ -599,6 +605,7 @@
     S.msgs.push(mine); drawThread(true);
     ta.value = ''; ta.style.height = 'auto';
     var hadPending = S.pending; S.pending = null; drawAtt();
+    if (/زيكا|@zika/.test(String(payload.body || ''))) { S.zikaPending = 1; setTimeout(function () { if (S.zikaPending) { S.zikaPending = 0; if (S.cur) drawThread(false); } }, 30000); }
     postJSON('/api/chat/send', payload).then(function (d) {
       S.sending = 0; if (sb) sb.disabled = false;
       if (d && d.msg) {
@@ -638,7 +645,10 @@
         got.forEach(function (m) {
           S.lastId = Math.max(S.lastId, m.id);
           if (tid && m.t === tid) {
-            if (!S.msgs.some(function (x) { return x.id === m.id; })) { S.msgs.push(m); fresh++; }
+            if (!S.msgs.some(function (x) { return x.id === m.id; })) {
+              S.msgs.push(m); fresh++;
+              if (m.u === 'zika') { S.zikaPending = 0; S.zikaAnim = 1; setTimeout(function () { S.zikaAnim = 0; if (S.cur) drawThread(false); }, 1600); }
+            }
           } else if (!tid) fresh++;
         });
         if (fresh && tid) { drawThread(true); markRead(); }
@@ -690,12 +700,12 @@
       if (mine) {
         html += '<div class="cz-msg me"><div class="cz-bub">' + esc(m.content) + '</div></div>';
       } else {
-        html += '<div class="cz-airow"><img class="zkav" src="' + ZK_BADGE + '" alt="" width="26" height="26">' +
+        html += '<div class="cz-airow">' + zkAv('idle') +
           '<div class="cz-msg ai"><span class="who">زيكا <i class="cz-tag">ذكاء اصطناعي</i></span>' +
           '<div class="cz-bub">' + esc(plain(m.content)) + '</div></div></div>';
       }
     });
-    if (S.zikaBusy) html += '<div class="cz-airow"><img class="zkav zk-st-think" src="' + zkPose('think', 96) + '" alt="" width="26" height="26"><div class="cz-think">زيكا بيفكر…</div></div>';
+    if (S.zikaBusy) html += '<div class="cz-airow">' + zkAv('think') + '<div class="cz-think">زيكا بيفكر…</div></div>';
     b.innerHTML = html;
     var firstMap = ['اشرحلي الدرس اللي أنا واقف عنده بطريقة بسيطة', 'امتحني ٣ أسئلة قصيرة على اللي ذاكرته', 'اعمللي خطة مذاكرة لليلة النهاردة', 'اشرحلي أشهر غلطة في الدرس ده وإزاي أتجنبها'];
     var nextMap = [['امتحني على اللي شرحته دلوقتي ب٣ أسئلة', 'اشرحه أبسط من كده، كأني أول مرة أسمع عنه', 'هاتلي مثال تاني مختلف'],
