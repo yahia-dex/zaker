@@ -1,0 +1,175 @@
+[
+ {
+  "id": "bio2016-tm1-001",
+  "kind": "mcq",
+  "body": "يطلق إسم هرمون الإستراديول على هرمون .........",
+  "answer": "d",
+  "year": 2016,
+  "session": "نموذج تجريبي",
+  "source_page": "1",
+  "src": "unv",
+  "prov": {
+   "paper": "https://github.com/yahia-dex/thanaweya-exams/blob/HEAD/%D8%B9%D8%A7%D9%85/%D8%A7%D9%84%D8%A3%D8%AD%D9%8A%D8%A7%D8%A1/Biology_sec3_model1_2016.pdf",
+   "page": 1
+  }
+ },
+ {
+  "id": "bio2016-tm1-002",
+  "kind": "mcq",
+  "body": "مجموع الفقرات المتمفصلة فى العمود الفقرى للإنسان ........... فقرة.",
+  "answer": "d",
+  "year": 2016,
+  "session": "نموذج تجريبي",
+  "source_page": "1",
+  "src": "unv",
+  "prov": {
+   "paper": "https://github.com/yahia-dex/thanaweya-exams/blob/HEAD/%D8%B9%D8%A7%D9%85/%D8%A7%D9%84%D8%A3%D8%AD%D9%8A%D8%A7%D8%A1/Biology_sec3_model1_2016.pdf",
+   "page": 1
+  }
+ },
+ {
+  "id": "bio2016-tm1-003",
+  "kind": "mcq",
+  "body": "يزداد هرمون الباراثورمون مع هبوط نسبة ........ فى الدم.",
+  "answer": "c",
+  "year": 2016,
+  "session": "نموذج تجريبي",
+  "source_page": "1",
+  "src": "unv",
+  "prov": {
+   "paper": "https://github.com/yahia-dex/thanaweya-exams/blob/HEAD/%D8%B9%D8%A7%D9%85/%D8%A7%D9%84%D8%A3%D8%AD%D9%8A%D8%A7%D8%A1/Biology_sec3_model1_2016.pdf",
+   "page": 1
+  }
+ },
+ {
+  "id": "bio2016-tm1-004",
+  "kind": "mcq",
+  "body": "تتكون جاميتات بلازموديوم الملاريا فى .........",
+  "answer": "a",
+  "year": 2016,
+  "session": "نموذج تجريبي",
+  "source_page": "1",
+  "src": "unv",
+  "prov": {
+   "paper": "https://github.com/yahia-dex/thanaweya-exams/blob/HEAD/%D8%B9%D8%A7%D9%85/%D8%A7%D9%84%D8%A3%D8%AD%D9%8A%D8%A7%D8%A1/Biology_sec3_model1_2016.pdf",
+   "page": 1
+  }
+ },
+ {
+  "id": "bio2016-tm1-005",
+  "kind": "essay",
+  "body": "السؤال الأول (ب) ١: اشرح (بدون رسم) مراحل تكوين الحيوانات المنوية فى جسم الإنسان.",
+  "year": 2016,
+  "session": "نموذج تجريبي",
+  "source_page": "1",
+  "src": "unv",
+  "prov": {
+   "paper": "https://github.com/yahia-dex/thanaweya-exams/blob/HEAD/%D8%B9%D8%A7%D9%85/%D8%A7%D9%84%D8%A3%D8%AD%D9%8A%D8%A7%D8%A1/Biology_sec3_model1_2016.pdf",
+   "page": 1
+  }
+ },
+ {
+  "id": "bio2016-tm1-006",
+  "kind": "essay",
+  "body": "السؤال الأول (ج): قارن باختصار بين كل مما يأتى:\nأ- هورمون الكالسيتونين وهورمون الباراثورمون.\nب- خيوط الأكتين وخيوط الميوسين.",
+  "year": 2016,
+  "session": "نموذج تجريبي",
+  "source_page": "1",
+  "src": "unv",
+  "prov": {
+   "paper": "https://github.com/yahia-dex/thanaweya-exams/blob/HEAD/%D8%B9%D8%A7%D9%85/%D8%A7%D9%84%D8%A3%D8%AD%D9%8A%D8%A7%D8%A1/Biology_sec3_model1_2016.pdf",
+   "page": 1
+  }
+ },
+ {
+  "id": "bio2016-tm1-007",
+  "kind": "essay",
+  "body": "السؤال الثانى (أ): اكتب المفهوم العلمى لكل مما يأتى:\n١- نوع من التوائم يمكن أن يتم ولادته ملتصقين فى مكان ما فى الجسم.\n٢- قدرة البويضة على النمو بدون إخصاب من المشيج الذكرى فى بعض التجارب على الحيوانات مثل الضفدعة.\n٣- خلية داخل الخصية فى ذكر الإنسان يعتقد أنها تساعد الحيوانات المنوية فى مقاومة الميكروبات.",
+  "year": 2016,
+  "session": "نموذج تجريبي",
+  "source_page": "1",
+  "src": "unv",
+  "prov": {
+   "paper": "https://github.com/yahia-dex/thanaweya-exams/blob/HEAD/%D8%B9%D8%A7%D9%85/%D8%A7%D9%84%D8%A3%D8%AD%D9%8A%D8%A7%D8%A1/Biology_sec3_model1_2016.pdf",
+   "page": 1
+  }
+ },
+ {
+  "id": "bio2016-tm1-008",
+  "kind": "essay",
+  "body": "السؤال الثالث (أ): علل لما يأتى:\n١- إلتفاف المحالق فى نبات البسلة حول الدعامة.\n٢- إصابة بعض الأفراد بالتضخم الجحوظى.\n٣- حدوث إجهاد للعضلة الهيكلية.",
+  "year": 2016,
+  "session": "نموذج تجريبي",
+  "source_page": "2",
+  "src": "unv",
+  "prov": {
+   "paper": "https://github.com/yahia-dex/thanaweya-exams/blob/HEAD/%D8%B9%D8%A7%D9%85/%D8%A7%D9%84%D8%A3%D8%AD%D9%8A%D8%A7%D8%A1/Biology_sec3_model1_2016.pdf",
+   "page": 2
+  }
+ },
+ {
+  "id": "bio2016-tm1-009",
+  "kind": "essay",
+  "body": "السؤال الثالث (ب) ١: ما المقصود بكل مما يأتى:\nأ- زراعة الأنسجة.\nب- الجذور الشادة.",
+  "year": 2016,
+  "session": "نموذج تجريبي",
+  "source_page": "2",
+  "src": "unv",
+  "prov": {
+   "paper": "https://github.com/yahia-dex/thanaweya-exams/blob/HEAD/%D8%B9%D8%A7%D9%85/%D8%A7%D9%84%D8%A3%D8%AD%D9%8A%D8%A7%D8%A1/Biology_sec3_model1_2016.pdf",
+   "page": 2
+  }
+ },
+ {
+  "id": "bio2016-tm1-010",
+  "kind": "essay",
+  "body": "السؤال الرابع (أ): انقل العبارات الآتية فى ورقة إجابتك مع تصويب ما تحته خط:\n١- العالم الذى إقترح نظرية الإنزلاق فى العضلات الهيكلية هو العالم كلود برنارد.\n٢- عند زيادة هرمون النمو عن نسبته الطبيعية بعد البلوغ تنشأ حالة القزامة.\n٣- عندما يصعب تمييز المحيطين الخارجيين لزهرة يسمى المحيطان معا بالنورة.\n٤- يرمز إلى المناطق المضيئة فى اللييفة العضلية بالرمز A.",
+  "year": 2016,
+  "session": "نموذج تجريبي",
+  "source_page": "2",
+  "src": "unv",
+  "prov": {
+   "paper": "https://github.com/yahia-dex/thanaweya-exams/blob/HEAD/%D8%B9%D8%A7%D9%85/%D8%A7%D9%84%D8%A3%D8%AD%D9%8A%D8%A7%D8%A1/Biology_sec3_model1_2016.pdf",
+   "page": 2
+  }
+ },
+ {
+  "id": "bio2016-tm1-011",
+  "kind": "essay",
+  "body": "السؤال الرابع (ب) ١: ما المقصود بأطفال الأنابيب؟ اكتب نبذة مختصرة عن ذلك.",
+  "year": 2016,
+  "session": "نموذج تجريبي",
+  "source_page": "2",
+  "src": "unv",
+  "prov": {
+   "paper": "https://github.com/yahia-dex/thanaweya-exams/blob/HEAD/%D8%B9%D8%A7%D9%85/%D8%A7%D9%84%D8%A3%D8%AD%D9%8A%D8%A7%D8%A1/Biology_sec3_model1_2016.pdf",
+   "page": 2
+  }
+ },
+ {
+  "id": "bio2016-tm1-012",
+  "kind": "essay",
+  "body": "السؤال الرابع (ج) ١: لا تعتمد حركة الجسم على إنقباض وإنبساط العضلات فقط، لكن لابد من تعاون أجهزة أخرى لتنسيق هذه الحركة. إشرح هذه العبارة.",
+  "year": 2016,
+  "session": "نموذج تجريبي",
+  "source_page": "2",
+  "src": "unv",
+  "prov": {
+   "paper": "https://github.com/yahia-dex/thanaweya-exams/blob/HEAD/%D8%B9%D8%A7%D9%85/%D8%A7%D9%84%D8%A3%D8%AD%D9%8A%D8%A7%D8%A1/Biology_sec3_model1_2016.pdf",
+   "page": 2
+  }
+ },
+ {
+  "id": "bio2016-tm1-013",
+  "kind": "essay",
+  "body": "السؤال الخامس (أ): ماذا يحدث فى الحالات الآتية مع التفسير:\n١- تمزق وتر أخيل.\n٢- توقف الحركة الدورانية لسيتوبلازم الخلية الحية.\n٣- حدوث خلل فى التوازن بين الهورمونات الجنسية التى تفرز من المناسل، والهورمونات الجنسية التى تفرز من قشرة الغدة الكظرية.",
+  "year": 2016,
+  "session": "نموذج تجريبي",
+  "source_page": "2",
+  "src": "unv",
+  "prov": {
+   "paper": "https://github.com/yahia-dex/thanaweya-exams/blob/HEAD/%D8%B9%D8%A7%D9%85/%D8%A7%D9%84%D8%A3%D8%AD%D9%8A%D8%A7%D8%A1/Biology_sec3_model1_2016.pdf",
+   "page": 2
+  }
+ }
+]
