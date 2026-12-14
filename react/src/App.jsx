@@ -15,6 +15,7 @@ import About from './pages/About'
 import { useTheme, useSession } from './lib/store'
 import { Icon } from './components/icons'
 import LiveNav from './components/LiveNav'
+import LiveDrawer from './components/LiveDrawer'
 
 const tabs = [
   { to: '/', label: 'الرئيسية', icon: 'home' },
@@ -106,12 +107,12 @@ function BottomBar() {
 export default function App() {
   const location = useLocation()
   useEffect(() => { window.scrollTo({ top: 0 }) }, [location.pathname])
-  const bare = location.pathname === '/'
+  const bare = location.pathname === '/' || location.pathname === '/subjects'
   return (
     <div id="app" className="min-h-screen">
       {!bare && <Header />}
       <main className={bare ? '' : 'mx-auto max-w-[560px] px-4 pb-28 pt-4'}>
-        <AnimatePresence mode="wait" initial={false}>
+        <AnimatePresence initial={false}>
           <motion.div
             key={location.pathname + location.search}
             initial={{ opacity: 0, y: 10 }}
@@ -139,6 +140,7 @@ export default function App() {
         </AnimatePresence>
       </main>
       <LiveNav />
+      <LiveDrawer />
     </div>
   )
 }

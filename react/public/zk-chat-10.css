@@ -1,0 +1,615 @@
+/* ============================================================
+   ذاكر — الشات و زيكا (14 ديسمبر 2026، مراجعة الشكل)
+   Cream paper, nile teal, gold. Depth from light and tone only:
+   layered soft shadows, a warm top light, a faint grain on the
+   large surfaces. No side stripes, no heavy shadows, no emoji.
+   ============================================================ */
+
+.cz{max-width:760px;margin:0 auto;padding:0 0 8px;position:relative}
+
+/* ---------- header ---------- */
+.cz-top{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:calc(10px + env(safe-area-inset-top)) var(--gutter,18px) 10px;
+  background:color-mix(in srgb,var(--paper) 92%,transparent);
+  backdrop-filter:blur(10px) saturate(1.05);
+  border-bottom:1px solid color-mix(in srgb,var(--line) 75%,transparent)}
+@supports not (backdrop-filter:blur(4px)){.cz-top{background:var(--paper)}}
+.cz-top h1{font-family:"Reem Kufi",Plex,sans-serif;font-size:var(--t-h1,22px);font-weight:700;margin:0;
+  padding-block:2px;line-height:1.8;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cz-top>span{display:flex;flex-direction:column;justify-content:center;flex:1;min-width:0}
+.cz-top>span h1{flex:none;line-height:1.72;padding-block:1px}
+.cz-top .cz-sub{font-size:var(--t-2xs,11.5px);color:var(--soft);font-weight:500;white-space:nowrap}
+.cz-top .cz-sub:empty{display:none}
+.cz-back,.cz-ico{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:var(--r-pill,999px);
+  color:var(--ink);border:1px solid color-mix(in srgb,var(--line) 90%,transparent);background:var(--card);flex:none;
+  box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 2px 6px -4px rgba(28,27,25,.35);transition:transform 120ms var(--ease, ease)}
+.cz-ico{color:var(--nile)}
+.cz-back svg,.cz-ico svg{width:20px;height:20px}
+.cz-back:active,.cz-ico:active{transform:scale(.95)}
+
+/* ---------- assistant card + code card ---------- */
+.cz-zika{margin:14px var(--gutter,18px) 0;display:flex;align-items:center;gap:13px;width:calc(100% - 2*var(--gutter,18px));
+  text-align:start;border:1px solid color-mix(in srgb,var(--gold) 26%,var(--line));border-radius:var(--r-md,14px);
+  padding:12px 16px 12px 14px;background:
+    radial-gradient(120% 140% at 88% -20%, color-mix(in srgb,var(--gold) 12%,transparent), transparent 60%),
+    var(--card);
+  box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 10px 22px -18px rgba(28,27,25,.55)}
+.cz-zika .emb{width:42px;height:42px;flex:none;border-radius:var(--r-pill,999px);display:flex;align-items:center;justify-content:center;
+  background:color-mix(in srgb,var(--gold) 14%,var(--paper));border:1px solid color-mix(in srgb,var(--gold) 32%,var(--line))}
+.cz-zika .emb svg{width:22px;height:22px;color:var(--gold)}
+.cz-zika .t{flex:1;min-width:0}
+.cz-zika .t b{display:block;font-family:"Reem Kufi",Plex,sans-serif;font-size:var(--t-h2,18px);color:var(--ink);line-height:1.5}
+.cz-zika .t span{display:block;font-size:var(--t-xs,12.5px);color:var(--soft);margin-top:2px}
+.zkav{display:block;border-radius:50%;flex:none;background:#FDF5E8}
+.cz-zika .zkav{width:42px;height:42px}
+.zkh{width:34px;height:34px;margin-inline-end:2px}
+
+.cz-acts{display:flex;gap:8px;padding:12px var(--gutter,18px) 4px;flex-wrap:wrap}
+.cz-acts button{display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 15px;border-radius:var(--r-pill,999px);
+  border:1px solid color-mix(in srgb,var(--line) 92%,transparent);background:var(--card);font-size:var(--t-sm,14px);font-weight:600;color:var(--ink);
+  box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 3px 10px -8px rgba(28,27,25,.5);transition:transform 120ms var(--ease,ease)}
+.cz-acts button svg{width:17px;height:17px;color:var(--nile)}
+.cz-acts button:active{transform:scale(.97)}
+.cz-acts button.on{background:var(--nile);color:#fff;border-color:var(--nile)}
+.cz-acts button.on svg{color:#fff}
+
+.cz-code{margin:12px var(--gutter,18px) 0;background:var(--card);border:1px solid color-mix(in srgb,var(--line) 92%,transparent);
+  border-radius:var(--r-md,14px);padding:13px 16px;display:flex;align-items:center;gap:12px;
+  box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 8px 20px -18px rgba(28,27,25,.6)}
+.cz-code .k{font-size:var(--t-xs,12.5px);color:var(--soft)}
+.cz-code b{font-size:19px;letter-spacing:.6px;font-family:"Reem Kufi",Plex,sans-serif;color:var(--nile);line-height:1.6}
+.cz-code .grow{flex:1;min-width:0}
+.cz-copy{font-size:var(--t-xs,12.5px);font-weight:600;color:var(--nile);border:1px solid color-mix(in srgb,var(--nile) 22%,var(--line));
+  border-radius:var(--r-pill,999px);padding:7px 14px;background:color-mix(in srgb,var(--nile) 6%,var(--paper))}
+
+/* ---------- conversation list ---------- */
+.cz-list{margin:8px 0 0;padding:0;list-style:none}
+.cz-row{display:flex;align-items:center;gap:12px;width:100%;text-align:start;padding:12px var(--gutter,18px);
+  border-bottom:1px solid color-mix(in srgb,var(--line) 55%,transparent);background:none;position:relative;
+  transition:background 140ms var(--ease,ease)}
+.cz-row:active{background:color-mix(in srgb,var(--nile) 7%,transparent)}
+.cz-row.un{background:color-mix(in srgb,var(--nile) 4%,transparent)}
+.cz-av{width:46px;height:46px;flex:none;border-radius:var(--r-pill,999px);display:flex;align-items:center;justify-content:center;
+  font-weight:700;font-size:15px;font-family:"Reem Kufi",Plex,sans-serif;color:var(--nile);
+  background:radial-gradient(120% 120% at 30% 0%, #fff, color-mix(in srgb,var(--nile) 14%,var(--paper)));
+  border:1px solid color-mix(in srgb,var(--nile) 18%,var(--line));
+  box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 4px 10px -8px rgba(28,27,25,.6)}
+.cz-av.grp{color:#8a6212;background:radial-gradient(120% 120% at 30% 0%, #fff, color-mix(in srgb,var(--gold) 16%,var(--paper)));
+  border-color:color-mix(in srgb,var(--gold) 30%,var(--line))}
+.cz-row .m{flex:1;min-width:0}
+.cz-row .m b{display:block;font-weight:600;font-size:var(--t-body,16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cz-row.un .m b{font-weight:700}
+.cz-row .m span{display:block;font-size:var(--t-xs,12.5px);color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.cz-row.un .m span{color:color-mix(in srgb,var(--ink) 70%,var(--soft))}
+.cz-row .r{flex:none;text-align:end;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.cz-row .r time{font-size:var(--t-2xs,11.5px);color:var(--soft)}
+.cz-dot{min-width:21px;height:21px;padding:0 6px;border-radius:var(--r-pill,999px);background:var(--nile);color:#fff;
+  font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 2px 6px -3px rgba(14,74,90,.8)}
+.cz-empty{margin:22px var(--gutter,18px);text-align:center;color:var(--soft);font-size:var(--t-sm,14px);line-height:1.9}
+.cz-empty b{display:block;font-family:"Reem Kufi",Plex,sans-serif;color:var(--ink);font-size:var(--t-h2,18px);margin-bottom:6px}
+.cz-emptyart{display:flex;justify-content:center;margin:8px 0 14px}
+.cz-emptyart img{width:118px;height:auto;opacity:.95;filter:drop-shadow(0 8px 14px rgba(28,27,25,.10))}
+/* welcome: composed, not a void */
+.cz-wel{min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  padding:10px var(--gutter,18px) 20px;text-align:center;position:relative;isolation:isolate}
+.cz-wel:before{content:"";position:absolute;inset:auto 0 8% 0;height:250px;z-index:-1;pointer-events:none;
+  background:radial-gradient(58% 50% at 50% 42%, color-mix(in srgb,var(--gold) 15%,transparent), transparent 72%)}
+.cz-welart{width:150px;max-width:50%;height:auto;
+  filter:drop-shadow(0 18px 26px rgba(28,27,25,.16)) drop-shadow(0 2px 0 rgba(255,255,255,.35))}
+.cz-wel h2{font-family:"Reem Kufi",Plex,sans-serif;font-size:21px;line-height:1.6;color:var(--ink);margin:2px 0 0}
+.cz-wel p{font-size:var(--t-sm,14px);line-height:1.9;color:var(--soft);max-width:330px;margin:0}
+.cz-wel .cz-welacts{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+.cz-wel .cz-welacts button{font-family:"Reem Kufi",Plex,sans-serif;font-size:13.5px;font-weight:600;padding:10px 16px;border-radius:999px;
+  border:1px solid color-mix(in srgb,var(--nile) 22%,var(--line));background:var(--card);color:var(--nile);cursor:pointer}
+.cz-wel .cz-welacts button.pri{background:var(--nile);color:#fff;border-color:transparent}
+@media (prefers-reduced-motion:no-preference){.cz-welart{animation:czFloat 6s ease-in-out infinite}}
+@keyframes czFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+
+/* ---------- thread ---------- */
+.cz-thread{min-height:calc(100vh - 210px);padding:14px var(--gutter,18px) 176px;display:flex;flex-direction:column;gap:10px;
+  background:
+    radial-gradient(90% 40% at 50% -8%, rgba(255,255,255,.55), transparent 70%),
+    radial-gradient(rgba(28,27,25,.035) 1px, transparent 1px);
+  background-size:auto, 15px 15px}
+.cz-day{align-self:center;display:flex;align-items:center;gap:10px;margin:8px 0 2px;width:100%;max-width:340px}
+.cz-day:before,.cz-day:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--line) 90%,transparent),transparent)}
+.cz-day span{font-size:var(--t-2xs,11.5px);color:var(--soft);white-space:nowrap;padding:2px 10px;border-radius:var(--r-pill,999px);
+  background:color-mix(in srgb,var(--paper) 70%,transparent);border:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.cz-sys{align-self:center;text-align:center;font-size:13px;line-height:1.85;color:var(--soft);background:color-mix(in srgb,var(--paper) 78%,transparent);
+  border:1px solid color-mix(in srgb,var(--line) 55%,transparent);border-radius:var(--r-pill,999px);padding:3px 12px;max-width:88%}
+
+.cz-msg{max-width:80%;display:flex;flex-direction:column;gap:4px;animation:czIn 190ms var(--ease,ease) both;align-self:flex-end}
+.cz-msg.me{align-self:flex-start;align-items:flex-start}
+.cz-msg .who{font-size:var(--t-2xs,11.5px);color:var(--soft);padding:0 8px;font-weight:600}
+.cz-bub{unicode-bidi:plaintext;background:var(--card);border:1px solid color-mix(in srgb,var(--line) 92%,transparent);border-radius:16px 16px 16px 6px;
+  padding:10px 14px;font-size:var(--t-body,16px);line-height:1.8;white-space:pre-wrap;word-break:break-word;position:relative;
+  box-shadow:0 1px 0 rgba(255,255,255,.85) inset,0 6px 16px -14px rgba(28,27,25,.75)}
+.cz-msg.me .cz-bub{background:linear-gradient(180deg,color-mix(in srgb,var(--nile) 94%,#fff),var(--nile));color:#fff;border-color:transparent;
+  border-radius:16px 16px 6px 16px;box-shadow:0 8px 18px -14px rgba(14,74,90,.9)}
+.cz-msg.me .cz-bub a{color:#fff}
+.cz-msg .tm{font-size:10.5px;color:var(--soft);padding:0 8px;opacity:.85}
+.cz-msg.tmp .cz-bub{opacity:.72}
+.cz-msg.tmp .tm{display:none}
+.cz-bub img{display:block;max-width:236px;width:100%;height:auto;border-radius:12px;margin:2px 0;opacity:0;transition:opacity 220ms var(--ease,ease)}
+.cz-bub img.in{opacity:1}
+.cz-bub .cz-f{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;min-width:170px}
+.cz-bub .cz-f svg{width:26px;height:26px;flex:none;color:var(--nile)}
+.cz-msg.me .cz-bub .cz-f svg{color:#fff}
+.cz-bub .cz-f b{display:block;font-size:var(--t-sm,14px);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+.cz-bub .cz-f span{display:block;font-size:11px;opacity:.75}
+.cz-more{align-self:center;font-size:var(--t-xs,12.5px);color:var(--nile);font-weight:600;padding:7px 15px;border-radius:var(--r-pill,999px);
+  border:1px solid color-mix(in srgb,var(--nile) 20%,var(--line));background:var(--card);margin:2px 0 8px;
+  box-shadow:0 3px 10px -8px rgba(28,27,25,.6)}
+.cz-typing{align-self:flex-end;color:var(--soft);font-size:var(--t-xs,12.5px);padding:2px 8px}
+
+/* incoming rows: avatar on the left, bubble hugging it */
+.cz-inrow{display:flex;flex-direction:row-reverse;align-items:flex-start;gap:8px;max-width:88%;align-self:flex-end}
+.cz-inrow .cz-iav{flex:none;margin-top:2px}
+.cz-inrow .cz-avt.sm{width:28px;height:28px;font-size:11px}
+.cz-inrow .cz-msg{max-width:none;align-self:auto;align-items:flex-end}
+.cz-inrow.grp .cz-iav{visibility:hidden}
+
+/* assistant rows */
+.cz-airow{display:flex;flex-direction:row-reverse;align-items:flex-start;gap:7px;max-width:94%;align-self:flex-end}
+.cz-airow .zkav{width:26px;height:26px;margin-top:3px;box-shadow:0 2px 6px -4px rgba(28,27,25,.7)}
+.cz-airow .cz-msg{max-width:none;align-items:flex-end;align-self:auto}
+.cz-msg.ai .cz-bub{border-color:color-mix(in srgb,var(--gold) 34%,var(--line));color:#221E17;
+  background:linear-gradient(180deg,#fffdf8,color-mix(in srgb,var(--gold) 5%,#fffdf8));
+  border-radius:16px 16px 16px 6px}
+.cz-msg.ai .who{color:color-mix(in srgb,var(--gold) 72%,#6B4E12)}
+.cz-msg.ai .tm{color:#8A7A5C;opacity:1}
+[data-theme="dark"] .cz-msg.ai .tm{color:#B9A98A}
+[data-theme="dark"] .cz-chips button{color:color-mix(in srgb,var(--gold) 70%,#fff)}
+[data-theme="dark"] .cz-msg.ai .who{color:color-mix(in srgb,var(--gold) 88%,#fff)}
+[data-theme="dark"] .cz-tag{color:#E8CE8E;background:color-mix(in srgb,var(--gold) 22%,transparent)}
+.cz-tag{font-style:normal;font-size:10px;font-weight:600;color:#8a6212;background:color-mix(in srgb,var(--gold) 16%,transparent);
+  border-radius:6px;padding:1px 5px;margin-inline-start:4px;vertical-align:1px}
+.cz-think{color:var(--soft);font-size:var(--t-xs,12.5px);padding:10px 14px;background:var(--card);border-radius:14px;
+  border:1px solid color-mix(in srgb,var(--line) 80%,transparent);animation:czPulse 1.4s ease-in-out infinite}
+
+/* ---------- composer ---------- */
+.cz-form{position:fixed;left:0;right:0;bottom:calc(var(--bar,64px) + env(safe-area-inset-bottom));z-index:7;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--paper) 60%,transparent),var(--paper) 40%);
+  padding:8px 12px calc(8px + env(safe-area-inset-bottom) * .2)}
+.cz-form .in{max-width:760px;margin:0 auto;display:flex;align-items:flex-end;gap:8px;background:var(--card);
+  border:1px solid color-mix(in srgb,var(--line) 92%,transparent);border-radius:20px;padding:6px;
+  box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 10px 26px -22px rgba(28,27,25,.9),0 2px 6px -5px rgba(28,27,25,.4)}
+.cz-form textarea{flex:1;min-height:38px;max-height:120px;resize:none;border:0;background:transparent;color:var(--ink);
+  font:inherit;font-size:var(--t-body,16px);padding:8px 8px;line-height:1.5;border-radius:12px}
+.cz-form textarea:focus{outline:none}
+.cz-form .in:focus-within{border-color:color-mix(in srgb,var(--nile) 40%,var(--line));
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--nile) 12%,transparent),0 1px 0 rgba(255,255,255,.9) inset}
+.cz-form .at{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:12px;
+  color:var(--nile);background:color-mix(in srgb,var(--nile) 6%,transparent);border:1px solid transparent;transition:background 140ms ease}
+.cz-form .at svg{width:21px;height:21px}
+.cz-form .at:active{background:color-mix(in srgb,var(--nile) 14%,transparent)}
+.cz-form .send{width:42px;height:42px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:14px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--nile) 92%,#fff),var(--nile));color:#fff;
+  box-shadow:0 6px 14px -8px rgba(14,74,90,.9),0 1px 0 rgba(255,255,255,.25) inset;transition:transform 120ms ease}
+.cz-form .send svg{width:19px;height:19px}
+.cz-form .send:active{transform:scale(.95)}
+.cz-form .send[disabled]{opacity:.5;box-shadow:none}
+.cz-att{max-width:760px;margin:0 auto 6px;display:flex;align-items:center;gap:10px;background:var(--card);
+  border:1px solid color-mix(in srgb,var(--line) 90%,transparent);border-radius:14px;padding:7px 10px;font-size:var(--t-xs,12.5px);
+  box-shadow:0 6px 16px -14px rgba(28,27,25,.7)}
+.cz-att img{width:40px;height:40px;object-fit:cover;border-radius:9px}
+.cz-att .x{margin-inline-start:auto;color:var(--pen);font-weight:700;padding:2px 8px}
+
+/* ---------- assistant screen ---------- */
+.cz-zikabody{padding:12px var(--gutter,18px) 100px;display:flex;flex-direction:column;gap:9px;
+  background:radial-gradient(90% 40% at 50% -8%, rgba(255,255,255,.5), transparent 70%)}
+.cz-chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.cz-chips::-webkit-scrollbar{display:none}
+.cz-chips button{flex:none;font-size:var(--t-xs,12.5px);font-weight:600;color:var(--nile);background:var(--card);
+  border:1px solid color-mix(in srgb,var(--nile) 18%,var(--line));border-radius:var(--r-pill,999px);padding:8px 13px;
+  box-shadow:0 3px 10px -9px rgba(28,27,25,.7)}
+.cz-hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:8px 12px 16px}
+.cz-hero img{width:132px;height:auto;filter:drop-shadow(0 10px 16px rgba(28,27,25,.12))}
+.cz-hero b{font-family:"Reem Kufi",Plex,sans-serif;font-size:var(--t-h2,18px);color:var(--ink);line-height:1.6}
+.cz-hero span{font-size:var(--t-sm,14px);color:var(--soft);line-height:1.85;max-width:330px}
+
+/* ---------- sheet ---------- */
+.cz-sheet{position:fixed;inset:0;z-index:40;background:rgba(20,19,17,.45);display:flex;align-items:flex-end;justify-content:center;
+  animation:czFade 140ms ease both}
+.cz-sheet .p{background:var(--paper);width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:18px 18px calc(20px + env(safe-area-inset-bottom));
+  max-height:86vh;overflow:auto;box-shadow:0 -20px 40px -30px rgba(0,0,0,.5);animation:czUp 200ms var(--ease,ease) both}
+.cz-sheet h2{font-family:"Reem Kufi",Plex,sans-serif;font-size:var(--t-h2,18px);margin:0 0 4px;line-height:1.6}
+.cz-sheet .sub{font-size:var(--t-xs,12.5px);color:var(--soft);margin:0 0 14px;line-height:1.85}
+.cz-sheet label{display:block;font-size:var(--t-xs,12.5px);color:var(--soft);margin:12px 0 5px}
+.cz-sheet input,.cz-sheet textarea{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--card);
+  color:var(--ink);font:inherit;font-size:var(--t-body,16px);padding:11px 13px}
+.cz-sheet input:focus,.cz-sheet textarea:focus{outline:2px solid var(--nile);outline-offset:1px}
+.cz-sheet .go{width:100%;margin-top:14px;height:50px;border-radius:14px;background:var(--nile);color:#fff;font-weight:700;font-size:var(--t-body,16px);
+  box-shadow:0 10px 20px -14px rgba(14,74,90,.9)}
+.cz-sheet .go[disabled]{opacity:.45;box-shadow:none}
+.cz-sheet .cancel{width:100%;margin-top:8px;height:44px;color:var(--soft);font-weight:600}
+.cz-sheet .danger{color:var(--pen)}
+.cz-sheet .err{color:var(--pen);font-size:var(--t-xs,12.5px);margin-top:10px;min-height:16px}
+
+/* ---------- motion ---------- */
+@keyframes czIn{from{opacity:0;transform:translateY(5px) scale(.995)}to{opacity:1;transform:none}}
+@keyframes czPulse{0%,100%{opacity:.75}50%{opacity:1}}
+@keyframes czFade{from{opacity:0}to{opacity:1}}
+@keyframes czUp{from{transform:translateY(14px)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){
+  .cz-msg,.cz-sheet,.cz-sheet .p{animation:none}
+  .cz-think{animation:none}
+  .cz-bub img{transition:none;opacity:1}
+}
+
+/* ---------- wide screens ---------- */
+@media (min-width:1024px){
+  .cz{max-width:860px}
+  .cz-form{bottom:0;padding:10px 24px 16px}
+  .cz-thread{min-height:56vh;padding-bottom:110px}
+  .cz-msg{max-width:64%}
+  .cz-airow{max-width:72%}
+  .cz-form .in{max-width:860px}
+  .cz-top{position:static;background:none;backdrop-filter:none;border-bottom:1px solid var(--line);padding-inline:0}
+  .cz-list,.cz-acts,.cz-zika,.cz-code,.cz-empty{margin-inline:0}
+  .cz-row{padding-inline:12px;border-radius:12px;border-bottom:0}
+  .cz-row+.cz-row{margin-top:2px}
+}
+
+/* ---------- wide screens: keep the column human ---------- */
+@media (min-width:1024px){
+  .cz-list{max-width:620px;margin-inline:auto}
+  .cz-acts,.cz-zika,.cz-code{max-width:620px;margin-inline:auto}
+  .cz-thread,.cz-zikabody{max-width:700px;margin-inline:auto;width:100%}
+  .cz-form{max-width:700px;margin-inline:auto}
+  .cz-top{max-width:700px;margin-inline:auto}
+}
+
+/* ---------- profile pictures ---------- */
+.cz-avt{width:40px;height:40px;border-radius:50%;flex:none;object-fit:cover;background:#FDF5E8;display:block;
+  border:1px solid color-mix(in srgb,var(--line) 80%,transparent)}
+.cz-avt.ini{display:flex;align-items:center;justify-content:center;font-family:"Reem Kufi",Plex,sans-serif;font-weight:700;
+  font-size:15px;color:#fff;letter-spacing:.02em;background:hsl(var(--h,180) 36% 42%);border-color:transparent;
+  text-shadow:0 1px 1px rgba(0,0,0,.12)}
+.cz-avt.grp{background:hsl(193 34% 38%)}
+.cz-avt.room{background:linear-gradient(150deg,#1E5F55,#123C36);color:#F3E3BF}
+.cz-av.room{color:#F3E3BF;background:linear-gradient(150deg,#1E5F55,#123C36)}
+.cz-avt.xs{width:17px;height:17px;font-size:8.5px;display:inline-flex;margin-inline-end:5px;vertical-align:-3px}
+.cz-avt.sm{width:28px;height:28px;font-size:11px}
+.cz-avt.big{width:88px;height:88px;font-size:30px;margin:0 auto 4px}
+.cz-avt.me-av{width:42px;height:42px;font-size:15px}
+.cz-hav{display:flex;align-items:center;flex:none}
+.cz-avprev{display:flex;justify-content:center;padding:10px 0 12px}
+.cz-mlist{display:flex;flex-direction:column;gap:2px;margin:6px 0 12px;max-height:190px;overflow:auto}
+.cz-mlist .r{display:flex;align-items:center;gap:9px;padding:5px 2px;font-size:var(--t-sm,14px);color:var(--ink)}
+.cz-mlist .r b{font-weight:600}
+.cz-mlist .r i{margin-inline-start:auto;font-style:normal;font-size:var(--t-2xs,11.5px);color:var(--soft)}
+@media (prefers-reduced-motion:no-preference){.cz-avt{transition:transform .18s ease}}
+
+.cz-modh{font-family:"Reem Kufi",Plex,sans-serif;font-size:12px;letter-spacing:.02em;color:var(--soft);margin:14px 0 6px}
+.cz-modl .r{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:7px 10px;border-radius:12px;background:color-mix(in srgb,var(--paper) 80%,transparent);margin-bottom:6px}
+.cz-modl .r b{font-weight:500;font-size:12.5px;color:var(--pen);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.cz-mdel{flex:none;border:0;background:transparent;color:#9B3B2E;font:inherit;font-size:12px;padding:4px 6px;border-radius:8px;cursor:pointer}
+.cz-mdel:disabled{opacity:.5}
+
+.zkp{display:block;margin:0 auto;will-change:transform}
+@media (prefers-reduced-motion:no-preference){
+  .zk-st-idle{animation:zkFloat 5.2s ease-in-out infinite}
+  .zk-st-think{animation:zkThink 2.6s ease-in-out infinite}
+  .zk-st-answer{animation:zkBob 1.4s ease-in-out infinite}
+  .zk-st-happy{animation:zkHop .9s cubic-bezier(.3,.7,.4,1) 2}
+  .zk-st-idea{animation:zkPop 1.6s ease-out 1}
+}
+@keyframes zkFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes zkThink{0%,100%{transform:rotate(0) translateY(0)}35%{transform:rotate(-2.5deg) translateY(-2px)}70%{transform:rotate(2deg) translateY(0)}}
+@keyframes zkBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
+@keyframes zkHop{0%{transform:translateY(0) scale(1)}30%{transform:translateY(-7px) scale(1.03)}60%{transform:translateY(0) scale(.99)}100%{transform:translateY(0) scale(1)}}
+@keyframes zkPop{0%{transform:scale(.94)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
+
+/* ---------- glass header (thread views) ---------- */
+/* ratios taken from his reference: avatar D, capsule ~2.3D wide and ~0.85D tall
+   overlapping the avatar's bottom by ~0.27D, side circles 0.72D at the avatar's centre. */
+.cz-gtop{--gd:52px;position:sticky;top:0;z-index:7;display:flex;flex-direction:column;align-items:center;
+  padding:calc(9px + env(safe-area-inset-top)) var(--gutter,18px) 7px;
+  background:none;border:0;box-shadow:none;transition:padding .24s var(--ease,ease)}
+/* the glass layer: solid where the avatar and capsule sit, then it melts into the thread */
+.cz-gtop:before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:linear-gradient(to bottom,var(--paper) 0%,var(--paper) 86%,color-mix(in srgb,var(--paper) 86%,transparent) 94%,transparent 100%);
+  -webkit-backdrop-filter:blur(26px) saturate(1.1);backdrop-filter:blur(26px) saturate(1.1);
+  -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 90%,rgba(0,0,0,.45) 96%,transparent 100%);
+  mask-image:linear-gradient(to bottom,#000 0%,#000 90%,rgba(0,0,0,.45) 96%,transparent 100%)}
+.cz-gtop>*{position:relative;z-index:1}
+.cz-gbar{position:relative;display:flex;justify-content:center;width:100%;max-width:none;margin-inline:auto}
+.cz-gmid{display:flex;flex-direction:column;align-items:center;min-width:0;width:100%}
+.cz-gbtn{position:absolute;top:calc(var(--gd) / 2 - 17px);width:34px;height:34px;flex:none;border:0;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  color:var(--ink);background:color-mix(in srgb,var(--paper) 86%,transparent);
+  -webkit-backdrop-filter:blur(20px) saturate(1.12);backdrop-filter:blur(20px) saturate(1.12);
+  box-shadow:0 1px 0 rgba(255,255,255,.32) inset,0 16px 30px -20px rgba(24,22,18,.6);
+  transition:transform .16s var(--ease,ease),width .24s var(--ease,ease),height .24s var(--ease,ease)}
+.cz-gbtn svg{width:16px;height:16px}
+.cz-gbtn:active{transform:scale(.94)}
+.cz-gbar .cz-gbtn:first-of-type{inset-inline-start:0}
+.cz-gbar .cz-gbtn:last-of-type{inset-inline-end:0}
+.cz-gav{width:var(--gd);height:var(--gd);border-radius:50%;overflow:hidden;flex:none;background:var(--card);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--gold) 62%,transparent),0 16px 30px -20px rgba(24,22,18,.6);
+  transition:width .24s var(--ease,ease),height .24s var(--ease,ease),box-shadow .24s var(--ease,ease)}
+.cz-gav .cz-avt{width:100%;height:100%;border:0;border-radius:50%;font-size:18px}
+.cz-gav .zkav{width:100%!important;height:100%!important;object-fit:contain;border-radius:50%}
+.cz-gav .roomav{object-fit:cover;object-position:50% 46%;transform:scale(1.02)}
+.cz-gcap{position:relative;z-index:2;display:inline-flex;align-items:center;gap:6px;justify-content:center;
+  margin-top:calc(var(--gd) * -.27);
+  width:min(calc(var(--gd) * 2.3),calc(100% - 88px));max-width:100%;
+  padding:3px 11px 3px;border-radius:14px;
+  background:var(--nile);color:#FBF3E6;
+  box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 20px 34px -24px rgba(24,22,18,.75);
+  transition:margin .24s var(--ease,ease),padding .24s var(--ease,ease),width .24s var(--ease,ease)}
+.cz-gchev{display:flex;color:color-mix(in srgb,#FBF3E6 62%,transparent);flex:none}
+.cz-gchev svg{width:11px;height:11px}
+.cz-gtxt{display:flex;flex-direction:column;align-items:center;min-width:0;line-height:1.22;max-width:100%;overflow:hidden;padding-top:1px}
+.cz-gtxt b{font-family:"Reem Kufi",Plex,sans-serif;font-weight:700;font-size:12.5px;color:#FBF3E6;
+  line-height:1.45;
+  max-width:100%;white-space:nowrap;overflow:visible}
+.cz-gtop .cz-sub{font-size:9px;color:color-mix(in srgb,#FBF3E6 66%,transparent);font-weight:500;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.cz-gtop .cz-sub:empty{display:none}
+[data-theme="dark"] .cz-gcap{background:#22322F}
+@media (min-width:1024px){
+  .cz-gtop{--gd:60px}
+  .cz-gtop{max-width:760px;margin-inline:auto;width:100%;border-radius:0 0 26px 26px}
+  .cz-thread{max-width:760px;margin-inline:auto;width:100%}
+  .cz-form{max-width:760px;margin-inline:auto;width:100%}
+  .cz-gbtn{width:34px;height:34px;top:calc(var(--gd) / 2 - 17px)}
+  .cz-gbtn svg{width:16px;height:16px}
+}
+@media (prefers-reduced-motion:reduce){
+  .cz-gtop,.cz-gav,.cz-gcap,.cz-gbtn{transition:none}
+}
+
+/* ---------- desktop: one column, the thread scrolls inside it, rail on the far side ---------- */
+@media (min-width:1024px){
+  body{padding-left:104px}
+  .nav{left:0;right:auto;top:0;bottom:0;width:104px;padding:16px 0 12px;border-top:0;
+    border-inline-end:1px solid color-mix(in srgb,var(--line) 80%,transparent);
+    box-shadow:0 0 34px -30px rgba(28,27,25,.55);
+    background:color-mix(in srgb,var(--paper) 97%,transparent);
+    display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+  .nav div{flex-direction:column;gap:2px;max-width:none;width:100%;margin:0;padding:0 9px}
+  .nav a{flex:none;width:100%;height:auto;padding:11px 0 10px;border-radius:14px;gap:5px;font-size:11px}
+  .nav a svg{width:22px;height:22px}
+  .nav a.on{background:color-mix(in srgb,var(--nile) 9%,transparent)}
+  .nav a.on:before{top:50%;left:-9px;right:auto;transform:translateY(-50%);width:3px;height:24px;border-radius:0 4px 4px 0}
+
+  .cz.is-thread{display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:760px;margin-inline:auto;padding:0}
+  .cz.is-thread .cz-gtop{position:relative;top:auto;flex:none;width:100%;max-width:none;margin:0;padding-inline:0;border-radius:0 0 26px 26px}
+  .cz.is-thread .cz-gbar{max-width:none;width:100%}
+  .cz.is-thread .cz-thread{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+    max-width:none;width:100%;margin:0;padding-bottom:104px;
+    scrollbar-width:none;-ms-overflow-style:none}
+  .cz.is-thread .cz-thread::-webkit-scrollbar{width:0;height:0;display:none}
+  .cz.is-thread .cz-form{position:static;left:auto;right:auto;bottom:auto;flex:none;width:100%;max-width:none;
+    margin:0;padding:8px 0 14px;background:linear-gradient(to top,var(--paper) 42%,transparent)}
+  .cz.is-thread .cz-form .in{max-width:none}
+  .cz.is-thread .cz-att{max-width:none}
+}
+
+/* desktop thread takes the whole stage: no page scroll, column centred in what the rail leaves */
+@media (min-width:1024px){
+  body:has(.cz.is-thread){padding-right:0;overflow:hidden}
+  #app:has(.cz.is-thread){max-width:none;padding:0}
+}
+
+/* ---------- dark: the thread's paper wash must not turn into a grey panel ---------- */
+[data-theme="dark"] .cz-thread,[data-theme="dark"] .cz-zikabody{background:
+  radial-gradient(90% 40% at 50% -8%, rgba(255,255,255,.05), transparent 70%),
+  radial-gradient(rgba(255,255,255,.028) 1px, transparent 1px);
+  background-size:auto,15px 15px}
+[data-theme="dark"] .cz-day span,[data-theme="dark"] .cz-sys{background:color-mix(in srgb,var(--card) 80%,transparent);
+  border-color:color-mix(in srgb,var(--line) 85%,transparent);color:var(--soft)}
+
+/* the thread's own column: messages render here, so a redraw never wipes anything above it */
+.cz-stream{display:flex;flex-direction:column;gap:10px;flex:0 0 auto}
+
+/* ============================================================
+   البروفايل، قائمة الرسالة، الريأكت، الرد، والتنظيم (14 Dec 2026)
+   ============================================================ */
+/* ---------- قائمة الضغط المطول ---------- */
+.cz-mmenu{position:fixed;z-index:60;min-width:198px;max-width:min(320px,calc(100vw - 16px));
+  background:var(--card);border:1px solid color-mix(in srgb,var(--line) 92%,transparent);border-radius:16px;padding:6px;
+  box-shadow:0 24px 44px -28px rgba(24,22,18,.7),0 2px 0 rgba(255,255,255,.6) inset;
+  opacity:0;transform:scale(.92);transition:opacity .14s var(--ease,ease),transform .16s var(--ease,ease)}
+.cz-mmenu.in{opacity:1;transform:none}
+.cz-mmenu button{background:none;border:0;font:inherit;cursor:pointer}
+.cz-mmenu .cz-q{display:flex;gap:2px;justify-content:space-between;padding:2px 2px 6px;
+  border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.cz-mmenu .cz-q.all{flex-wrap:wrap;justify-content:flex-start;max-height:176px;overflow:auto}
+.cz-mmenu .cz-q button{width:34px;height:34px;border-radius:10px;font-size:19px;line-height:1;
+  display:flex;align-items:center;justify-content:center;transition:transform .12s var(--ease,ease)}
+.cz-mmenu .cz-q button:active{background:color-mix(in srgb,var(--nile) 10%,transparent);transform:scale(.9)}
+.cz-mmenu .cz-q .more{color:var(--soft);font-size:17px}
+.cz-mmenu .cz-mitems{display:flex;flex-direction:column;padding-top:4px}
+.cz-mmenu .cz-mitems button{text-align:start;padding:9px 11px;border-radius:10px;font-size:14px;color:var(--ink);font-weight:600}
+.cz-mmenu .cz-mitems button:active{background:color-mix(in srgb,var(--nile) 9%,transparent)}
+.cz-mmenu .cz-mitems .danger{color:var(--pen)}
+[data-theme="dark"] .cz-mmenu{background:#22302E;box-shadow:0 24px 44px -26px rgba(0,0,0,.85),0 1px 0 rgba(255,255,255,.05) inset}
+
+/* ---------- الريأكت تحت الرسالة ---------- */
+.cz-rx{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px;padding:0 4px}
+.cz-msg.me .cz-rx{justify-content:flex-end}
+.cz-rxc{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 8px;border-radius:999px;font-size:13px;
+  background:color-mix(in srgb,var(--card) 92%,transparent);
+  border:1px solid color-mix(in srgb,var(--line) 85%,transparent);color:var(--ink)}
+.cz-rxc b{font-size:11px;font-weight:700;color:var(--soft)}
+.cz-rxc.on{background:color-mix(in srgb,var(--nile) 12%,var(--card));border-color:color-mix(in srgb,var(--nile) 34%,var(--line))}
+.cz-rxc.on b{color:var(--nile)}
+
+/* ---------- الرد ---------- */
+.cz-quote{display:flex;flex-direction:column;gap:1px;margin:-2px 0 6px;padding:5px 9px;border-radius:10px;
+  background:color-mix(in srgb,var(--nile) 7%,transparent);border:1px solid color-mix(in srgb,var(--nile) 14%,transparent)}
+.cz-quote b{font-size:11px;font-weight:700;color:var(--nile)}
+.cz-quote span{font-size:12px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cz-msg.me .cz-quote{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.2)}
+.cz-msg.me .cz-quote b{color:#FBF3E6}
+.cz-msg.me .cz-quote span{color:rgba(251,243,230,.82)}
+.cz-rep{display:flex;align-items:center;gap:7px;max-width:760px;margin:0 auto 6px;padding:6px 10px;border-radius:12px;
+  background:color-mix(in srgb,var(--nile) 8%,var(--card));
+  border:1px solid color-mix(in srgb,var(--nile) 18%,var(--line));font-size:12px}
+.cz-rep[hidden]{display:none}
+.cz-rep .k{color:var(--soft);flex:none}
+.cz-rep b{color:var(--nile);font-weight:700;flex:none}
+.cz-rep .q{color:var(--soft);min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cz-rep #czrepx{width:22px;height:22px;flex:none;border-radius:50%;border:0;
+  background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);font-size:15px;line-height:1}
+
+/* ---------- تجميع الرسايل وتنظيم الثريد ---------- */
+.cz-thread,.cz-stream{gap:12px}
+.cz-msg.grp{margin-top:-5px}
+.cz-msg.grp .cz-bub{border-top-left-radius:12px}
+.cz-msg.me.grp .cz-bub{border-top-left-radius:16px;border-top-right-radius:12px}
+.cz-dead{color:var(--soft);font-size:13px;background:color-mix(in srgb,var(--card) 65%,transparent);
+  border-style:dashed;box-shadow:none}
+.cz-msg .who{display:inline-flex;align-items:center;gap:6px;padding:0 2px;background:none;border:0;font:inherit;cursor:pointer}
+.cz-msg .who span{font-size:var(--t-2xs,11.5px);color:var(--soft);font-weight:600}
+.cz-day{margin:14px 0 4px}
+.cz-bub{padding:9px 13px;line-height:1.85}
+@media (min-width:1024px){.cz-msg{max-width:66%}}
+
+/* ---------- صفحة البروفايل (ستايل إنستجرام بهوية ذاكر) ---------- */
+.cz-prof{min-height:100vh;padding-bottom:40px}
+.cz-pbar{position:sticky;top:0;z-index:6;display:flex;direction:rtl;align-items:center;gap:10px;padding:10px var(--gutter,18px);
+  background:color-mix(in srgb,var(--paper) 92%,transparent);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.cz-pbar b{font-family:"Reem Kufi",Plex,sans-serif;font-size:15px;color:var(--ink)}
+.cz-pbarsp{flex:1}
+.cz-pbody{padding:0 0 24px}
+.cz-pcover{height:150px;position:relative;overflow:hidden;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--gold) 20%,var(--paper)) 0%,color-mix(in srgb,var(--nile) 14%,var(--paper)) 100%);
+  border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.cz-pcovl{position:absolute;inset:0;
+  background:radial-gradient(120% 150% at 100% 0%,color-mix(in srgb,var(--nile) 20%,transparent),transparent 62%)}
+.cz-pid{display:flex;justify-content:flex-start;padding:0 var(--gutter,18px);margin-top:-46px;position:relative;z-index:2}
+.cz-pavw{flex:none}
+.cz-avt.pbig{width:92px;height:92px;font-size:32px;box-shadow:0 0 0 4px var(--paper)}
+.cz-pmain{padding:10px var(--gutter,18px) 0}
+.cz-prow1{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.cz-pname{font-family:"Reem Kufi",Plex,sans-serif;font-size:20px;color:var(--ink);line-height:1.5}
+.cz-ph{font-size:13.5px;color:var(--soft);font-weight:600}
+.cz-pnums{display:flex;gap:18px;margin-top:10px;flex-wrap:wrap;align-items:baseline}
+.cz-pn{display:inline-flex;align-items:baseline;gap:5px;background:none;border:0;padding:0;font:inherit;font-size:12.5px;color:var(--soft);cursor:pointer}
+.cz-pn b{font-family:"Reem Kufi",Plex,sans-serif;font-size:15.5px;color:var(--ink);font-weight:700}
+.cz-pn[data-ptab]:hover,.cz-pn[data-ptab]:focus-visible{color:var(--nile)}
+.cz-pbio{margin-top:10px;font-size:13.5px;line-height:1.9;color:var(--ink)}
+.cz-pfollows{font-style:normal;display:inline-block;margin-inline-start:8px;font-size:11.5px;font-weight:700;color:var(--nile);
+  background:color-mix(in srgb,var(--nile) 10%,transparent);border-radius:7px;padding:1px 7px;vertical-align:1px}
+.cz-pcta{display:flex;gap:8px;padding:14px var(--gutter,18px) 0}
+.cz-fbtn.big{flex:1;height:44px;border-radius:12px;font-size:14px;font-weight:700;border:1px solid transparent;
+  background:var(--nile);color:#fff;cursor:pointer}
+.cz-fbtn.big.on{background:color-mix(in srgb,var(--nile) 10%,var(--card));color:var(--nile);border-color:color-mix(in srgb,var(--nile) 30%,var(--line))}
+.cz-msgbtn{width:44px;height:44px;flex:none;border-radius:12px;border:1px solid color-mix(in srgb,var(--line) 92%,transparent);
+  background:var(--card);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink)}
+.cz-msgbtn svg{width:20px;height:20px}
+.cz-ptabs{display:flex;margin-top:18px;border-bottom:1px solid color-mix(in srgb,var(--line) 75%,transparent)}
+.cz-ptabs button{flex:1;height:44px;border:0;background:none;font:inherit;font-size:13px;font-weight:600;color:var(--soft);cursor:pointer;position:relative}
+.cz-ptabs button.on{color:var(--ink)}
+.cz-ptabs button.on:after{content:"";position:absolute;inset-inline:22%;bottom:-1px;height:2px;border-radius:2px;background:var(--nile)}
+.cz-pgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px var(--gutter,18px) 0}
+.cz-ptile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;border-radius:14px;
+  border:1px solid color-mix(in srgb,var(--line) 80%,transparent);background:var(--card);cursor:pointer;font:inherit;color:inherit;min-width:0}
+.cz-ptile:hover,.cz-ptile:focus-visible{border-color:color-mix(in srgb,var(--nile) 26%,var(--line))}
+.cz-ptile b{font-size:13px;font-weight:600;color:var(--ink);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cz-ptile span{font-size:11px;color:var(--soft)}
+.cz-avt.ptile{width:54px;height:54px;font-size:20px}
+[data-theme="dark"] .cz-pcover{background:linear-gradient(160deg,color-mix(in srgb,var(--gold) 16%,#161f1e) 0%,color-mix(in srgb,var(--nile) 22%,#161f1e) 100%)}
+[data-theme="dark"] .cz-avt.pbig{box-shadow:0 0 0 4px #121a19}
+.cz-cme{display:flex;align-items:center;gap:10px;flex:1;min-width:0;background:none;border:0;padding:0;cursor:pointer;
+  text-align:start;font:inherit;color:inherit}
+.cz-pacts{display:flex;gap:10px;margin-top:20px;width:100%;max-width:320px}
+.cz-fbtn{flex:1;height:44px;border-radius:14px;border:1px solid transparent;background:var(--nile);color:#fff;
+  font-weight:700;font-size:14px}
+.cz-fbtn.on{background:color-mix(in srgb,var(--nile) 10%,var(--card));color:var(--nile);
+  border-color:color-mix(in srgb,var(--nile) 26%,var(--line))}
+.cz-rbtn{height:44px;padding:0 18px;border-radius:14px;border:1px solid var(--line);
+  background:var(--card);color:var(--pen);font-weight:600;font-size:13.5px}
+.cz-pnote{margin-top:10px;font-size:12px;color:var(--soft)}
+.cz-pme{margin-top:16px;font-size:12.5px;color:var(--soft)}
+
+/* ---------- اختيار الأعضاء من المتابعين ---------- */
+.cz-sheet .cz-pick{display:flex;flex-direction:column;gap:4px;max-height:44vh;overflow:auto;margin:6px 0 2px}
+.cz-sheet .cz-pk{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border:1px solid transparent;margin:0}
+.cz-sheet .cz-pk:has(input:checked){background:color-mix(in srgb,var(--nile) 8%,transparent);
+  border-color:color-mix(in srgb,var(--nile) 20%,var(--line))}
+.cz-sheet .cz-pk input{width:18px;height:18px;flex:none;accent-color:var(--nile);margin:0;padding:0}
+.cz-pkav{width:34px;height:34px;border-radius:50%;object-fit:cover;flex:none;display:flex;align-items:center;justify-content:center;
+  background:#FDF5E8;color:var(--nile);font-weight:700;font-size:14px}
+.cz-sheet .cz-pk .t{display:flex;flex-direction:column;min-width:0;text-align:start}
+.cz-sheet .cz-pk .t b{font-size:13.5px;font-weight:700;color:var(--ink)}
+.cz-sheet .cz-pk .t span{font-size:11.5px;color:var(--soft)}
+
+/* ---------- طابور الإبلاغات ---------- */
+.cz-repl{display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow:auto;margin:8px 0}
+.cz-rep1{border:1px solid var(--line);border-radius:12px;padding:10px 11px;background:var(--card)}
+.cz-rep1 .h{font-size:12.5px;color:var(--ink);line-height:1.7}
+.cz-rep1 .h i{font-style:normal;font-weight:700;font-size:11.5px;color:var(--nile)}
+.cz-rep1 .s{font-size:12.5px;color:var(--soft);margin:4px 0 8px;line-height:1.75}
+.cz-rep1 .a{display:flex;gap:6px;flex-wrap:wrap}
+.cz-rep1 .a button{font-size:12px;padding:6px 10px;border-radius:9px;border:1px solid var(--line);
+  background:transparent;color:var(--ink);font-weight:600}
+.cz-rep1 .a button[disabled]{opacity:.5}
+[data-theme="dark"] .cz-pav,[data-theme="dark"] .cz-pkav{background:#22302E;color:color-mix(in srgb,var(--gold) 70%,#FBF3E6)}
+
+/* ---------- زرار الخيارات: تلات نقط على الكمبيوتر ---------- */
+.cz-msg{position:relative}
+.cz-mmore{position:absolute;top:0;inset-inline-start:-40px;width:40px;height:40px;border:0;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;font-size:17px;line-height:1;
+  color:var(--soft);background:transparent;
+  opacity:.34;pointer-events:auto;transition:opacity .14s var(--ease,ease),background .14s var(--ease,ease)}
+.cz-msg.me .cz-mmore{inset-inline-start:auto;inset-inline-end:-40px}
+.cz-msg:hover .cz-mmore,.cz-mmore:hover,.cz-mmore:focus-visible{opacity:1}
+.cz-mmore:focus-visible{outline:2px solid color-mix(in srgb,var(--nile) 55%,transparent);outline-offset:-2px}
+.cz-mmore:hover{background:color-mix(in srgb,var(--nile) 10%,var(--paper));color:var(--nile)}
+[data-theme="dark"] .cz-mmore{background:color-mix(in srgb,#22302E 90%,transparent)}
+[data-theme="dark"] .cz-mmore:hover{background:color-mix(in srgb,var(--gold) 18%,#22302E);color:#FBF3E6}
+
+/* ---------- طلبات المحادثة ---------- */
+.cz-seg{display:flex;gap:6px;padding:4px var(--gutter,18px) 8px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.cz-seg button{flex:1;height:38px;border:0;background:none;font:inherit;font-weight:600;font-size:13.5px;color:var(--soft);
+  border-radius:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.cz-seg button.on{color:var(--nile);background:color-mix(in srgb,var(--nile) 9%,transparent)}
+.cz-segn{font-style:normal;font-size:11px;font-weight:700;color:#fff;background:var(--nile);border-radius:999px;padding:1px 6px;line-height:1.5}
+.cz-rqt{font-size:10.5px;font-weight:700;color:#8a6212;background:color-mix(in srgb,var(--gold) 18%,transparent);border-radius:7px;padding:1px 7px}
+.cz-reqbar{display:flex;flex-direction:column;gap:6px;margin:10px var(--gutter,18px) 0;padding:12px 14px;border-radius:14px;
+  background:color-mix(in srgb,var(--gold) 10%,var(--card));border:1px solid color-mix(in srgb,var(--gold) 34%,var(--line))}
+.cz-reqbar b{font-size:14px;color:var(--ink)}
+.cz-reqbar span{font-size:12.5px;color:var(--soft);line-height:1.7}
+.cz-reqbar .a{display:flex;gap:8px;margin-top:2px}
+.cz-reqbar .a button{flex:1;height:38px;border-radius:11px;border:1px solid transparent;font:inherit;font-weight:700;font-size:13px;cursor:pointer}
+.cz-reqbar .a .go{background:var(--nile);color:#fff}
+.cz-reqbar .a .cancel{background:transparent;border-color:color-mix(in srgb,var(--line) 90%,transparent);color:var(--ink)}
+[data-theme="dark"] .cz-reqbar{background:color-mix(in srgb,var(--gold) 14%,#1b2523);border-color:color-mix(in srgb,var(--gold) 30%,#2a3634)}
+[data-theme="dark"] .cz-reqbar b{color:#F3E3BF}
+@media (min-width:720px){.cz-pgrid{grid-template-columns:repeat(3,1fr)}.cz-pcover{height:180px}}
+@media (min-width:1024px){.cz-pgrid{grid-template-columns:repeat(4,1fr)}}
+
+/* ---------- بحث الطلبة + بروفايلي ---------- */
+.cz-me{width:34px;height:34px;flex:none;border-radius:50%;border:0;padding:0;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.cz-me .cz-avt{width:34px;height:34px;font-size:12px}
+.cz-sbox{display:flex;align-items:center;gap:8px;margin:2px var(--gutter,18px) 8px;padding:0 12px;height:40px;
+  border-radius:12px;border:1px solid color-mix(in srgb,var(--line) 92%,transparent);background:var(--card)}
+.cz-sbox:focus-within{border-color:color-mix(in srgb,var(--nile) 34%,var(--line))}
+.cz-sico{display:flex;color:var(--soft);flex:none}
+.cz-sico svg{width:16px;height:16px}
+.cz-sbox input{flex:1;min-width:0;border:0;background:none;outline:none;font:inherit;font-size:13.5px;color:var(--ink)}
+.cz-sbox input::placeholder{color:var(--soft)}
+.cz-sx{flex:none;border:0;background:none;font-size:18px;line-height:1;color:var(--soft);cursor:pointer;padding:0 2px}
+.cz-findh{font-size:11.5px;font-weight:700;color:var(--soft);padding:10px var(--gutter,18px) 2px}
+
+/* ---- شاشة البلاغات (المشرفين) ---- */
+.cz-modc{font-size:12px;color:var(--soft);margin-inline-start:auto;padding-inline-end:4px}
+.cz-mod{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 13px;margin:0 0 10px}
+.cz-modh{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.cz-modh b{font-size:15px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cz-modn{flex:none;font-size:11px;font-weight:600;color:var(--pen);background:var(--nobg);border-radius:7px;padding:2px 7px}
+.cz-modq{font-size:13.5px;line-height:1.75;color:var(--ink);background:var(--paper2);border-radius:10px;padding:9px 11px;white-space:pre-wrap;word-break:break-word;max-height:126px;overflow:auto}
+.cz-modm{font-size:11.5px;color:var(--soft);line-height:1.7;margin:8px 0 9px}
+.cz-moda{display:flex;gap:7px;flex-wrap:wrap}
+.cz-moda button{font:inherit;font-size:12.5px;font-weight:600;min-height:38px;padding:0 13px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:var(--ink)}
+.cz-moda button.del{color:var(--pen)}
+.cz-moda button.blk{background:var(--pen);border-color:var(--pen);color:#fff}
+.cz-moda button.gh{color:var(--soft)}
+.cz-moda button[disabled]{opacity:.45}
+.cz-moda button:active{transform:scale(.98)}

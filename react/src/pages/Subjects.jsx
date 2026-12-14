@@ -1,48 +1,49 @@
-import { useMemo, useState } from 'react'
-import { useSubjects } from '../lib/store'
-import { SubjectCard, Skeleton, Empty } from '../components/ui'
-import { Icon } from '../components/icons'
+import { useNavigate } from 'react-router-dom'
+import { useSubjects, progress } from '../lib/store'
+import LiveHeader from '../components/LiveHeader'
+import { subjectGroups, subjectIcons } from '../data/subjects'
 
 export default function Subjects() {
-  const { list, loading, error } = useSubjects()
-  const [q, setQ] = useState('')
-  const shown = useMemo(() => {
-    const t = q.trim()
-    return t ? list.filter((s) => s.subject.includes(t)) : list
-  }, [q, list])
-  const total = list.reduce((n, s) => n + s.n, 0)
+  const { list } = useSubjects()
+  const nav = useNavigate()
+  const byName = new Map(list.map((s) => [s.subject, s]))
+
+  function row(s) {
+    const found = byName.get(s)
+    const done = Object.entries(progress.all())
+      .filter(([k]) => k.startsWith(s + '|'))
+      .reduce((n, [, v]) => n + (v.done || []).length, 0)
+    const icon = subjectIcons[s]
+    return (
+      <button key={s} className="brow" onClick={() => nav('/s/' + encodeURIComponent(s))}>
+        <span className="n ic" dangerouslySetInnerHTML={icon ? { __html: icon } : undefined} />
+        <span className="b">
+          <b>{s}</b>
+          <small className="num">
+            <span className="cnt num">{found ? found.n : 0} سؤال</span>
+            {done > 0 && <span className="dn num"> · حليت {done}</span>}
+          </small>
+        </span>
+        <span className="hg">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>
+        </span>
+      </button>
+    )
+  }
 
   return (
-    <div>
-      <h1 className="text-[26px]">المواد</h1>
-      <p className="num mt-1 text-[13.5px] text-soft">{list.length} مادة · {total} سؤال</p>
-
-      <label className="mt-4 flex h-12 items-center gap-2 rounded-2xl border border-line bg-card px-3 shadow-soft">
-        <Icon name="search" className="h-5 w-5 text-soft" />
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="دوّر على مادة"
-          className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-soft"
-          aria-label="بحث في المواد"
-        />
-        {q && (
-          <button onClick={() => setQ('')} aria-label="مسح" className="grid h-8 w-8 place-items-center text-soft">
-            <Icon name="x" className="h-4 w-4" />
-          </button>
-        )}
-      </label>
-
-      <div className="mt-4">
-        {loading && <Skeleton rows={5} />}
-        {error && <Empty title="مش قادر أجيب المواد" note="جرّب تعمل تحديث للصفحة." />}
-        {!loading && !error && shown.length === 0 && <Empty title="مفيش مادة بالاسم ده" note="جرّب كلمة تانية." />}
-        <div className="grid grid-cols-1 gap-2.5">
-          {shown.map((s, i) => (
-            <SubjectCard key={s.subject} subject={s.subject} count={s.n} index={i} to={'/s/' + encodeURIComponent(s.subject)} />
-          ))}
-        </div>
+    <div className="scr">
+      <LiveHeader />
+      <div className="hello">
+        <h1>المواد</h1>
+        <small>اختار المادة وبعدها الدرس</small>
       </div>
+      {subjectGroups.map((g) => (
+        <div key={g.t}>
+          <div className="btrackhead"><h2>{g.t}</h2></div>
+          <div className="brows">{g.list.map(row)}</div>
+        </div>
+      ))}
     </div>
   )
 }

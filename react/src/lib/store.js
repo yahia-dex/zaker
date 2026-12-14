@@ -19,7 +19,7 @@ export function useSubjects() {
       const list = [...by.values()].sort((a, b) => b.n - a.n)
       subjectCache = { loading: false, list }
       if (alive) setState(subjectCache)
-    }).catch(() => { if (alive) setState({ loading: false, list: [], error: true }) })
+    }).catch(() => { subjectCache = null; if (alive) setState({ loading: false, list: [], error: true }) })
     return () => { alive = false }
   }, [])
   return state

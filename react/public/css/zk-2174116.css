@@ -1,0 +1,518 @@
+/* ============================================================
+   ذاكر — design pass (5 Dec 2026)
+   Layer 2, loaded after zk-112.css. Rollback = remove its <link>.
+
+   Rules applied, and where they come from:
+   - tokens + one documented scale ........ awesome-design-md (DESIGN.md idea)
+   - hierarchy, one bold moment, no tells .. anthropics/skills frontend-design
+   - states, focus, motion, 390px, forms ... vercel-labs/web-interface-guidelines
+
+   Identity is untouched: cream paper, nile teal, gold, Reem Kufi display
+   over IBM Plex Sans Arabic. Colour roles are now enforced:
+   teal = action, gold = achievement, red/green = correction only.
+   ============================================================ */
+
+:root{
+  /* type scale (fixed px, Arabic needs the extra leading) */
+  --t-d1:26px;   /* greeting, one per screen */
+  --t-d2:21px;   /* card title */
+  --t-h1:22px;   /* page title */
+  --t-h2:18px;   /* section title */
+  --t-body:16px;
+  --t-sm:14px;
+  --t-xs:12.5px;
+  --t-2xs:11.5px;
+  --lh-tight:1.35;
+  --lh-title:1.5;
+  --lh-body:1.8;
+
+  /* 4px spacing rhythm */
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s7:32px;
+  --gutter:18px;
+
+  /* radii: three steps, nothing else */
+  --r-sm:10px; --r-md:14px; --r-lg:20px; --r-pill:999px;
+
+  /* one elevation level */
+  --e1:0 1px 2px rgba(31,42,42,.05),0 6px 16px -12px rgba(31,42,42,.35);
+
+  /* motion: two durations, one easing curve */
+  --m-fast:110ms; --m-base:170ms; --ease:cubic-bezier(.2,.7,.3,1);
+}
+:root[data-theme="dark"]{--e1:0 1px 2px rgba(0,0,0,.35),0 6px 16px -12px rgba(0,0,0,.6)}
+
+/* ---------- base ---------- */
+html{-webkit-text-size-adjust:100%}
+body{font-size:var(--t-body);line-height:var(--lh-body);letter-spacing:0}
+h1,h2,h3{letter-spacing:0;line-height:var(--lh-title);font-weight:600}
+p{margin:0}
+button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+::selection{background:color-mix(in srgb,var(--nile) 22%,transparent)}
+
+/* focus: one visible ring everywhere, in the action colour, never gold */
+:focus-visible{outline:2px solid var(--nile);outline-offset:2px;border-radius:var(--r-sm)}
+.wl :focus-visible,.homecard :focus-visible{outline-color:#fff}
+:root[data-theme="dark"] :focus-visible{outline-color:var(--nile)}
+
+/* screen enter: opacity only. No translate on every screen — that is the
+   default everyone ships, and it made the app feel busy. */
+@keyframes scrIn{from{opacity:0}to{opacity:1}}
+.scr{animation:scrIn var(--m-base) var(--ease) both}
+
+/* ---------- buttons ---------- */
+.btn{
+  min-height:48px;padding:0 var(--s5);border-radius:var(--r-md);
+  font-size:var(--t-body);font-weight:600;letter-spacing:0;
+  background:var(--ink);color:var(--paper);box-shadow:none;
+  transition:transform var(--m-fast) var(--ease),background-color var(--m-base) var(--ease),opacity var(--m-base) var(--ease);
+}
+.btn:active{transform:scale(.985)}
+.btn[disabled],.btn[aria-disabled="true"]{opacity:.45;pointer-events:none}
+/* primary = action = teal. Gold was the primary everywhere; gold now means
+   achievement only (streak, progress, the signature). */
+.btn.gold{background:var(--nile);color:#fff;box-shadow:none}
+.btn.gold:active{transform:scale(.985)}
+.btn.ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+.btn.ghost:active{background:var(--paper2)}
+/* on a teal surface the action flips to cream so it still reads as the one thing to press */
+.homecard .btn,.hero .btn,.wl .btn.gold,.focuscard .btn{background:#fff;color:#0B5450;box-shadow:none}
+.homecard .btn:active,.hero .btn:active,.wl .btn.gold:active,.focuscard .btn:active{transform:scale(.985)}
+.wl .btn.ghost,.focuscard .btn.ghost{border-color:rgba(255,255,255,.45);color:#fff;background:transparent}
+.btn.sm{min-height:40px;padding:0 var(--s4);font-size:var(--t-sm)}
+
+/* ---------- top bar ---------- */
+.top{padding:calc(12px + env(safe-area-inset-top)) var(--gutter) var(--s2)}
+.brand{font-size:23px;gap:var(--s2);line-height:1}
+.lgo{width:32px;height:32px;border-radius:var(--r-sm);box-shadow:none}
+.topr{gap:var(--s2)}
+.chip{background:transparent;border:1px solid var(--line);border-radius:var(--r-pill);
+  padding:0 var(--s3) 0 var(--s2);height:32px;font-size:var(--t-sm);font-weight:600;color:var(--ink)}
+.chip svg{width:15px;height:15px;color:var(--goldfill)}
+:root[data-theme="dark"] .chip svg{color:var(--gold)}
+.ava{width:36px;height:36px;border:1px solid var(--line);font-size:var(--t-sm);font-weight:600}
+.topr .thb{width:36px;height:36px;border:1px solid var(--line);border-radius:50%;color:var(--soft)}
+
+/* ---------- greeting + section rhythm ---------- */
+.hello{padding:var(--s3) var(--gutter) var(--s1)}
+.hello small{font-size:var(--t-xs);color:var(--soft);font-weight:500;line-height:1.6}
+.hello h1{font-size:var(--t-d1);line-height:var(--lh-tight);font-weight:700;margin-top:var(--s1)}
+.sec{padding:var(--s7) var(--gutter) var(--s3);align-items:center}
+.sec h3{font-size:var(--t-h2);line-height:1.4;font-weight:600}
+.sec a,.sec button{font-size:var(--t-xs);color:var(--soft);font-weight:500;min-height:40px;display:inline-flex;align-items:center;padding:0 var(--s2);margin-inline-end:calc(var(--s2) * -1)}
+.sec a:active{color:var(--nile)}
+
+/* ---------- resume card: the one bold moment on the home ---------- */
+.homecard{
+  background:linear-gradient(168deg,#0F6E69 0%,#0B5450 100%);
+  border-radius:var(--r-lg);padding:var(--s5);
+  margin:var(--s4) var(--gutter) 0;box-shadow:0 10px 24px -18px rgba(14,107,102,.9);
+}
+:root[data-theme="dark"] .homecard{background:linear-gradient(168deg,#14413D 0%,#0E2E2B 100%);border:1px solid #20403C;box-shadow:none}
+.hkick{font-size:var(--t-xs);font-weight:500;opacity:.82;margin:0 0 var(--s2)}
+.htitle{font-size:var(--t-d2);line-height:var(--lh-title);font-weight:600;margin:0 0 var(--s1);color:#FBF6EA}
+.hsub{font-size:var(--t-sm);line-height:1.65;opacity:.88;margin:0}
+.hstat{font-size:var(--t-xs);opacity:.8;margin:var(--s3) 0 0;font-variant-numeric:tabular-nums}
+.hbtn{width:100%;margin-top:var(--s4);min-height:48px}
+
+/* ---------- tool tiles ---------- */
+.trow{gap:var(--s2);padding:0 var(--gutter)}
+.tbtn{min-height:76px;gap:var(--s2);padding:var(--s3) var(--s1);border-radius:var(--r-md);
+  font-size:var(--t-xs);font-weight:600;border:1px solid var(--line);box-shadow:none;
+  transition:transform var(--m-fast) var(--ease),background-color var(--m-base) var(--ease)}
+.tbtn:active{transform:scale(.97);background:var(--paper2)}
+.tbtn svg{width:22px;height:22px}
+
+/* ---------- subject cards ---------- */
+.sgrid{gap:var(--s2);padding:0 var(--gutter)}
+.scard{min-height:76px;padding:var(--s3);gap:var(--s2);border-radius:var(--r-md);
+  border:1px solid var(--line);box-shadow:none;
+  transition:transform var(--m-fast) var(--ease),border-color var(--m-base) var(--ease)}
+.scard:active{transform:scale(.98);border-color:var(--nile)}
+.sic{width:34px;height:34px;flex:0 0 34px;border-radius:var(--r-sm);background:var(--paper2)}
+.sic svg{width:21px;height:21px}
+.stx{flex:1 1 auto;min-width:0}
+.stx b{font-size:15px;font-weight:600;line-height:1.4}
+/* one line, never wraps into a stray "32" on its own row */
+.stx small{font-size:11.5px;color:var(--soft);line-height:1.5;font-variant-numeric:tabular-nums;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+/* ---------- subjects screen ---------- */
+.covers{gap:var(--s3);padding:var(--s4) var(--gutter) var(--s6)}
+.cover{border-radius:var(--r-md) var(--r-sm) var(--r-sm) var(--r-md);box-shadow:none}
+.cover h3{font-size:var(--t-h2);line-height:var(--lh-tight)}
+.cover .meta{font-size:var(--t-xs)}
+.cover .dn{font-size:var(--t-2xs)}
+
+/* ---------- subject header + lesson path ---------- */
+.sh{padding:calc(12px + env(safe-area-inset-top)) var(--gutter) var(--s5);border-radius:0 0 var(--r-lg) var(--r-lg)}
+.sh h1{font-size:var(--t-d1);line-height:var(--lh-tight)}
+.sh p{font-size:var(--t-sm);opacity:.9;margin-top:var(--s1)}
+.sh .bk{width:40px;height:40px;border-radius:var(--r-sm)}
+.sh .mix{height:8px;margin-top:var(--s4)}
+.legend{font-size:var(--t-2xs);margin-top:var(--s2)}
+.seg{margin:var(--s4) var(--gutter) 0;border-radius:var(--r-md);padding:3px}
+.seg button{height:44px;border-radius:var(--r-sm);font-size:var(--t-sm);font-weight:600}
+.chap{margin:var(--s6) var(--gutter) var(--s2)}
+.chap b{font-size:var(--t-h2)}
+.trail{margin:0 var(--gutter)}
+.nd{min-height:88px;gap:var(--s3)}
+.nd .tx{border-radius:var(--r-md);padding:var(--s3);box-shadow:none}
+.nd .tx b{font-size:var(--t-sm);font-weight:600;line-height:1.45}
+.nd .tx small{font-size:var(--t-xs)}
+/* the "next" node keeps a static ring; no looping pulse */
+.nd.next .c:after{animation:none;opacity:.4;border-width:2px}
+
+/* ---------- bottom nav ---------- */
+.nav{background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+.nav a{font-size:var(--t-2xs);font-weight:600;color:var(--soft);gap:3px}
+.nav a svg{width:23px;height:23px}
+.nav a.on{color:var(--nile)}
+.nav a.on:before{width:28px;height:3px;border-radius:var(--r-pill);background:var(--nile)}
+@supports not (backdrop-filter:blur(4px)){.nav{background:var(--paper)}}
+
+/* ---------- question sheet ---------- */
+.sheet{border-radius:var(--r-lg) var(--r-lg) 0 0;padding:var(--s2) var(--s5) calc(var(--s5) + env(safe-area-inset-bottom))}
+.grab{margin-bottom:var(--s3)}
+.sheet h2{font-size:var(--t-h1)}
+.sheet .sub{font-size:var(--t-sm);margin:var(--s1) 0 var(--s3)}
+.tier{border-radius:var(--r-md);border-width:1.5px;font-size:var(--t-sm);min-height:64px}
+.tier.on{border-color:var(--nile);background:color-mix(in srgb,var(--nile) 8%,var(--card))}
+.pill{height:44px;border-radius:var(--r-sm);font-size:var(--t-xs);border-width:1px}
+.pill.on{border-color:var(--nile);color:var(--nile);background:color-mix(in srgb,var(--nile) 8%,var(--card))}
+.note{font-size:var(--t-xs);line-height:1.6}
+
+.pt{padding:calc(12px + env(safe-area-inset-top)) var(--s4) var(--s2);gap:var(--s3)}
+.pt .x{width:44px;height:44px;margin-inline-start:calc(var(--s2) * -1)}
+.segs i{height:6px;border-radius:var(--r-pill)}
+.pt .ct{font-size:var(--t-xs);font-variant-numeric:tabular-nums}
+.sheetq{margin:var(--s2) var(--s4) 0;border-radius:var(--r-sm) var(--r-sm) var(--r-md) var(--r-md);box-shadow:var(--e1)}
+.qh{padding:var(--s3) var(--s4);font-size:var(--t-xs);border-bottom:1.5px dotted var(--line)}
+.stamp{font-family:Plex,sans-serif;font-size:var(--t-2xs);font-weight:600;padding:2px 8px;transform:none;border-width:1px;border-radius:var(--r-pill)}
+.qb{padding:var(--s4);font-size:17px;line-height:1.9;font-weight:500}
+.opts{gap:var(--s2);padding:var(--s2) var(--s4) var(--s4)}
+.op{min-height:56px;padding:10px var(--s3);border-radius:var(--r-md);border:1.5px solid var(--line);
+  font-size:var(--t-body);line-height:1.7;
+  transition:border-color var(--m-fast) var(--ease),background-color var(--m-fast) var(--ease),transform var(--m-fast) var(--ease)}
+.op:active{transform:scale(.995)}
+.op .tx{line-height:1.7}
+.bub{width:30px;height:30px;border-radius:var(--r-sm);border:1.5px solid var(--line);
+  background:var(--paper2);color:var(--ink);font-size:var(--t-sm);font-weight:600}
+.op.sel{border-color:var(--nile);border-width:1.5px;background:color-mix(in srgb,var(--nile) 7%,var(--card))}
+.op.sel .bub{background:var(--nile);border-color:var(--nile);color:#fff}
+.op.good{border-color:var(--ok);background:var(--okbg)}
+.op.good .bub{background:var(--ok);border-color:var(--ok);color:#fff}
+.op.bad{border-color:var(--pen);background:var(--nobg)}
+.op.bad .bub{background:var(--pen);border-color:var(--pen);color:#fff}
+.op.dim{opacity:.6}
+.op:focus-visible{outline-offset:1px}
+.foot{padding:var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom))}
+
+/* ---------- feedback ---------- */
+.fb{margin:var(--s3) var(--s4) 0;border-radius:var(--r-lg);padding:var(--s4);box-shadow:var(--e1);
+  animation:scrIn var(--m-base) var(--ease) both}
+.fb h3{font-size:var(--t-h2);font-weight:700}
+.fb p{font-size:var(--t-sm);line-height:1.75}
+.fb .fbr{margin:var(--s3) 0;gap:var(--s2)}
+.fb .fbr small{font-size:var(--t-xs);color:var(--soft);min-width:58px}
+.fb .fbr b{font-size:var(--t-sm);font-weight:600}
+.fb .btn{min-height:48px}
+.ex{border-radius:var(--r-md);font-size:var(--t-sm);line-height:1.85;padding:var(--s3) var(--s4)}
+.ex .lab{font-family:Plex,sans-serif;font-size:var(--t-xs);font-weight:600;color:var(--nile)}
+.why{min-height:44px;font-size:var(--t-sm)}
+.skip{font-size:var(--t-sm);min-height:44px}
+
+/* ---------- end / result ---------- */
+.end{padding:calc(32px + env(safe-area-inset-top)) var(--s5) var(--s6)}
+.end h1{font-size:var(--t-d1)}
+.end p{font-size:var(--t-sm);color:var(--soft);line-height:1.7}
+.ring b{font-size:40px;font-variant-numeric:tabular-nums}
+.stats{gap:var(--s2);margin:var(--s4) 0}
+.st{border-radius:var(--r-md);padding:var(--s3) var(--s1)}
+.st b{font-size:var(--t-h1);font-variant-numeric:tabular-nums}
+.st small{font-size:var(--t-2xs);line-height:1.4}
+
+/* ---------- progress ---------- */
+.big{gap:var(--s2);padding:0 var(--gutter)}
+.kpi{border-radius:var(--r-md);padding:var(--s3);box-shadow:none}
+.kpi b{font-size:26px;font-variant-numeric:tabular-nums}
+.kpi small{font-size:var(--t-xs);line-height:1.4}
+.heat{border-radius:var(--r-md);padding:var(--s3);gap:5px}
+.mrow{padding:var(--s3) var(--s4)}
+.mrow .h{font-size:var(--t-sm);font-weight:600}
+.bar{height:8px}
+.leg2{font-size:var(--t-xs)}
+
+/* ---------- lists, empty, loading, toast ---------- */
+.list{border-radius:var(--r-md);box-shadow:none}
+.li{padding:var(--s3) var(--s4);min-height:56px}
+.li .t b{font-size:var(--t-sm);font-weight:600}
+.li .t small{font-size:var(--t-xs)}
+.li .pc{font-size:var(--t-sm);font-variant-numeric:tabular-nums}
+.empty{margin:0 var(--gutter);padding:var(--s5) var(--s4);border:1.5px dashed var(--line);
+  border-radius:var(--r-md);font-size:var(--t-sm);line-height:1.7;color:var(--soft)}
+.sk{height:76px;border-radius:var(--r-md);margin:0 var(--gutter) var(--s3);animation-duration:1.6s}
+.toast{border-radius:var(--r-sm);font-size:var(--t-sm);bottom:calc(var(--bar) + var(--s5));box-shadow:var(--e1)}
+.amsg{font-size:var(--t-xs);line-height:1.6}
+
+/* ---------- tools screen ---------- */
+.tools{gap:var(--s2);margin:0 var(--gutter)}
+.tool{border-radius:var(--r-md);padding:var(--s3) var(--s4);min-height:64px;box-shadow:none;
+  transition:transform var(--m-fast) var(--ease),border-color var(--m-base) var(--ease)}
+.tool:active{transform:scale(.99);border-color:var(--nile)}
+.tool .ti{border-radius:var(--r-sm)}
+.tool .tx b{font-size:15px;font-weight:600}
+.tool .tx small{font-size:var(--t-xs);line-height:1.5}
+.lead{font-size:var(--t-sm);line-height:1.7;color:var(--soft);padding:var(--s1) var(--gutter) var(--s3)}
+
+/* ---------- welcome / auth ---------- */
+.wl{padding:calc(28px + env(safe-area-inset-top)) var(--s5) var(--s6)}
+.wl h1{font-size:40px;line-height:1.2}
+.wl p{font-size:var(--t-body);line-height:1.7;opacity:.9;margin-top:var(--s2)}
+.wl input{height:52px;border-radius:var(--r-md);font-size:var(--t-body);padding:0 var(--s4);margin:0 0 var(--s3)}
+.wl .fld input:focus{outline:2px solid #fff;outline-offset:1px;box-shadow:none}
+.wl .legal{font-size:var(--t-2xs);line-height:1.7}
+.aln button{font-size:var(--t-sm);min-height:44px;display:inline-flex;align-items:center}
+
+/* ---------- responsive floor ---------- */
+@media (max-width:360px){
+  :root{--gutter:14px;--t-d1:24px;--t-d2:19px}
+  .trow{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .tbtn{font-size:var(--t-2xs);padding:var(--s2) 2px}
+}
+@media (min-width:520px){
+  .homecard,.sec,.hello,.trow,.sgrid,.covers,.big,.heat{margin-inline:auto}
+}
+@media (prefers-reduced-motion:reduce){
+  .scr,.fb{animation:none}
+  .sk{animation:none}
+  *{transition-duration:1ms!important}
+}
+
+/* ---------- teal surfaces ---------- */
+/* .hero/.wl/.focuscard paint var(--nile) behind white text. In dark mode
+   --nile is a light accent, so those surfaces get their own deep tone. */
+.focuscard{background:#0E6B66;color:#fff;border-radius:var(--r-lg);padding:var(--s4) var(--s5);box-shadow:none}
+.focuscard .note{color:rgba(255,255,255,.82)}
+.fbig{font-size:48px;font-variant-numeric:tabular-nums}
+:root[data-theme="dark"] .wl,
+:root[data-theme="dark"] .focuscard,
+:root[data-theme="dark"] .snd,
+:root[data-theme="dark"] .mchip.on,
+:root[data-theme="dark"] .ava.in{background:#123F3B;color:var(--ink)}
+:root[data-theme="dark"] .focuscard .note{color:var(--soft)}
+:root[data-theme="dark"] .ava.in{border-color:#20403C;color:var(--ink)}
+:root[data-theme="dark"] .homecard .btn{background:#EAF6F4;color:#0B5450}
+/* dark: primary stays teal, not gold — gold is achievement in both themes */
+:root[data-theme="dark"] .btn.gold{background:var(--nile);color:#08201E}
+:root[data-theme="dark"] .homecard .btn{background:#EAF6F4;color:#0B5450}
+
+/* ============================================================
+   Desktop (>=1024px). The phone layout just stretched before this:
+   a 520px column centred in a 1440 screen with a full-width phone
+   tab bar at the bottom. Composition here:
+   - right rail navigation instead of the bottom tab bar
+   - 1180px content column, type scale one step up
+   - resume card becomes a horizontal band, not a giant phone card
+   - subject grids use the width: 4 up
+   - reading surfaces (question, feedback, auth) stay narrow on purpose
+   ============================================================ */
+@media (min-width:1024px){
+  :root{--gutter:28px;--t-d1:32px;--t-d2:24px;--t-h1:26px;--t-h2:19px;--bar:0px}
+  body{padding-inline-start:236px}
+  body:has(.wl){padding-inline-start:0}
+  #app{max-width:1180px;margin:0 auto;padding:0 var(--gutter) 56px}
+  .nav{top:0;bottom:0;right:0;left:auto;width:236px;border-top:0;border-inline-start:1px solid var(--line);
+    background:var(--paper);padding:24px 14px;backdrop-filter:none}
+  .nav div{max-width:none;flex-direction:column;gap:4px;margin:0}
+  .nav a{height:46px;flex-direction:row;justify-content:flex-start;gap:12px;border-radius:var(--r-sm);padding:0 12px;font-size:var(--t-sm);font-weight:500}
+  .nav a svg{width:20px;height:20px}
+  .nav a.on{background:color-mix(in srgb,var(--nile) 9%,transparent);font-weight:600}
+  .nav a.on:before{display:none}
+  .top{padding:18px 0 10px;border-bottom:1px solid var(--line);margin-bottom:6px}
+  .brand{font-size:26px}
+  .lgo{width:36px;height:36px}
+  .hello{padding:22px 0 4px}
+  .hello h1{font-size:var(--t-d1)}
+  .sec{padding:32px 0 14px}
+  .homecard{margin:18px 0 0;padding:26px 30px;display:grid;grid-template-columns:minmax(0,1fr) auto;
+    column-gap:32px;row-gap:2px;align-items:center}
+  .homecard .hbtn{grid-column:2;grid-row:1/-1;margin:0;width:auto;min-width:190px;padding:0 26px;align-self:center}
+  .hstat{margin-top:10px}
+  .trow{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:0}
+  .tbtn{min-height:84px;font-size:var(--t-sm);gap:6px}
+  .sgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:0}
+  .scard{min-height:84px}
+  .stx b{font-size:15.5px}
+  .covers{grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;padding:20px 0 32px}
+  .cover{height:186px}
+  .cover h3{font-size:20px}
+  .big{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:0}
+  .heat{max-width:620px;margin:0}
+  .list,.empty,.week{margin:0}
+  .tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
+  .shg{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:16px}
+  .lead,.mot{padding-inline:0;margin-inline:0}
+  .pt,.sheetq,.opts,.foot,.fb,.end,.sheet,.break{max-width:780px;margin-inline:auto}
+  .sheetq{margin-top:10px}
+  .qb{font-size:18px;line-height:1.95}
+  .sheet{max-height:82vh}
+  /* focus timer becomes a horizontal band, same shape as the resume card,
+     instead of a phone card floating in the middle of the column */
+  .focuscard{max-width:none;margin:12px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+    column-gap:32px;row-gap:4px;align-items:center;padding:24px 30px}
+  .fbig{font-size:56px;line-height:1;margin:0;grid-column:1;grid-row:1/3}
+  .fc-top{grid-column:2;grid-row:1;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}
+  .focuscard .note{grid-column:2;grid-row:2;margin:0!important}
+  .focuscard .btn{grid-column:3;grid-row:1/3;width:auto;min-width:200px;align-self:center;margin:0}
+  .chips{flex-wrap:wrap;overflow:visible;padding:2px 0 8px}
+  .wl{max-width:520px;margin:48px auto;border-radius:var(--r-lg);min-height:auto;padding:34px 30px;
+    box-shadow:0 20px 50px -30px rgba(11,84,80,.7)}
+  .wl h1{font-size:34px}
+  .cpr{padding-top:36px}
+}
+
+/* ============================================================
+   B layer (6 Dec 2026) — direction B's system, on the cream identity.
+   Loaded last. Direction B = the one he picked: Tajawal display,
+   quieter cards, teal = the one action, gold = achievement only,
+   a progress bar on every subject, streak chip that has a zero state,
+   bottom tab bar on the phone and a side rail on the desktop.
+   ============================================================ */
+@font-face{font-family:"Tajawal";src:url(/fonts/Tajawal-400-arabic.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Tajawal";src:url(/fonts/Tajawal-700-arabic.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Tajawal";src:url(/fonts/Tajawal-900-arabic.woff2) format("woff2");font-weight:900;font-display:swap}
+
+:root{
+  --nile:#0e7c74; --nile2:#0b645e; --teal:#0e7c74;
+  --gold:#b5761b; --goldfill:#b5761b;
+  --ink:#101418; --soft:#6b7280; --line:#e4e1d7;
+  --card:#fffdf8; --paper:#f5f0e6; --paper2:#ece5d6;
+  --ok:#1f7a4d; --okbg:#e8f5ee; --pen:#b3261e; --nobg:#fdeceb;
+  --t-d1:26px; --t-d2:20px; --t-h1:22px; --t-h2:17px;
+  --t-body:15.5px; --t-sm:13.5px; --t-xs:12px; --t-2xs:11.5px;
+}
+h1,h2,h3,.brand,.bresume h2,.brow b,.bsub-h b,.btrack b,.btrackhead h2{font-family:Tajawal,Plex,system-ui,sans-serif}
+.brand{font-weight:700;letter-spacing:0;display:flex;align-items:center;gap:6px}
+.brand i{width:7px;height:7px;border-radius:50%;background:var(--nile);display:inline-block;flex:0 0 7px}
+.brand .lgo{display:none}
+
+/* streak chip: a zero state instead of a grey 0 */
+.chip.zero{background:#f0efe9;border-color:#e4e1d7;color:#8b8a80;font-weight:600}
+.chip.zero svg{filter:grayscale(1);opacity:.45}
+
+/* home: resume card (white, with the goal ring) */
+.bresume{display:flex;align-items:center;gap:var(--s4);background:var(--card);border:1px solid var(--line);
+  border-radius:var(--r-lg);padding:var(--s4);margin:var(--s4) var(--gutter) 0;box-shadow:var(--e1)}
+.bresume .btxt{min-width:0;flex:1}
+.bresume .bk{font-size:var(--t-xs);color:var(--soft);line-height:1.5}
+.bresume h2{font-size:var(--t-d2);font-weight:700;line-height:1.35;margin:2px 0;letter-spacing:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bresume .bs{font-size:var(--t-sm);color:var(--soft);font-variant-numeric:tabular-nums}
+.bresume .bic{width:56px;height:56px;flex:0 0 56px;border-radius:16px;display:grid;place-items:center;
+  background:color-mix(in srgb,var(--nile) 10%,transparent);color:var(--nile)}
+.bresume .bic svg{width:28px;height:28px}
+.bring{width:56px;height:56px;position:relative;flex:0 0 56px}
+.bring svg{transform:rotate(-90deg)}
+.bring span{position:absolute;inset:0;display:grid;place-items:center;font-size:12.5px;font-weight:700;
+  font-variant-numeric:tabular-nums;color:var(--ink)}
+.bcta{display:flex;align-items:center;justify-content:center;width:calc(100% - var(--gutter) * 2);
+  margin:var(--s3) var(--gutter) 0;min-height:48px}
+
+/* home: three stats, one card */
+.bstat3{display:grid;grid-template-columns:repeat(3,1fr);margin:var(--s3) var(--gutter) 0;
+  background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--e1)}
+.bstat3 div{padding:var(--s3) var(--s2);text-align:center;border-inline-start:1px solid var(--line)}
+.bstat3 div:first-child{border-inline-start:0}
+.bstat3 b{display:block;font-family:Tajawal,Plex,sans-serif;font-weight:700;font-size:20px;line-height:1.25;
+  font-variant-numeric:tabular-nums}
+.bstat3 small{font-size:var(--t-2xs);color:var(--soft);line-height:1.4}
+
+/* home: subject cards with a real progress bar */
+.bsub{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);padding:0 var(--gutter)}
+.bsub-i{display:grid;gap:6px;text-align:start;background:var(--card);border:1px solid var(--line);
+  border-radius:16px;padding:var(--s3);min-height:84px;box-shadow:none;
+  transition:transform var(--m-fast) var(--ease),border-color var(--m-base) var(--ease)}
+.bsub-i:active{transform:scale(.98);border-color:var(--nile)}
+.bsub-h{display:flex;align-items:baseline;justify-content:space-between;gap:6px;min-width:0}
+.bsub-h b{font-weight:700;font-size:15.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bsub-pc{font-size:var(--t-2xs);color:var(--soft);font-variant-numeric:tabular-nums;flex:0 0 auto}
+.bsub-ct{font-size:var(--t-xs);color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.bsub .pb{display:block;height:4px;border-radius:var(--r-pill);background:#edebe2;overflow:hidden;margin-top:auto}
+.bsub .pb i{display:block;height:100%;border-radius:var(--r-pill);background:var(--nile);width:0;
+  transition:width var(--m-base) var(--ease)}
+
+/* track picker */
+.btracks{display:grid;gap:var(--s2);margin-top:var(--s3)}
+.btrack{display:flex;align-items:center;gap:var(--s3);min-height:78px;padding:var(--s4);background:var(--card);
+  border:1.5px solid var(--line);border-radius:18px;text-align:start;width:100%;
+  transition:transform var(--m-fast) var(--ease),border-color var(--m-base) var(--ease)}
+.btrack:active{transform:scale(.98)}
+.btrack.on{border-color:var(--nile);background:color-mix(in srgb,var(--nile) 7%,var(--card))}
+.btrack .ic{width:44px;height:44px;flex:0 0 44px;border-radius:14px;display:grid;place-items:center;
+  background:color-mix(in srgb,var(--nile) 10%,transparent);color:var(--nile)}
+.btrack .ic svg{width:22px;height:22px}
+.btrack b{display:block;font-weight:700;font-size:16px;line-height:1.4}
+.btrack small{font-size:var(--t-xs);color:var(--soft);line-height:1.6}
+.btrack.hint{margin:var(--s3) var(--gutter) 0;width:calc(100% - var(--gutter) * 2);min-height:72px;
+  border-style:dashed;background:transparent}
+
+/* subjects page: rows grouped by track */
+.btrackhead{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);
+  margin:var(--s6) var(--gutter) var(--s2);min-height:44px}
+.btrackhead h2{font-size:var(--t-h2);font-weight:700}
+.btag{display:inline-flex;align-items:center;height:24px;padding:0 var(--s2);border-radius:6px;
+  background:color-mix(in srgb,var(--nile) 10%,transparent);color:var(--nile);font-size:var(--t-2xs);font-weight:600}
+.brows{display:grid;gap:var(--s2);padding:0 var(--gutter)}
+.brow{display:flex;align-items:center;gap:var(--s3);min-height:64px;padding:var(--s3) var(--s4);
+  background:var(--card);border:1px solid var(--line);border-radius:14px;text-align:start;box-shadow:none;
+  transition:transform var(--m-fast) var(--ease),border-color var(--m-base) var(--ease)}
+.brow:active{transform:scale(.99);border-color:var(--nile)}
+.brow .n{width:38px;height:38px;flex:0 0 38px;border-radius:10px;display:grid;place-items:center;
+  font-size:var(--t-2xs);font-weight:700;font-variant-numeric:tabular-nums;
+  background:color-mix(in srgb,var(--nile) 9%,transparent);color:var(--nile)}
+.brow .b{flex:1;min-width:0}
+.brow b{display:block;font-weight:700;font-size:15px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brow small{font-size:var(--t-xs);color:var(--soft);font-variant-numeric:tabular-nums}
+.brow .end{font-size:var(--t-xs);color:var(--soft);white-space:nowrap;flex:0 0 auto}
+.brow .end.cont{color:var(--nile);font-weight:600}
+
+@media (min-width:1024px){
+  .bresume,.bstat3,.bsub,.btrack.hint{margin-inline:0;width:auto}
+  .bcta{width:auto;min-width:220px;margin:var(--s4) 0 0}
+  .bsub{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:0}
+  .bsub-i{min-height:96px}
+  .brows{padding:0}
+  .btrackhead{margin:28px 0 12px}
+  .nav .nb{display:flex;align-items:center;gap:6px;font-family:Tajawal,Plex,sans-serif;font-weight:700;
+    font-size:22px;padding:0 12px 18px;color:var(--ink)}
+  .nav .nb i{width:7px;height:7px;border-radius:50%;background:var(--nile);display:inline-block}
+}
+
+/* --- fixes: one line per subject meta, resume+stats as one hero block --- */
+.bsub-ct .cnt,.bsub-ct .dn{display:inline;white-space:nowrap}
+.bhero{display:grid;gap:var(--s3);margin:var(--s4) var(--gutter) 0}
+.bhero .bcol{min-width:0}
+.bhero .bresume,.bhero .bstat3{margin:0}
+.bhero .bcta{width:100%;margin:var(--s3) 0 0}
+@media (min-width:1024px){
+  .bhero{grid-template-columns:1.4fr 1fr;gap:16px;align-items:start;margin:18px 0 0}
+  .bhero .bstat3{grid-template-columns:1fr}
+  .bhero .bstat3 div{display:flex;align-items:baseline;justify-content:space-between;text-align:start;
+    border-inline-start:0;border-top:1px solid var(--line);padding:10px 16px}
+  .bhero .bstat3 div:first-child{border-top:0}
+  .bhero .bstat3 b{font-size:18px}
+  .bhero .bcta{width:auto;min-width:220px}
+  .bsub{max-width:none}
+}
+
+/* rail brand: sits at the top of the rail, right aligned */
+.nav .nb{display:none;margin:0}
+@media (min-width:1024px){
+  .nav .nb{display:block;font-family:Tajawal,Plex,sans-serif;font-weight:700;font-size:22px;
+    padding:0 12px 18px;color:var(--ink);letter-spacing:0}
+  .nav .nb i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--nile);margin-inline-start:6px}
+  .brow{padding:10px var(--s4)}
+}
+
+.nav .nb{display:none !important}
