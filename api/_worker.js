@@ -133,7 +133,7 @@ __name(clearCookie, "clearCookie");
 function json(data, init = {}) {
   return new Response(JSON.stringify(data), {
     status: init.status || 200,
-    headers: { "Content-Type": "application/json; charset=utf-8", ...init.headers || {} }
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...init.headers || {} }
   });
 }
 __name(json, "json");
@@ -2365,19 +2365,34 @@ async function chatFollowersGet({ request, env }) {
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB;
-  var rows = await db.prepare(
-    "SELECT f.following AS id, 1 AS i_follow, 0 AS follows_me FROM chat_follows f WHERE f.follower = ? " +
-    "UNION SELECT f.follower AS id, 0 AS i_follow, 1 AS follows_me FROM chat_follows f WHERE f.following = ?"
-  ).bind(me.id, me.id).all();
+  var u = new URL(request.url);
+  var target = String(u.searchParams.get("u") || "").trim();
+  var kind = String(u.searchParams.get("kind") || "").trim();
+  var pid = me.id;
+  if (target) {
+    var tp = await unameLookup(db, target);
+    if (!tp) {
+      var byId = await db.prepare("SELECT id, name FROM users WHERE id = ?").bind(target).first();
+      if (byId) tp = { id: byId.id };
+    }
+    if (!tp) return json({ error: "not_found", message: "مفيش طالب بالاسم ده." }, { status: 404 });
+    pid = tp.id;
+  }
+  var q, binds;
+  if (kind === "followers") { q = "SELECT follower AS id FROM chat_follows WHERE following = ?"; binds = [pid]; }
+  else if (kind === "following") { q = "SELECT following AS id FROM chat_follows WHERE follower = ?"; binds = [pid]; }
+  else { q = "SELECT following AS id FROM chat_follows WHERE follower = ? UNION SELECT follower AS id FROM chat_follows WHERE following = ?"; binds = [me.id, me.id]; }
+  var rows = await db.prepare(q).bind.apply(null, binds).all();
   var ids = [], seen = {};
-  (rows.results || []).forEach(function (r) { if (!seen[r.id]) { seen[r.id] = { id: r.id, iFollow: 0, followsMe: 0 }; ids.push(r.id); } });
-  (rows.results || []).forEach(function (r) { if (seen[r.id]) { seen[r.id].iFollow = seen[r.id].iFollow || r.i_follow; seen[r.id].followsMe = seen[r.id].followsMe || r.follows_me; } });
-  if (!ids.length) return json({ people: [] });
+  (rows.results || []).forEach(function (r) { if (r.id && !seen[r.id]) { seen[r.id] = 1; ids.push(r.id); } });
+  if (!ids.length) return json({ people: [], kind: kind || "all" });
   var ph = ids.map(function () { return "?"; }).join(",");
   var us = await db.prepare("SELECT u.id, u.name, un.uname, av.ver AS av FROM users u LEFT JOIN unames un ON un.user_id = u.id LEFT JOIN chat_avatars av ON av.user_id = u.id WHERE u.id IN (" + ph + ")").bind.apply(null, ids).all();
+  var rel = await db.prepare("SELECT follower, following FROM chat_follows WHERE follower = ? OR following = ?").bind(me.id, me.id).all();
+  var iF = {}, fM = {};
+  (rel.results || []).forEach(function (r) { if (r.follower === me.id) iF[r.following] = 1; if (r.following === me.id) fM[r.follower] = 1; });
   var people = (us.results || []).map(function (r) {
-    var f = seen[r.id] || {};
-    return { id: r.id, name: r.name || "طالب", h: r.uname || "", av: r.av || 0, iFollow: !!f.iFollow, followsMe: !!f.followsMe };
+    return { id: r.id, name: r.name || "طالب", h: r.uname || "", av: r.av || 0, iFollow: !!iF[r.id], followsMe: !!fM[r.id] };
   }).sort(function (a, b) { return (b.followsMe ? 1 : 0) - (a.followsMe ? 1 : 0) || (a.h || "").localeCompare(b.h || ""); });
   return json({ people: people });
 }
@@ -2435,7 +2450,7 @@ async function chatMsgDelPost({ request, env }) {
   try { body = await request.json(); } catch (e) { body = {}; }
   var mid = parseInt(body.mid || "0", 10) || 0;
   var m = await db.prepare("SELECT id, thread_id, user_id, body, file_id FROM chat_msgs WHERE id = ?").bind(mid).first();
-  if (!m) return json({ error: "not_found" }, { status: 404 });
+  if (!m) return json({ ok: true, gone: 1, mid: mid });
   if (m.user_id !== me.id) return json({ error: "not_mine", message: "تقدر تمسح رسايلك انت بس." }, { status: 403 });
   await db.prepare("UPDATE chat_msgs SET deleted = 1 WHERE id = ?").bind(mid).run();
   await db.prepare("DELETE FROM chat_reacts WHERE msg_id = ?").bind(mid).run();

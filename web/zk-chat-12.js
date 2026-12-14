@@ -33,7 +33,7 @@
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function getJSON(u) { return fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return {}; }); }); }
+  function getJSON(u) { return fetch(u, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json().catch(function () { return {}; }); }); }
   function postJSON(u, b) {
     return fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._code = r.status; return d; }); });
@@ -173,6 +173,9 @@
     route();
   }
   window.addEventListener('hashchange', function () { setTimeout(route, 0); });
+  function resync() { if (S.cur && S.msgs && S.msgs.length) loadThread(S.cur); }
+  window.addEventListener('focus', resync);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) resync(); });
   setInterval(function () { ensure(); }, 350);
 
   /* ---------- list ---------- */
@@ -215,8 +218,8 @@
       '<button class="cz-zika" id="czzika"><img class="zkav" src="' + ZK_BADGE + '" alt="زيكا" width="42" height="42">' +
       '<span class="t"><b>زيكا</b><span>مساعدك في المنهج · اسأل عن أي درس أو سؤال</span></span></button>' +
       '<div class="cz-acts"><button id="czgrp">' + IC.group + 'مجموعة جديدة</button><button id="czadd">' + IC.chat + 'أضف زميل</button></div>' +
-      '<div class="cz-code">' + avBox(S.username, (S.me && S.me.av) || 0, S.username || S.name, 'me-av') +
-      '<span class="grow"><span class="k">' + (S.username ? 'اسم المستخدم بتاعك · صحابك بيضيفوك بيه' : 'لسه مفيش اسم مستخدم') + '</span><br><b id="czcode"' + (S.username ? ' dir="ltr"' : '') + '>' + (S.username ? '@' + esc(S.username) : 'اختار اسمك') + '</b></span>' +
+      '<div class="cz-code"><button type="button" class="cz-cme" id="czprof">' + avBox(S.username, (S.me && S.me.av) || 0, S.username || S.name, 'me-av') +
+      '<span class="grow"><span class="k">' + (S.username ? 'اسم المستخدم بتاعك · دوس تفتح بروفايلك' : 'لسه مفيش اسم مستخدم') + '</span><br><b id="czcode"' + (S.username ? ' dir="ltr"' : '') + '>' + (S.username ? '@' + esc(S.username) : 'اختار اسمك') + '</b></span></button>' +
       '<button class="cz-copy" id="czcopy">' + (S.username ? 'غيّر' : 'اختار') + '</button></div>' +
       (S.threads.length ? '<ul class="cz-list">' + rows + '</ul>' :
         '<div class="cz-wel"><img class="cz-welart" src="' + ZK_POSE + '" alt="زيكا" width="190">' +
@@ -228,6 +231,7 @@
     $('#czgrp').onclick = function () { if (!S.username) return sheetUname(); sheetGroup(); };
     $('#czadd').onclick = function () { if (!S.username) return sheetUname(); sheetAdd(); };
     $('#czcopy').onclick = function () { sheetUname(); };
+    if ($('#czprof')) $('#czprof').onclick = function () { if (S.username) location.hash = '#/chat/u/' + encodeURIComponent(S.username); else sheetUname(); };
     if ($('#welgrp')) $('#welgrp').onclick = function () { if (!S.username) return sheetUname(); sheetGroup(); };
     if ($('#weladd')) $('#weladd').onclick = function () { if (!S.username) return sheetUname(); sheetAdd(); };
     var mav = $('.cz-code .me-av');
@@ -477,6 +481,11 @@
       ttl.textContent = showAt(title) || 'محادثة';
       var sub = document.getElementById('cztsub');
       if (sub) sub.textContent = S.thread && S.thread.kind === 'room' ? 'ساحة عامة · الكل هنا' : S.thread && S.thread.kind === 'group' ? S.members.length + ' أعضاء' : '';
+      var cap = document.getElementById('czgcap');
+      if (cap) cap.onclick = function () {
+        if (S.thread && S.thread.kind === 'dm' && other && (other.h || other.id)) location.hash = '#/chat/u/' + encodeURIComponent(other.h || other.id);
+        else sheetThreadMenu();
+      };
       var hav = document.getElementById('czhav');
       if (hav) {
         if (S.thread && S.thread.kind === 'group') hav.innerHTML = avBox('', 0, S.thread.title, 'grp');
@@ -561,7 +570,7 @@
       b.innerHTML = '<div class="cz-pcard">' + av +
         '<b class="cz-pname">' + esc(d.name) + '</b>' +
         (d.h ? '<span class="cz-ph" dir="ltr">@' + esc(d.h) + '</span>' : '<span class="cz-ph">مفيش اسم مستخدم</span>') +
-        '<div class="cz-pnums"><span><b>' + (d.followers || 0) + '</b> متابع</span><span><b>' + (d.following || 0) + '</b> بيتابع</span></div>' +
+        '<div class="cz-pnums"><button type="button" class="cz-pnum" id="pfol"><b>' + (d.followers || 0) + '</b> متابع</button><button type="button" class="cz-pnum" id="pfolg"><b>' + (d.following || 0) + '</b> بيتابع</button></div>' +
         (d.isMe ? '<div class="cz-pme">ده انت</div>' :
           '<div class="cz-pacts"><button class="cz-fbtn' + (d.iFollow ? ' on' : '') + '" id="pfollow">' + (d.iFollow ? 'بتتابعه' : 'متابعة') + '</button>' +
           '<button class="cz-rbtn" id="preport">ابلاغ</button></div>' +
@@ -576,9 +585,30 @@
         }).catch(function () { btn.disabled = false; toast('النت قطع، جرّب تاني.'); });
       };
       if ($('#preport')) $('#preport').onclick = function () { sheetReportUser(d); };
+      if ($('#pfol')) $('#pfol').onclick = function () { sheetPeople(d.h || d.id, 'followers', 'متابعين ' + (d.h ? '@' + d.h : d.name)); };
+      if ($('#pfolg')) $('#pfolg').onclick = function () { sheetPeople(d.h || d.id, 'following', 'بيتابع ' + (d.h ? '@' + d.h : d.name)); };
     }).catch(function () {
       var b = $('#pbody'); if (b) b.innerHTML = '<div class="cz-empty">النت قطع، جرّب تاني.</div>';
     });
+  }
+  function sheetPeople(target, kind, title) {
+    sheet('<h2>' + esc(title) + '</h2><div class="sub">دوس على أي حد تفتح بروفايله.</div>' +
+      '<div class="cz-plist" id="pl"><div class="cz-empty">بنحمّل…</div></div><button class="cancel">إغلاق</button>',
+      function (w, close) {
+        getJSON('/api/chat/followers?u=' + encodeURIComponent(target) + '&kind=' + encodeURIComponent(kind)).then(function (d) {
+          var box = $('#pl', w); if (!box) return;
+          var ppl = (d && d.people) || [];
+          if (!ppl.length) { box.innerHTML = '<div class="cz-empty">' + (kind === 'followers' ? 'مفيش متابعين لسه.' : 'لسه بيتابعش حد.') + '</div>'; return; }
+          box.innerHTML = ppl.map(function (p) {
+            return '<button type="button" class="cz-prow" data-h="' + esc(p.h || p.id) + '">' + avBox(p.h || '', p.av || 0, p.h || p.name, 'sm') +
+              '<span class="t"><b' + (p.h ? ' dir="ltr"' : '') + '>' + esc(p.h ? '@' + p.h : p.name) + '</b>' +
+              (p.followsMe ? '<span>بيتابعك</span>' : '') + '</span></button>';
+          }).join('');
+          $$('.cz-prow', box).forEach(function (b) {
+            b.onclick = function () { close(); location.hash = '#/chat/u/' + encodeURIComponent(b.dataset.h); };
+          });
+        }).catch(function () { var box = $('#pl', w); if (box) box.innerHTML = '<div class="cz-empty">النت قطع، جرّب تاني.</div>'; });
+      });
   }
   var REPORT_WHY = ['سب أو إساءة', 'تحرش', 'محتوى جنسي', 'تهديد', 'عنصرية', 'سبام', 'حاجة تانية'];
   function sheetReportUser(d) {
@@ -712,8 +742,12 @@
         $('#ok', w).onclick = function () {
           $('#ok', w).disabled = true;
           postJSON('/api/chat/msg-del', { mid: m.id }).then(function (r) {
-            if (r && r.ok) { m.del = 1; m.b = ''; close(); drawThread(false); toast('اتمسحت.'); }
-            else { $('#ok', w).disabled = false; toast((r && r.message) || 'معرفتش أمسح.'); }
+            var wasGone = !!(r && (r.gone || r.error === 'not_found' || r.error === 'gone'));
+            if (r && (r.ok || wasGone)) {
+              m.del = 1; m.b = ''; close(); drawThread(false);
+              toast(wasGone ? 'الرسالة دي كانت متمسحة خلاص.' : 'اتمسحت.');
+              if (wasGone && S.cur) loadThread(S.cur);
+            } else { $('#ok', w).disabled = false; toast((r && r.message) || 'معرفتش أمسح.'); }
           }).catch(function () { $('#ok', w).disabled = false; });
         };
       });
@@ -911,12 +945,15 @@
 
   /* ---------- polling ---------- */
   function stopPoll() { pollGen++; }
+  var pollTicks = 0;
   function startPoll() {
     stopPoll();
     var gen = pollGen;
     (function loop() {
       if (gen !== pollGen) return;
       var tid = S.cur;
+      pollTicks++;
+      if (tid && pollTicks % 12 === 0) { loadThread(tid); }
       var q = '/api/chat/poll?after=' + S.lastId + '&wait=' + (tid ? 9000 : 12000) + (tid ? '&thread=' + encodeURIComponent(tid) : '');
       getJSON(q).then(function (d) {
         if (gen !== pollGen) return;
