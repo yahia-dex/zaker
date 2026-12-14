@@ -501,19 +501,7 @@
     $('#czback').onclick = function () { location.hash = '#/chat'; };
     $('#czmenu').onclick = sheetThreadMenu;
     wireComposer();
-    loadThread(id).then(function () { roomCover(); startPoll(); });
-  }
-  function roomCover() {
-    var t = $('#czthread'); if (!t) return;
-    if (!S.thread || S.thread.kind !== 'room') return;
-    if (t.querySelector('.cz-cover')) return;
-    var d = document.createElement('div');
-    d.className = 'cz-cover';
-    d.innerHTML = '<img src="/room/cover-600.webp" srcset="/room/cover-600.webp 600w,/room/cover-1080.webp 1080w" ' +
-      'sizes="(min-width:1024px) 760px, 100vw" width="1080" height="720" alt="ساحة ذاكر" decoding="async">' +
-      '<span class="cz-covdim"></span>' +
-      '<span class="cz-covtxt"><b>' + esc(S.thread.title || 'ساحة ذاكر') + '</b><span>المكان العام لكل طلبة المنصة</span></span>';
-    t.insertBefore(d, t.firstChild);
+    loadThread(id).then(function () { startPoll(); });
   }
   function loadThread(id) {
     return getJSON('/api/chat/msgs?thread=' + encodeURIComponent(id)).then(function (d) {
@@ -543,7 +531,7 @@
       var hav = document.getElementById('czhav');
       if (hav) {
         if (S.thread && S.thread.kind === 'group') hav.innerHTML = avBox('', 0, S.thread.title, 'grp');
-        if (S.thread && S.thread.kind === 'room') hav.innerHTML = zkAv('idle', 30);
+        if (S.thread && S.thread.kind === 'room') hav.innerHTML = '<img class="zkav roomav" src="/room/room-av-320.webp?v=4" alt="" decoding="async">';
         else { var o2 = other; hav.innerHTML = avBox(o2.h || '', o2.av || 0, o2.h || o2.name || '', ''); }
       }
     }
