@@ -881,3 +881,6 @@ body.gate-full{padding-inline-start:0}
 .toast.err{background:#8A2B22;color:#fff;border-color:#6E1F18}
 :root[data-theme="dark"] .toast.ok{background:#123F36;color:#EAF6F1;border-color:#1E6B58}
 :root[data-theme="dark"] .toast.err{background:#4A1A15;color:#FBE9E6;border-color:#7A2C24}
+
+/* QA: on wide screens there is no tab bar, so the 90px toast offset lands on the page's primary button. */
+@media (min-width:760px){.toast{bottom:32px}}
