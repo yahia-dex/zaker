@@ -208,7 +208,9 @@
       if (fx) fx.onclick = function () { fin.value = ''; S.search = ''; fx.hidden = true; drawList(); fin.focus(); };
     }
     if (!S.seg) S.seg = 'in';
+    S.search = '';
     drawSeg();
+    if (S.threads && S.threads.length) drawList();
     loadList().then(function () { startPoll(); loadReq(true); });
   }
   function doFind(q) {
@@ -266,9 +268,12 @@
       $$('[data-req]', l).forEach(function (b) { b.onclick = function () { location.hash = '#/chat/t/' + b.dataset.req; }; });
     }).catch(function () {});
   }
-  var listTries = 0;
+  var listTries = 0, listPend = null, listAt = 0;
   function loadList() {
-    return getJSON('/api/chat/list').then(function (d) {
+    if (listPend && Date.now() - listAt < 1500) return listPend;
+    listAt = Date.now();
+    listPend = getJSON('/api/chat/list').then(function (d) {
+      listPend = null;
       if (!d || d.error === 'unauthorized') {
         if (listTries++ < 2) return new Promise(function (r) { setTimeout(r, 1200); }).then(loadList);
         needLogin(); return;
@@ -279,8 +284,10 @@
       if (!S.cur) drawList();
       else { S.unread = S.unread; }
     }).catch(function () {
+      listPend = null;
       var l = $('#czlist'); if (l) l.innerHTML = '<div class="cz-empty">النت مش وصل. اسحب وحدّث الصفحة.</div>';
     });
+    return listPend;
   }
   function drawList() {
     if (S.seg === 'req' || S.search) return;

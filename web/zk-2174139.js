@@ -590,6 +590,8 @@
     if (title) o.last = title;
     try { localStorage.setItem(SWK, JSON.stringify(a)); } catch (e) {}
   }
+  var ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M17 7H9M17 7v8"/></svg>';
+  var PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
   var SHNOTE = '<div class="note shnote">ملحوظة: المنهج ممكن يختلف لدفعة 2027. شوف الشرح ده كمراجعة، وطابقه مع المنهج المعلن من الوزارة.</div>';
   function sharhLoad(si, ok, bad) {
     var g = SHARH[si];
@@ -603,14 +605,25 @@
   function vSharh(si, vid) {
     var ep = viewEpoch;
     if (si == null || !SHARH[si]) {
-      var h = head('شرح', '#/') + '<div class="lead">اختار المادة، وبعدين الدرس، والفيديو بيشتغل جوه ذاكر.</div>' + SHNOTE;
+      var totV = 0, totS = 0;
+      SHARH.forEach(function (g, i) { totV += g.n || 0; totS += (swGet(i).n || 0); });
+      var h = head('شرح', '#/') + '<div class="lead">اختار المادة، وبعدين الدرس، والفيديو بيشتغل جوه ذاكر.</div>' +
+        '<div class="shsum">شفت <b class="num">' + ar(totS) + '</b> من <b class="num">' + ar(totV) + '</b> فيديو</div>' + SHNOTE;
       SHG.forEach(function (gn, gi) {
-        h += '<div class="sec"><h3>' + gn + '</h3></div><div class="shg">';
-        SHARH.forEach(function (g, i) {
-          if (g.g !== gi) return;
-          var w = swGet(i), pc = g.n ? Math.min(100, Math.round((w.n || 0) / g.n * 100)) : 0;
-          var nx = w.last ? 'كمّل: ' + w.last : (g.l && g.l[0] ? 'ابدأ: ' + g.l[0].t : '');
-          h += '<a class="shs" href="#/sharh/' + i + '" style="--sc:' + g.c + '"><span class="shi"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span><b>' + esc(g.s) + '</b><small class="num">' + ar(g.n) + ' فيديو' + (w.n ? ' · شفت ' + ar(w.n) : '') + '</small><span class="shnx">' + esc(nx) + '</span><span class="shp"><i style="width:' + pc + '%"></i></span></a>';
+        var inG = [];
+        SHARH.forEach(function (g, i) { if (g.g === gi) inG.push({ g: g, i: i }); });
+        if (!inG.length) return;
+        var gv = 0;
+        inG.forEach(function (o) { gv += o.g.n || 0; });
+        h += '<div class="shgh"><h3>' + esc(gn) + '</h3><span class="num">' + ar(inG.length) + ' مادة · ' + ar(gv) + ' فيديو</span></div><div class="shg">';
+        inG.forEach(function (o) {
+          var g = o.g, w = swGet(o.i), pc = g.n ? Math.min(100, Math.round((w.n || 0) / g.n * 100)) : 0;
+          h += '<a class="shs" href="#/sharh/' + o.i + '" style="--sc:' + g.c + '">' +
+            '<span class="shi"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span>' +
+            '<span class="shsb"><b>' + esc(g.s) + '</b><small class="num">' + ar(g.n) + ' فيديو' + (w.n ? ' · شفت ' + ar(w.n) : '') + '</small>' +
+            (w.last ? '<i class="shsl">كمّل: ' + esc(w.last) + '</i>' : '') +
+            (pc ? '<span class="shpb"><i style="width:' + pc + '%"></i></span>' : '') + '</span>' +
+            '<span class="shsa">' + IC.back + '</span></a>';
         });
         h += '</div>';
       });
@@ -623,21 +636,30 @@
       var all = shAll(g), cur = -1;
       if (vid) all.forEach(function (v, k) { if (v.id === vid) cur = k; });
       var h = head(g.s, cur >= 0 ? '#/sharh/' + si : '#/sharh');
+      var card = '', pl = '';
       if (cur >= 0) {
         var v = all[cur];
         swMark(si, v.id, v.t.length > 34 ? v.t.slice(0, 34) + '…' : v.t);
-        h += '<div class="shpl" style="--sc:' + g.c + '"><div class="shfr"><iframe src="https://www.youtube-nocookie.com/embed/' + v.id + '?rel=0&playsinline=1" title="' + esc(v.t) + '" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe><button class="shfs" id="shfs" aria-label="تكبير الفيديو">' + IC.expand + '</button></div>' +
-          '<div class="shti">' + esc(v.t) + '</div><div class="shby">' + esc(v.p.by) + '</div><div class="shbt">' +
-          (cur > 0 ? '<a class="btn ghost" href="#/sharh/' + si + '/' + all[cur - 1].id + '">السابق</a>' : '') +
-          (cur < all.length - 1 ? '<a class="btn" href="#/sharh/' + si + '/' + all[cur + 1].id + '">التالي</a>' : '') + '</div>' +
-          '<a class="shyt" href="https://www.youtube.com/watch?v=' + v.id + '" target="_blank" rel="noopener">افتح على يوتيوب</a></div>';
-      } else h += '<div class="lead"><span class="num">' + ar(all.length) + '</span> فيديو. دوس على الدرس يشتغل جوه التطبيق.</div>' + SHNOTE;
+        card = '<div class="shpl" style="--sc:' + g.c + '"><div class="shfr"><iframe src="https://www.youtube-nocookie.com/embed/' + v.id + '?rel=0&playsinline=1" title="' + esc(v.t) + '" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>' +
+          '<div class="shvm"><div class="shvr"><span class="shvi num"><b>' + ar(cur + 1) + '</b> من ' + ar(all.length) + '</span><button class="shfe" id="shfs">' + IC.expand + 'ملء الشاشة</button></div>' +
+          '<h2 class="shti">' + esc(v.t) + '</h2><div class="shby">' + esc(v.p.by) + '</div>' +
+          '<a class="shyt" href="https://www.youtube.com/watch?v=' + v.id + '" target="_blank" rel="noopener">افتح على يوتيوب' + ARROW + '</a></div>' +
+          '<div class="shbt">' +
+          (cur > 0 ? '<a class="shnv pv" href="#/sharh/' + si + '/' + all[cur - 1].id + '">' + IC.back + '<span>السابق</span></a>' : '<span class="shnv pv dis" aria-hidden="true">' + IC.back + '<span>السابق</span></span>') +
+          (cur < all.length - 1 ? '<a class="shnv nx" href="#/sharh/' + si + '/' + all[cur + 1].id + '"><span class="shnl"><b>التالي</b><small>' + esc(all[cur + 1].t) + '</small></span>' + IC.back + '</a>' : '<span class="shnv nx dis" aria-hidden="true"><span class="shnl"><b>التالي</b><small>آخر درس في المادة</small></span>' + IC.back + '</span>') +
+          '</div></div>';
+      } else pl += '<div class="lead"><span class="num">' + ar(all.length) + '</span> فيديو. دوس على الدرس يشتغل جوه التطبيق.</div>' + SHNOTE;
+      var wAll = swGet(si), seen = 0;
+      all.forEach(function (x) { if (wAll.ids && wAll.ids[x.id]) seen++; });
+      pl += '<div class="shpg"><div class="shpgt"><b>دروس ' + esc(g.s) + '</b><span class="num">' + ar(seen) + ' من ' + ar(all.length) + '</span></div><div class="shpb"><i style="width:' + (all.length ? Math.round(seen / all.length * 100) : 0) + '%"></i></div></div>';
       var last = null, n = 0;
       all.forEach(function (v, k) {
-        if (v.p !== last) { last = v.p; h += '<div class="sec"><h3>' + esc(v.p.t) + '</h3><a href="https://www.youtube.com/playlist?list=' + v.p.id + '" target="_blank" rel="noopener">يوتيوب</a></div>' + (v.p.old ? '<div class="shold">شرح قديم، راجعه مع المنهج</div>' : '') + (v.p.note ? '<div class="shold">' + esc(v.p.note) + '</div>' : ''); n = 0; }
+        if (v.p !== last) { last = v.p; pl += '<div class="shlg"><h3>' + esc(v.p.t) + '</h3><a class="shyq" href="https://www.youtube.com/playlist?list=' + v.p.id + '" target="_blank" rel="noopener">القائمة' + ARROW + '</a></div>' + (v.p.old ? '<div class="shold">شرح قديم، راجعه مع المنهج</div>' : '') + (v.p.note ? '<div class="shold">' + esc(v.p.note) + '</div>' : ''); n = 0; }
         n++;
-        h += '<a class="shl' + (k === cur ? ' on' : '') + '" style="--sc:' + g.c + '" href="#/sharh/' + si + '/' + v.id + '"><span class="shk num">' + ar(n) + '</span><span class="sht">' + esc(v.t) + '</span></a>';
+        var wt = !!(wAll.ids && wAll.ids[v.id]);
+        pl += '<a class="shl' + (k === cur ? ' on' : '') + (wt ? ' wt' : '') + '" style="--sc:' + g.c + '" href="#/sharh/' + si + '/' + v.id + '"><span class="shk num">' + (k === cur ? PLAY : (wt ? IC.check : ar(n))) + '</span><span class="sht">' + esc(v.t) + '</span></a>';
       });
+      h += cur >= 0 ? '<div class="shvw"><div class="shvc">' + card + '</div><div class="shvp">' + pl + '</div></div>' : pl;
       render(h, { tab: 'sharh' }); bindHead(app);
       if (cur >= 0) { var fb = $('#shfs'); if (fb) fb.onclick = function () { fullVideo(all[cur].id, all[cur].t); }; }
     }, function () {

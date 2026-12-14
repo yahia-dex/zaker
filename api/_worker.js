@@ -1415,14 +1415,18 @@ async function bankCounts({ env }) {
 __name(bankCounts, "bankCounts");
 
 // api/subjcounts.js - one request for every subject's question count (home covers)
+var SC_ROWS = null, SC_AT = 0;
 async function subjCounts({ env }) {
+  var t0 = Date.now();
+  if (SC_ROWS && t0 - SC_AT < 300000) return json({ rows: SC_ROWS }, { headers: { "Cache-Control": "public, max-age=120" } });
   try {
     const { results } = await env.DB.prepare(
       "SELECT subject, CASE WHEN COALESCE(src,'verified') = 'ai' THEN 1 ELSE 0 END AS ai, COUNT(*) AS n FROM questions_all WHERE hidden = 0 AND length(trim(body)) > 0 GROUP BY subject, ai"
     ).all();
-    return json({ rows: results || [] }, { headers: { "Cache-Control": "public, max-age=120" } });
+    SC_ROWS = results || []; SC_AT = t0;
+    return json({ rows: SC_ROWS }, { headers: { "Cache-Control": "public, max-age=120" } });
   } catch (e) {
-    return json({ rows: [] });
+    return json({ rows: SC_ROWS || [] });
   }
 }
 __name(subjCounts, "subjCounts");
