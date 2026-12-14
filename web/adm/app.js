@@ -38,7 +38,7 @@
   }
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
-  var S = { me: null, route: "", q: "", role: "", rstate: "open", thread: "", threadTitle: "", t0: 0 };
+  var S = { me: null, route: "", q: "", role: "", rstate: "open", vstate: "pending", thread: "", threadTitle: "", t0: 0 };
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -121,17 +121,19 @@
   var NAV = [
     { k: "overview", t: "نظرة عامة", i: "grid" },
     { k: "users", t: "المستخدمين", i: "users" },
+    { k: "verify", t: "التوثيق", i: "shield" },
     { k: "reports", t: "البلاغات", i: "flag" },
     { k: "badges", t: "الشارات", i: "award" },
     { k: "announce", t: "الإعلانات", i: "mega" },
     { k: "log", t: "سجل التعديلات", i: "log" }
   ];
-  var COUNTS = { reports: 0 };
+  var COUNTS = { reports: 0, verify: 0 };
 
   function paintShell() {
     var m = S.me;
     $("#nav").innerHTML = NAV.map(function (n) {
-      var c = n.k === "reports" && COUNTS.reports ? '<span class="ct">' + COUNTS.reports + "</span>" : "";
+      var cv = n.k === "reports" ? COUNTS.reports : n.k === "verify" ? COUNTS.verify : 0;
+      var c = cv ? '<span class="ct">' + cv + "</span>" : "";
       return '<button type="button" data-nav="' + n.k + '">' + ic(n.i) + "<span>" + n.t + "</span>" + c + "</button>";
     }).join("");
     $("#me").innerHTML =
@@ -162,6 +164,7 @@
     var v = $("#view");
     if (S.route === "overview") return renderOverview(v);
     if (S.route === "users") return renderUsers(v);
+    if (S.route === "verify") return renderVerify(v);
     if (S.route === "reports") return renderReports(v);
     if (S.route === "badges") return renderBadges(v);
     if (S.route === "announce") return renderAnnounce(v);
@@ -180,7 +183,7 @@
   function renderOverview(v) {
     loading(v);
     api("overview").then(function (d) {
-      COUNTS.reports = d.reportsOpen;
+      COUNTS.reports = d.reportsOpen; COUNTS.verify = d.verifyOpen || 0;
       paintShell();
       var maxM = 1;
       d.series.forEach(function (s) { if (s.msgs > maxM) maxM = s.msgs; });
@@ -206,6 +209,7 @@
         kpi("users", "المستخدمين", num(d.users), "النهاردة +" + num(d.usersToday) + " · الأسبوع +" + num(d.usersWeek)) +
         kpi("chat", "الرسايل", num(d.msgs), "النهاردة " + num(d.msgsToday)) +
         kpi("flag", "بلاغات مفتوحة", num(d.reportsOpen), "محتاجة قرار", d.reportsOpen > 0) +
+        kpi("shield", "طلبات توثيق", num(d.verifyOpen || 0), "مستنية قرار", (d.verifyOpen || 0) > 0) +
         kpi("users", "تفاعل الأسبوع", num(d.activeWeek), "حساب كتب رسالة · " + num(d.groups) + " مجموعة") +
         "</div>" +
         '<div class="two">' +
@@ -320,6 +324,52 @@
     }).catch(function (e) { toast(e.message, "bad"); throw e; });
   }
 
+
+  /* ---------- verification queue ---------- */
+  var VK = { student: "طالب", teacher: "مدرس", institution: "مؤسسة تعليمية" };
+  function renderVerify(v) {
+    loading(v);
+    api("verify?state=" + encodeURIComponent(S.vstate)).then(function (d) {
+      COUNTS.verify = d.pending; paintShell();
+      var chips = [["pending", "معلّقة (" + num(d.pending) + ")"], ["all", "الكل"]].map(function (r) {
+        return '<button type="button" data-vstate="' + r[0] + '" aria-pressed="' + (S.vstate === r[0]) + '">' + r[1] + "</button>";
+      }).join("");
+      var cards = d.requests.map(function (r) {
+        var pend = r.state === "pending";
+        var st = pend ? '<span class="pill warn">معلّق</span>' : r.state === "approved" ? '<span class="pill ok">اتوافق</span>' : '<span class="pill danger">اترفض</span>';
+        return '<div class="card"><div class="hd"><h2>' + (r.uname ? '<bdi dir="ltr">@' + esc(r.uname) + "</bdi>" : esc(r.name || "طالب")) + " · " + (VK[r.kind] || r.kind) + "</h2><span class=\"sp\"></span>" + st +
+          '<span class="when">' + ago(r.created_at) + "</span></div>" +
+          '<div class="bd pad">' +
+          '<div class="body-txt" style="background:var(--paper2);border-radius:10px;padding:10px 12px">' + esc(r.note || "—") + "</div>" +
+          '<div class="hd2" style="margin-top:8px"><span>' + esc(r.name || "") + "</span><span>· " + esc(r.email || "") + "</span>" +
+          (r.badges || []).map(badgePill).join("") +
+          (r.state !== "pending" && r.decided_at ? "<span>· اتقرر " + ago(r.decided_at) + "</span>" : "") +
+          (r.reason ? "<span>· السبب: " + esc(r.reason) + "</span>" : "") +
+          "</div>" +
+          (pend ? '<div class="acts-grid" style="margin-top:12px">' +
+            '<button class="b sm" data-vdec="approve" data-id="' + esc(r.id) + '">' + ic("check") + "موافقة</button>" +
+            '<button class="b danger sm" data-vdec="reject" data-id="' + esc(r.id) + '">' + ic("x") + "رفض</button>" +
+            "</div>" : "") +
+          "</div></div>";
+      }).join("") || '<div class="card"><div class="empty">' + ic("shield") + "<div>مفيش طلبات توثيق هنا.</div></div></div>";
+      v.innerHTML = '<div class="card"><div class="chips">' + chips + "</div></div>" + cards;
+    }).catch(function (e) { fail(v, e); });
+  }
+  function rejectBox(id, name) {
+    var dlg = $("#dlg");
+    $("#dlg-in").innerHTML = "<h3>رفض طلب التوثيق</h3><p>" + esc(name) + " هيشوف سبب الرفض في حسابه.</p>" +
+      '<div class="fld"><input id="vreason" placeholder="السبب (مثال: الحساب مش واضح إنه لمدرس)" autocomplete="off"></div>' +
+      '<div class="acts"><button class="b danger" id="dlg-ok">ارفض</button><button class="b ghost" id="dlg-no">إلغاء</button></div>';
+    dlg.hidden = false;
+    $("#dlg-no").onclick = function () { dlg.hidden = true; };
+    $("#dlg-ok").onclick = function () {
+      var why = (($("#vreason") || {}).value || "").trim();
+      if (why.length < 3) { toast("اكتب سبب الرفض", "bad"); return; }
+      dlg.hidden = true;
+      api("verify", { id: id, decision: "reject", reason: why }).then(function () { toast("اترفض", "good"); render(); }).catch(function (e) { toast(e.message, "bad"); });
+    };
+  }
+
   /* ---------- reports ---------- */
   function renderReports(v) {
     loading(v);
@@ -417,7 +467,8 @@
     msg_delete: "حذف رسالة", pin: "تثبيت", unpin: "شيل تثبيت",
     room_close: "قفل مكان", room_open: "فتح مكان",
     report_ignore: "تجاهل بلاغ", report_delete: "حذف بسبب بلاغ", report_mute: "كتم بسبب بلاغ", report_ban: "حظر بسبب بلاغ",
-    announce_new: "إعلان جديد", announce_on: "تشغيل إعلان", announce_off: "وقف إعلان", announce_del: "حذف إعلان"
+    announce_new: "إعلان جديد", announce_on: "تشغيل إعلان", announce_off: "وقف إعلان", announce_del: "حذف إعلان",
+    verify_request: "طلب توثيق", verify_approve: "قبول توثيق", verify_reject: "رفض توثيق"
   };
   function renderLog(v) {
     loading(v);
@@ -449,15 +500,29 @@
 
   /* ---------- events ---------- */
   document.addEventListener("click", function (e) {
-    var t = e.target.closest ? e.target.closest("[data-nav],[data-user],[data-report],[data-rid-act],[data-urole],[data-ubadge],[data-umute],[data-uban],[data-udelete],[data-unote],[data-ann-toggle],[data-ann-del],[data-rstate],[data-role],[data-close]") : null;
+    var t = e.target.closest ? e.target.closest("[data-nav],[data-user],[data-report],[data-rid-act],[data-vstate],[data-vdec],[data-urole],[data-ubadge],[data-umute],[data-uban],[data-udelete],[data-unote],[data-ann-toggle],[data-ann-del],[data-rstate],[data-role],[data-close]") : null;
     if (!t) return;
 
     if (t.hasAttribute("data-close")) { closeSheet(); return; }
     if (t.hasAttribute("data-nav")) { location.hash = "#/" + t.getAttribute("data-nav"); $("#rail").classList.remove("open"); $("#scrim").hidden = true; return; }
     if (t.hasAttribute("data-rstate")) { S.rstate = t.getAttribute("data-rstate"); render(); return; }
+    if (t.hasAttribute("data-vstate")) { S.vstate = t.getAttribute("data-vstate"); render(); return; }
     if (t.hasAttribute("data-role")) { S.role = t.getAttribute("data-role"); render(); return; }
     if (t.hasAttribute("data-user")) { openUser(t.getAttribute("data-user")); return; }
     if (t.hasAttribute("data-report")) { location.hash = "#/reports"; return; }
+    if (t.hasAttribute("data-vdec")) {
+      var vdec = t.getAttribute("data-vdec"), vid = t.getAttribute("data-id");
+      if (vdec === "approve") {
+        confirmBox("موافقة على التوثيق", "الشارة هتظهر على حسابه على طول.", "وافق").then(function (ok) {
+          if (!ok) return;
+          api("verify", { id: vid, decision: "approve" }).then(function () { toast("اتوافق", "good"); render(); }).catch(function (er) { toast(er.message, "bad"); });
+        });
+      } else {
+        var nmv = (t.closest(".card") || {}).querySelector ? (t.closest(".card").querySelector("h2") || {}).textContent : "";
+        rejectBox(vid, nmv || "الحساب");
+      }
+      return;
+    }
     if (t.hasAttribute("data-rid-act")) {
       var act = t.getAttribute("data-rid-act"), rid = t.getAttribute("data-id");
       var label = { ignore: "تجاهل البلاغ", delete: "حذف المحتوى", mute: "كتم 24 ساعة", ban: "حظر الحساب" }[act];

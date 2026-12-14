@@ -76,3 +76,20 @@
 node build.mjs
 npx -y wrangler@3 pages deploy dist --project-name=zaker-eg --branch=admin
 ```
+
+## توثيق الحساب (14 ديسمبر 2026)
+
+الطالب أو المدرس أو المؤسسة يبعت طلب من حسابه، والأدمن يقرر من `/admin#/verify`.
+مفيش صور هوية ولا مستندات خالص (قرار المستخدم: مفيش وثايق من قاصرين).
+
+- `adm_verify` — صف واحد لكل مستخدم: `kind` (student|teacher|institution)، `note`،
+  `state` (pending|approved|rejected)، `reason`، `created_at`، `decided_at`.
+- `GET /api/verify` بيرجّع طلب صاحبه بس. `POST /api/verify {kind, note}`.
+  مفيش endpoint بيرجّع طلبات حد تاني؛ الطلبات بتتشاف في لوحة الإدارة بس.
+- `GET /api/admin/verify?state=pending|all` و `POST /api/admin/verify {id, decision: approve|reject, reason}`
+  — أدمن بس (401/403)، وكل قرار بيتسجل في `adm_log`: `verify_request` / `verify_approve` / `verify_reject`.
+- القبول بيدي `verified`، ولو النوع مدرس بيدي كمان شارة `teacher` ودور `teacher`؛
+  المؤسسة بتاخد `verified` بس من غير دور جديد. الرفض بيوري السبب لصاحب الحساب
+  ويقدر يبعت تاني بعد ساعة.
+- الشارة بتتخزن في مكان واحد `adm_users.badges`، و`GET /api/badges?us=<uname>|?ids=<id>`
+  هو المصدر اللي الموقع والشات بيقروا منه.

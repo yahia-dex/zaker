@@ -3092,6 +3092,8 @@ var ADM_DDL = [
   "CREATE TABLE IF NOT EXISTS adm_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, actor TEXT NOT NULL, actor_name TEXT NOT NULL DEFAULT '', action TEXT NOT NULL, target TEXT NOT NULL DEFAULT '', target_name TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '')",
   "CREATE TABLE IF NOT EXISTS adm_announce (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'info', active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, created_by TEXT NOT NULL DEFAULT '', until INTEGER NOT NULL DEFAULT 0)",
   "CREATE TABLE IF NOT EXISTS adm_room (thread_id TEXT PRIMARY KEY, closed INTEGER NOT NULL DEFAULT 0, closed_at INTEGER NOT NULL DEFAULT 0, closed_by TEXT NOT NULL DEFAULT '', pinned_msg INTEGER NOT NULL DEFAULT 0, pinned_at INTEGER NOT NULL DEFAULT 0)",
+  "CREATE TABLE IF NOT EXISTS adm_verify (user_id TEXT PRIMARY KEY, kind TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0, decided_by TEXT NOT NULL DEFAULT '', decided_at INTEGER NOT NULL DEFAULT 0, reason TEXT NOT NULL DEFAULT '')",
+  "CREATE INDEX IF NOT EXISTS idx_adm_verify_state ON adm_verify(state, created_at)",
   "CREATE INDEX IF NOT EXISTS idx_adm_log_at ON adm_log(at)"
 ];
 async function admEnsure(db) {
@@ -3220,6 +3222,7 @@ async function admApi(request, env) {
   if (path === "log") return json(await admLogList(db, q));
   if (path === "announce") return json(await admAnnounceList(db));
   if (path === "badges") return json(await admBadgeList(db));
+  if (path === "verify") return json(await admVerifyList(db, q));
   }
   if (request.method === "POST") {
     var b = {}, raw = "", perr = "";
@@ -3230,6 +3233,7 @@ async function admApi(request, env) {
     if (path === "message" || path === "thread") return json({ error: "closed", message: "التحكم في محتوى المحادثات مقفول. القرارات بتتم من طابور البلاغات بس." }, { status: 403 });
     if (path === "report") return json(await admReportAction(db, me, b));
     if (path === "announce") return json(await admAnnounceAction(db, me, b));
+    if (path === "verify") return json(await admVerifyAction(db, me, b));
   }
   return json({ error: "not_found" }, { status: 404 });
 }
@@ -3246,7 +3250,8 @@ async function admOverview(db) {
     " (SELECT COUNT(*) FROM chat_threads WHERE kind = 'group') AS groups," +
     " (SELECT COUNT(*) FROM chat_reports WHERE state = 'open') AS reportsOpen," +
     " (SELECT COUNT(*) FROM adm_users WHERE banned = 1) AS banned," +
-    " (SELECT COUNT(*) FROM adm_users WHERE muted_until > ?) AS muted"
+    " (SELECT COUNT(*) FROM adm_users WHERE muted_until > ?) AS muted," +
+    " (SELECT COUNT(*) FROM adm_verify WHERE state = 'pending') AS verifyOpen"
   ).bind(day, now - 7 * 86400, day, now - 7 * 86400, now).first() || {};
   var sr = await db.prepare(
     "SELECT 'm' AS k, CAST((created_at + 7200) / 86400 AS INTEGER) AS d, COUNT(*) AS n FROM chat_msgs WHERE created_at >= ? GROUP BY d" +
@@ -3271,7 +3276,7 @@ async function admOverview(db) {
   return {
     users: n("users"), usersToday: n("usersToday"), usersWeek: n("usersWeek"),
     msgs: n("msgs"), msgsToday: n("msgsToday"), activeWeek: n("activeWeek"), groups: n("groups"),
-    reportsOpen: n("reportsOpen"), banned: n("banned"), muted: n("muted"),
+    reportsOpen: n("reportsOpen"), banned: n("banned"), muted: n("muted"), verifyOpen: n("verifyOpen"),
     series: series, latest: latest.results || [], reports: reps.results || [], now: now
   };
 }
@@ -3392,6 +3397,107 @@ async function admTargetName(db, id) {
   if (!r) return "—";
   return r.uname ? "@" + r.uname : (r.name || "طالب");
 }
+/* ---------- طلبات التوثيق (14 ديسمبر 2026) ----------
+   The user asks from their own account; the admin decides in the panel.
+   One row per user in adm_verify, and the badge itself lands in
+   adm_users.badges — the single place /api/badges reads, so the site and
+   the chat show the same thing. No documents and no ID images at all. */
+var ADM_VKINDS = ["student", "teacher", "institution"];
+async function admVerifyMine(request, env) {
+  var me = await chatMe(request, env);
+  if (!me) return null;
+  await admEnsure(env.DB);
+  var v = await env.DB.prepare("SELECT user_id, kind, note, state, created_at, updated_at, decided_at, reason FROM adm_verify WHERE user_id = ?").bind(me.id).first();
+  var row = await env.DB.prepare("SELECT role, badges FROM adm_users WHERE user_id = ?").bind(me.id).first();
+  return {
+    me: me, row: row,
+    verify: v ? { kind: v.kind, note: v.note, state: v.state, created_at: Number(v.created_at || 0), decided_at: Number(v.decided_at || 0), reason: v.reason || "" } : null
+  };
+}
+async function verifyGet({ request, env }) {
+  var d = await admVerifyMine(request, env);
+  if (!d) return json({ error: "unauthorized" }, { status: 401 });
+  return json({
+    state: d.verify ? d.verify.state : "none",
+    kind: d.verify ? d.verify.kind : "",
+    note: d.verify ? d.verify.note : "",
+    reason: d.verify ? d.verify.reason : "",
+    at: d.verify ? d.verify.created_at : 0,
+    decided_at: d.verify ? d.verify.decided_at : 0,
+    role: d.row ? (d.row.role || "student") : "student",
+    badges: admParseBadges(d.row && d.row.badges)
+  });
+}
+async function verifyPost({ request, env }) {
+  var d = await admVerifyMine(request, env);
+  if (!d) return json({ error: "unauthorized", message: "ادخل حسابك الأول." }, { status: 401 });
+  var b = {};
+  try { b = await request.json(); } catch (e) { b = {}; }
+  var kind = String(b.kind || "");
+  if (ADM_VKINDS.indexOf(kind) < 0) return json({ error: "bad_kind", message: "اختار نوع الحساب." }, { status: 400 });
+  var note = String(b.note || "").trim().slice(0, 300);
+  if (note.length < 3) return json({ error: "bad_note", message: "اكتب سطر عنك (٣ حروف على الأقل)." }, { status: 400 });
+  var v = d.verify;
+  if (v && v.state === "approved") return json({ error: "approved", message: "حسابك متوثّق بالفعل." }, { status: 409 });
+  if (v && v.state === "pending") return json({ error: "pending", message: "طلبك تحت المراجعة، استنى القرار." }, { status: 409 });
+  var now = admNow();
+  if (v && v.state === "rejected" && now - (v.decided_at || 0) < 3600) {
+    return json({ error: "wait", message: "اترفض طلبك قريب. جرّب تاني بعد ساعة." }, { status: 429 });
+  }
+  await env.DB.prepare("INSERT INTO adm_verify (user_id, kind, note, state, created_at, updated_at, decided_by, decided_at, reason) VALUES (?,?,?,'pending',?,?,'',0,'') ON CONFLICT(user_id) DO UPDATE SET kind = excluded.kind, note = excluded.note, state = 'pending', created_at = excluded.created_at, updated_at = excluded.updated_at, decided_by = '', decided_at = 0, reason = ''")
+    .bind(d.me.id, kind, note, now, now).run();
+  await admLog(env.DB, d.me.id, d.me.name || "", "verify_request", d.me.id, d.me.name || "", kind);
+  return json({ ok: true, state: "pending", kind: kind, note: note, at: now });
+}
+async function admVerifyList(db, q) {
+  var state = String(q.get("state") || "pending");
+  var r = await db.prepare(
+    "SELECT v.user_id AS id, v.kind, v.note, v.state, v.created_at, v.decided_at, v.reason," +
+    " u.name, u.email, un.uname, av.ver AS av, COALESCE(a.role,'student') AS role, COALESCE(a.badges,'[]') AS badges" +
+    " FROM adm_verify v JOIN users u ON u.id = v.user_id" +
+    " LEFT JOIN unames un ON un.user_id = v.user_id LEFT JOIN chat_avatars av ON av.user_id = v.user_id" +
+    " LEFT JOIN adm_users a ON a.user_id = v.user_id" +
+    (state === "all" ? "" : " WHERE v.state = 'pending'") +
+    " ORDER BY v.created_at DESC LIMIT 100"
+  ).all();
+  var rows = (r.results || []).map(function (x) {
+    x.created_at = Number(x.created_at || 0); x.decided_at = Number(x.decided_at || 0);
+    x.badges = admParseBadges(x.badges);
+    return x;
+  });
+  var pend = await db.prepare("SELECT COUNT(*) AS n FROM adm_verify WHERE state = 'pending'").first();
+  return { requests: rows, pending: Number((pend && pend.n) || 0), state: state };
+}
+async function admVerifyAction(db, me, b) {
+  var id = String(b.id || "");
+  if (!id) return { error: "no_id" };
+  var v = await db.prepare("SELECT user_id, kind, state FROM adm_verify WHERE user_id = ?").bind(id).first();
+  if (!v) return { error: "not_found" };
+  var who = await admTargetName(db, id);
+  var now = admNow();
+  if (b.decision === "approve") {
+    var row = await db.prepare("SELECT role, badges FROM adm_users WHERE user_id = ?").bind(id).first();
+    var role = row ? String(row.role || "student") : "student";
+    var badges = admParseBadges(row && row.badges);
+    if (v.kind === "teacher" && role === "student") role = "teacher";
+    if (badges.indexOf("verified") < 0) badges.push("verified");
+    if (v.kind === "teacher" && badges.indexOf("teacher") < 0) badges.push("teacher");
+    await db.prepare("INSERT INTO adm_users (user_id, role, badges, created_at, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET role = excluded.role, badges = excluded.badges, updated_at = excluded.updated_at")
+      .bind(id, role, JSON.stringify(badges), now, now).run();
+    await db.prepare("UPDATE adm_verify SET state = 'approved', decided_by = ?, decided_at = ?, reason = '', updated_at = ? WHERE user_id = ?").bind(me.id, now, now, id).run();
+    await admLog(db, me.id, me.name, "verify_approve", id, who, v.kind + " → " + role + " · " + badges.join(","));
+    return { ok: true, state: "approved", role: role, badges: badges };
+  }
+  if (b.decision === "reject") {
+    var why = String(b.reason || "").trim().slice(0, 200);
+    if (why.length < 3) return { error: "bad_reason", message: "اكتب سبب الرفض (٣ حروف على الأقل)." };
+    await db.prepare("UPDATE adm_verify SET state = 'rejected', decided_by = ?, decided_at = ?, reason = ?, updated_at = ? WHERE user_id = ?").bind(me.id, now, why, now, id).run();
+    await admLog(db, me.id, me.name, "verify_reject", id, who, why);
+    return { ok: true, state: "rejected", reason: why };
+  }
+  return { error: "bad_decision" };
+}
+
 async function admUserAction(db, me, b) {
   var id = String(b.id || "");
   if (!id) return { error: "no_id" };
@@ -4006,6 +4112,8 @@ var routes = [
   { routePath: "/api/admin/:p*", mountPath: "/api/admin", method: "GET", middlewares: [], modules: [admGet] },
   { routePath: "/api/admin/:p*", mountPath: "/api/admin", method: "POST", middlewares: [], modules: [admPost] },
   { routePath: "/api/badges", mountPath: "/api", method: "GET", middlewares: [], modules: [badgesGet] },
+  { routePath: "/api/verify", mountPath: "/api", method: "GET", middlewares: [], modules: [verifyGet] },
+  { routePath: "/api/verify", mountPath: "/api", method: "POST", middlewares: [], modules: [verifyPost] },
   { routePath: "/api/announce", mountPath: "/api", method: "GET", middlewares: [], modules: [announceGet] },
   { routePath: "/api", mountPath: "/api", method: "", middlewares: [admGate], modules: [] }
 ];
