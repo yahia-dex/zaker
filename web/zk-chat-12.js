@@ -10,6 +10,7 @@
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>',
     chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+    shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.3-3 7.7-7 9-4-1.3-7-4.7-7-9V6z"/><path d="M12 9v4"/><circle cx="12" cy="16.2" r=".7" fill="currentColor"/></svg>',
     chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12.5c0 3.6-3.6 6.5-8 6.5a9.6 9.6 0 0 1-2.6-.35L5 20.5l1-3.1A6.6 6.6 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z"/></svg>',
     group: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-2.7 2.8-4.3 5.5-4.3s4.9 1.6 5.5 4.3"/><circle cx="17" cy="10" r="2.4"/><path d="M16 14.6c2.3.2 3.9 1.6 4.4 4"/></svg>',
     plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
@@ -165,6 +166,7 @@
     var p = rest.split('/').filter(Boolean);
     if (p[0] === 't' && p[1]) return openThread(p[1]);
     if (p[0] === 'u' && p[1]) return openProfile(decodeURIComponent(p[1]));
+    if (p[0] === 'mods') return openMods();
     if (p[0] === 'zika') return openZika();
     return openList();
   }
@@ -191,6 +193,7 @@
     }
     mount('<div class="cz-top"><h1>الشات</h1>' +
       '<button class="cz-me" id="czmeprof" aria-label="بروفايلي">' + avBox(S.username || '', (S.me && S.me.av) || 0, S.username || S.name || 'أنا', 'sm') + '</button>' +
+      (S.mod ? '<button class="cz-ico" id="czmods" aria-label="البلاغات">' + IC.shield + '</button>' : '') +
       '<button class="cz-ico" id="cznew" aria-label="محادثة جديدة">' + IC.plus + '</button></div>' +
       '<div class="cz-sbox"><span class="cz-sico">' + IC.search + '</span>' +
       '<input id="czfind" type="search" placeholder="ابحث عن أي طالب بالاسم أو @اليوزر" autocomplete="off" enterkeyhint="search">' +
@@ -198,6 +201,7 @@
       '<div class="cz-seg" id="czseg"></div>' +
       '<div id="czlist" class="cz-body"><div class="cz-empty">بنحمّل المحادثات…</div></div>');
     $('#cznew').onclick = sheetNew;
+    if ($('#czmods')) $('#czmods').onclick = function () { location.hash = '#/chat/mods'; };
     $('#czmeprof').onclick = function () {
       if (S.username) location.hash = '#/chat/u/' + encodeURIComponent(S.username);
       else sheetUname();
@@ -286,7 +290,7 @@
         needLogin(); return;
       }
       listTries = 0;
-      S.me = d.me; S.code = d.me.code; S.username = d.me.username || ''; S.threads = d.threads || []; S.unread = {}; S.blocked = d.blocked || [];
+      S.me = d.me; S.code = d.me.code; S.username = d.me.username || ''; S.threads = d.threads || []; S.unread = {}; S.blocked = d.blocked || []; S.mod = !!d.mod;
       S.threads.forEach(function (t) { if (t.unread) S.unread[t.id] = t.unread; });
       if (!S.cur) drawList();
       else { S.unread = S.unread; }
@@ -464,7 +468,7 @@
     if (t.kind !== 'room') html += '<button class="go danger" id="leave" style="background:var(--card);color:var(--pen);border:1px solid var(--line)">' + (t.kind === 'group' ? 'اسيب المجموعة' : 'امسح المحادثة من عندي') + '</button>';
     html += '<button class="cancel">إغلاق</button>';
     sheet(html, function (w, close) {
-      if ($('#czreps', w)) $('#czreps', w).onclick = function () { close(); sheetReports(); };
+      if ($('#czreps', w)) $('#czreps', w).onclick = function () { close(); location.hash = '#/chat/mods'; };
       if ($('#addm', w)) $('#addm', w).onclick = function () {
         close();
         var have = (S.members || []).map(function (m) { return m.h || m.id; });
@@ -1150,6 +1154,70 @@
     if (!S.zika.length) S.zika = [{ role: 'assistant', content: 'أنا زيكا، مساعدك في ذاكر. اسألني عن أي درس، أو ابعتلي صورة سؤال، وأنا أشرحلك الفكرة خطوة بخطوة.' }];
   }
   function zikaSave() { try { localStorage.setItem('zk.zika.v1', JSON.stringify(S.zika.slice(-40))); } catch (e) {} }
+  /* ---------- شاشة البلاغات (للمشرفين) ---------- */
+  function openMods() {
+    stopPoll();
+    S.cur = '';
+    mount('<div class="cz-top"><button class="cz-back" id="mbk" aria-label="رجوع">' + IC.back + '</button><h1>البلاغات</h1><span class="cz-modc" id="modc"></span></div>' +
+      '<div class="cz-body" id="czmodb"><div class="cz-empty">بنحمّل البلاغات…</div></div>');
+    $('#mbk').onclick = function () { location.hash = '#/chat'; };
+    loadMods();
+  }
+  function loadMods() {
+    getJSON('/api/chat/reports').then(function (d) {
+      var box = $('#czmodb'); if (!box) return;
+      if (!d || d.error) {
+        box.innerHTML = '<div class="cz-empty"><b>مش متاح</b>' + esc((d && d.message) || 'الإبلاغات للمشرفين بس.') + '</div>';
+        return;
+      }
+      var c = $('#modc'); if (c) c.textContent = d.count ? d.count + ' مفتوح' : '';
+      var list = d.reports || [];
+      if (!list.length) {
+        box.innerHTML = '<div class="cz-empty"><b>مفيش بلاغات مفتوحة</b>أي بلاغ جديد على رسالة أو طالب هيظهر هنا.</div>';
+        return;
+      }
+      box.innerHTML = list.map(function (r) {
+        var where = r.tkind === 'room' ? 'ساحة ذاكر' : r.tkind === 'group' ? (r.ttitle || 'مجموعة') : r.tkind === 'dm' ? 'محادثة فردية' : 'بلاغ على حساب';
+        var kindTxt = r.mkind === 'image' ? 'صورة' : r.mkind === 'file' ? 'ملف' : 'رسالة';
+        var state = r.alive === 0 ? 'الرسالة اتشالت' : r.alive === 1 ? kindTxt + ' لسه موجودة' : 'بلاغ على الحساب';
+        return '<article class="cz-mod" data-id="' + r.id + '" data-user="' + esc(r.targetId || '') + '">' +
+          '<div class="cz-modh"><b>' + esc(r.target) + '</b><span class="cz-modn">' + (r.targetOpen > 1 ? r.targetOpen + ' بلاغات' : 'بلاغ') + '</span></div>' +
+          '<div class="cz-modq">' + esc(String(r.snap || '—').slice(0, 240)) + '</div>' +
+          '<div class="cz-modm">' + esc(where) + ' · ' + esc(state) + ' · من ' + esc(r.reporter) + (r.reason ? ' · ' + esc(r.reason) : '') + '</div>' +
+          '<div class="cz-moda">' +
+          (r.alive ? '<button class="del" data-act="del">شيل الرسالة</button>' : '') +
+          (r.banned ? '<button class="gh" data-act="unban">فك البلوك</button>' : '<button class="blk" data-act="block">بلوك المستخدم</button>') +
+          '<button class="gh" data-act="dismiss">تجاهل</button>' +
+          '</div></article>';
+      }).join('');
+      $$('.cz-mod [data-act]', box).forEach(function (btn) {
+        btn.onclick = function () { modAct(btn.closest('.cz-mod'), btn.dataset.act, btn); };
+      });
+    }).catch(function () { var x = $('#czmodb'); if (x) x.innerHTML = '<div class="cz-empty">النت قطع، جرّب تاني.</div>'; });
+  }
+  function modAct(card, act, btn) {
+    if (!card) return;
+    var id = parseInt(card.dataset.id, 10), user = card.dataset.user || '';
+    var run = function () {
+      btn.disabled = true;
+      postJSON('/api/chat/report-close', { id: id, act: act, user: user }).then(function (r) {
+        if (r && r.ok) {
+          toast(act === 'block' ? 'اتعمل بلوك' : act === 'del' ? 'الرسالة اتشالت' : act === 'unban' ? 'اتفك البلوك' : 'اتجاهل');
+          loadMods();
+        } else { btn.disabled = false; toast((r && r.message) || 'معرفتش أنفذ.'); }
+      }).catch(function () { btn.disabled = false; toast('النت قطع، جرّب تاني.'); });
+    };
+    if (act === 'block') {
+      var who = card.querySelector('.cz-modh b');
+      sheet('<h2>بلوك ' + esc(who ? who.textContent : 'الطالب') + '؟</h2><div class="sub">مش هيقدر يبعت في الشات ولا يقرا الساحة، ورسالته اللي عليها البلاغ هتتشال.</div>' +
+        '<button class="go" id="bok" style="background:var(--pen)">بلوك</button><button class="cancel">إلغاء</button>', function (w, close) {
+        $('#bok', w).onclick = function () { close(); run(); };
+      });
+      return;
+    }
+    run();
+  }
+
   function openZika() {
     stopPoll();
     S.cur = '';
