@@ -100,7 +100,7 @@ async function signSession(payload, secret, ttlSec = 60 * 60 * 24 * 180) {
   return data + "." + b64(new Uint8Array(sig));
 }
 __name(signSession, "signSession");
-async function readSession(request, secret) {
+async function readSession(request, secret, env) {
   const c = request.headers.get("Cookie") || "";
   const m = c.match(/(?:^|;\s*)mahattat=([^\s;]+)/);
   if (!m)
@@ -115,6 +115,8 @@ async function readSession(request, secret) {
     const payload = JSON.parse(dec.decode(unb64(data)));
     if (payload.exp && payload.exp < Date.now() / 1e3)
       return null;
+    if (!await sessLive(env, payload))
+      return null;
     return payload;
   } catch {
     return null;
@@ -126,6 +128,38 @@ function sessionCookie(token, request) {
   return `mahattat=${token}; Path=/; Max-Age=${60 * 60 * 24 * 180}; HttpOnly; SameSite=Lax${url.protocol === "https:" ? "; Secure" : ""}`;
 }
 __name(sessionCookie, "sessionCookie");
+/* ---------- session version (revocation) ----------
+   A session cookie carries the credential version it was minted with (`v`).
+   Changing or resetting a password bumps the stored version, so every cookie
+   handed out before that moment stops working. Cached per isolate for 60s so a
+   normal request does not pay an extra database round trip. */
+var SESS_CACHE = new Map();
+async function sessVerOf(db, userId) {
+  try {
+    var r = await db.prepare("SELECT ver FROM sess_ver WHERE user_id = ?").bind(userId).first();
+    return r ? Number(r.ver || 0) : 0;
+  } catch (e) { return 0; }
+}
+async function sessBump(db, userId) {
+  try {
+    await db.prepare("INSERT INTO sess_ver (user_id, ver) VALUES (?, 1) ON CONFLICT(user_id) DO UPDATE SET ver = ver + 1").bind(userId).run();
+  } catch (e) {}
+  /* drop this isolate's cached answers for the user so the change lands at once */
+  SESS_CACHE.forEach(function (v, k) { if (k.indexOf(userId + "|") === 0) SESS_CACHE.delete(k); });
+  return await sessVerOf(db, userId);
+}
+async function sessLive(env, payload) {
+  if (!env || !env.DB || !payload || !payload.uid) return true;
+  var want = Number(payload.v || 0);
+  var key = payload.uid + "|" + want;
+  var hit = SESS_CACHE.get(key), now = Date.now();
+  if (hit && now - hit.at < 60000) return hit.ok;
+  var cur = await sessVerOf(env.DB, payload.uid);
+  var ok = cur === want;
+  if (SESS_CACHE.size > 5000) SESS_CACHE.clear();
+  SESS_CACHE.set(key, { ok, at: now });
+  return ok;
+}
 function clearCookie() {
   return "mahattat=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure";
 }
@@ -181,7 +215,7 @@ async function onRequestPost({ request, env }) {
       ]);
     }
   }
-  const token = await signSession({ uid: user.id }, env.SESSION_SECRET);
+  const token = await signSession({ uid: user.id, v: await sessVerOf(db, user.id) }, env.SESSION_SECRET);
   return json({ user: { id: user.id, name: user.name, email: user.email, avatar: user.avatar, created_at: user.created_at } }, {
     headers: { "Set-Cookie": sessionCookie(token, request) }
   });
@@ -221,7 +255,8 @@ __name(safeEqual, "safeEqual");
 async function ensureTables(db) {
   await db.batch([
     db.prepare("CREATE TABLE IF NOT EXISTS creds (user_id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL, created_at INTEGER NOT NULL)"),
-    db.prepare("CREATE TABLE IF NOT EXISTS auth_rl (k TEXT NOT NULL, win INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (k, win))")
+    db.prepare("CREATE TABLE IF NOT EXISTS auth_rl (k TEXT NOT NULL, win INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (k, win))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS sess_ver (user_id TEXT PRIMARY KEY, ver INTEGER NOT NULL DEFAULT 0)")
   ]);
 }
 __name(ensureTables, "ensureTables");
@@ -274,8 +309,9 @@ async function onRequestPost2({ request, env }) {
   if (!row) {
     await rlHit(db, "lem:" + email);
     await rlHit(db, "lip:" + ip);
-    const g = await db.prepare("SELECT id FROM users WHERE lower(email) = ? AND google_sub IS NOT NULL").bind(email).first();
-    return json({ error: "no_account", message: g ? "الحساب ده متسجل بجوجل، ادخل بجوجل" : "مفيش حساب بالإيميل ده، اضغط «معييش حساب» وسجّل جديد" }, { status: 401 });
+    /* the same answer whether the email is unknown or the password is wrong:
+       a different message let anyone check which emails have an account. */
+    return json({ error: "bad_login", message: "\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u0623\u0648 \u0627\u0644\u0628\u0627\u0633\u0648\u0631\u062F \u063A\u0644\u0637" }, { status: 401 });
   }
   if (!safeEqual(parseHash(h.hash).b64, ph.b64)) {
     await rlHit(db, "lem:" + email);
@@ -292,7 +328,7 @@ async function onRequestPost2({ request, env }) {
   const user = await db.prepare("SELECT id, name, email, avatar, created_at FROM users WHERE id = ?").bind(row.user_id).first();
   if (!user)
     return json({ error: "bad_login", message: "\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u0623\u0648 \u0627\u0644\u0628\u0627\u0633\u0648\u0631\u062F \u063A\u0644\u0637" }, { status: 401 });
-  const token = await signSession({ uid: user.id }, env.SESSION_SECRET);
+  const token = await signSession({ uid: user.id, v: await sessVerOf(db, user.id) }, env.SESSION_SECRET);
   return json({ user }, { headers: { "Set-Cookie": sessionCookie(token, request) } });
 }
 __name(onRequestPost2, "onRequestPost");
@@ -338,14 +374,14 @@ async function onRequestPost3({ request, env }) {
       db.prepare("UPDATE exams SET user_id = ? WHERE user_id = ?").bind(id, g)
     ]);
   }
-  const token = await signSession({ uid: id }, env.SESSION_SECRET);
+  const token = await signSession({ uid: id, v: 0 }, env.SESSION_SECRET);
   return json({ user: { id, name, email, avatar: "", created_at: now } }, { headers: { "Set-Cookie": sessionCookie(token, request) } });
 }
 __name(onRequestPost3, "onRequestPost");
 
 // api/auth/password.js
 async function pwPost({ request, env }) {
-  const s = await readSession(request, env.SESSION_SECRET);
+  const s = await readSession(request, env.SESSION_SECRET, env);
   if (!s)
     return json({ error: "unauthorized", message: "\u0627\u062F\u062E\u0644 \u0627\u0644\u062D\u0633\u0627\u0628 \u0627\u0644\u0623\u0648\u0644" }, { status: 401 });
   let body;
@@ -373,13 +409,16 @@ async function pwPost({ request, env }) {
   }
   const nh = await hashPassword(next);
   await db.prepare("UPDATE creds SET salt = ?, hash = ? WHERE user_id = ?").bind(nh.salt, nh.hash, s.uid).run();
-  return json({ ok: true });
+  /* every other device holding an older cookie is signed out; this one keeps going */
+  const nv = await sessBump(db, s.uid);
+  const token = await signSession({ uid: s.uid, v: nv }, env.SESSION_SECRET);
+  return json({ ok: true }, { headers: { "Set-Cookie": sessionCookie(token, request) } });
 }
 __name(pwPost, "pwPost");
 
 // api/auth/delete.js
 async function delPost({ request, env }) {
-  const s = await readSession(request, env.SESSION_SECRET);
+  const s = await readSession(request, env.SESSION_SECRET, env);
   if (!s)
     return json({ error: "unauthorized", message: "\u0627\u062F\u062E\u0644 \u0627\u0644\u062D\u0633\u0627\u0628 \u0627\u0644\u0623\u0648\u0644" }, { status: 401 });
   let body;
@@ -405,6 +444,7 @@ async function delPost({ request, env }) {
     return json({ error: "confirm_required", message: "\u0627\u0643\u062A\u0628 \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062D\u0630\u0641" }, { status: 400 });
   }
   const u = s.uid;
+  await sessBump(db, u);
   await db.batch([
     db.prepare("DELETE FROM qstate WHERE user_id = ?").bind(u),
     db.prepare("DELETE FROM pflags WHERE user_id = ?").bind(u),
@@ -418,7 +458,7 @@ async function delPost({ request, env }) {
     db.prepare("DELETE FROM users WHERE id = ?").bind(u)
   ]);
   try {
-    await chatEnsure(db);
+    await chatEnsure(db, env);
     await db.batch([
       db.prepare("DELETE FROM chat_members WHERE user_id = ?").bind(u),
       db.prepare("DELETE FROM chat_msgs WHERE user_id = ?").bind(u),
@@ -437,7 +477,7 @@ __name(delPost, "delPost");
 
 // api/profile.js
 async function profilePost({ request, env }) {
-  const s = await readSession(request, env.SESSION_SECRET);
+  const s = await readSession(request, env.SESSION_SECRET, env);
   if (!s)
     return json({ error: "unauthorized", message: "\u0627\u062F\u062E\u0644 \u0627\u0644\u062D\u0633\u0627\u0628 \u0627\u0644\u0623\u0648\u0644" }, { status: 401 });
   let body;
@@ -544,7 +584,7 @@ async function onRequestPost4({ request, env }) {
   ).bind(qid).first();
   if (!q)
     return json({ error: "not_found" }, { status: 404 });
-  const s = await readSession(request, env.SESSION_SECRET);
+  const s = await readSession(request, env.SESSION_SECRET, env);
   const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
   const key = s && s.uid ? "u:" + s.uid : "i:" + ip;
   const limit = s && s.uid ? DAY_LIMIT_USER : DAY_LIMIT_GUEST;
@@ -654,7 +694,7 @@ async function onRequestPost5({ request, env }) {
   const list = providers(env);
   if (!list.length)
     return json({ error: "ai_unavailable", reply: "\u0627\u0644\u0645\u062F\u0631\u0651\u0628 \u0628\u064A\u062C\u0647\u0651\u0632 \u0646\u0641\u0633\u0647\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 503 });
-  const s = await readSession(request, env.SESSION_SECRET);
+  const s = await readSession(request, env.SESSION_SECRET, env);
   const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
   const key = "coach:" + (s && s.uid ? "u:" + s.uid : "i:" + ip);
   const limit = s && s.uid ? LIMIT_USER : LIMIT_GUEST;
@@ -841,7 +881,7 @@ function cairoDayMe2(ms) {
 }
 __name(cairoDayMe2, "cairoDayMe2");
 async function meGet({ request, env }) {
-  const s = await readSession(request, env.SESSION_SECRET);
+  const s = await readSession(request, env.SESSION_SECRET, env);
   if (!s)
     return json({ user: null });
   const db = env.DB;
@@ -979,7 +1019,7 @@ async function onRequestPost7({ request, env }) {
   const list = providers(env);
   if (!list.length)
     return json({ error: "ai_unavailable" }, { status: 503 });
-  const s = await readSession(request, env.SESSION_SECRET);
+  const s = await readSession(request, env.SESSION_SECRET, env);
   const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
   const key = "start:" + (s && s.uid ? "u:" + s.uid : "i:" + ip);
   const limit = s && s.uid ? LIMIT_USER2 : LIMIT_GUEST2;
@@ -1068,7 +1108,7 @@ var Q_UPSERT = `INSERT INTO qstate (user_id, qid, subject, node, title, n, ok, a
     at      = CASE WHEN excluded.at >= qstate.at THEN excluded.at ELSE qstate.at END,
     n       = CASE WHEN excluded.n > qstate.n THEN excluded.n ELSE qstate.n END`;
 async function syncPost({ request, env }) {
-  const s = await readSession(request, env.SESSION_SECRET);
+  const s = await readSession(request, env.SESSION_SECRET, env);
   let body;
   try {
     body = await request.json();
@@ -1142,7 +1182,7 @@ async function syncPost({ request, env }) {
 }
 __name(syncPost, "syncPost");
 async function syncGet({ request, env }) {
-  const s = await readSession(request, env.SESSION_SECRET);
+  const s = await readSession(request, env.SESSION_SECRET, env);
   const url = new URL(request.url);
   const uid2 = ownerId(s, url.searchParams.get("guest"));
   if (!uid2)
@@ -1250,7 +1290,7 @@ __name(clean2, "clean");
 async function onRequestPost9({ request, env }) {
   const list = providers(env);
   const day = cairoDay4();
-  const s = await readSession(request, env.SESSION_SECRET);
+  const s = await readSession(request, env.SESSION_SECRET, env);
   const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
   const key = "voice:" + (s && s.uid ? "u:" + s.uid : "i:" + ip);
   const limit = s && s.uid ? LIMIT_USER3 : LIMIT_GUEST3;
@@ -1369,7 +1409,7 @@ async function onRequestPost10({ request, env }) {
   const q = await env.DB.prepare("SELECT id, subject, lesson, body, a, b, c, d, answer, explanation FROM questions_all WHERE id = ?").bind(qid).first();
   if (!q)
     return json({ error: "not_found" }, { status: 404 });
-  const s = await readSession(request, env.SESSION_SECRET);
+  const s = await readSession(request, env.SESSION_SECRET, env);
   const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
   const key = "why:" + (s && s.uid ? "u:" + s.uid : "i:" + ip);
   const limit = s && s.uid ? LIMIT_USER4 : LIMIT_GUEST4;
@@ -1667,7 +1707,7 @@ async function chatPost({ request, env }) {
     return json({ error: "bad_msgs" }, { status: 400 });
   if (!env.AI && !env.GROQ_API_KEY && !env.OPENROUTER_API_KEY)
     return json({ error: "busy" });
-  const s = await readSession(request, env.SESSION_SECRET);
+  const s = await readSession(request, env.SESSION_SECRET, env);
   const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
   const key = "chat:" + (s && s.uid ? "u:" + s.uid : "i:" + ip);
   const limit = s && s.uid ? 40 : 12;
@@ -1796,7 +1836,7 @@ async function onRequestPostGrade({ request, env }) {
   const model = String(q.explanation || "").trim();
   if (!model) return json({ error: "no_model_answer", message: "\u0627\u0644\u0633\u0624\u0627\u0644 \u062f\u0647 \u0645\u0641\u064a\u0634 \u0644\u064a\u0647 \u0625\u062c\u0627\u0628\u0629 \u0646\u0645\u0648\u0630\u062c\u064a\u0629 \u0644\u0633\u0647." }, { status: 409 });
   try {
-    const s = await readSession(request, env.SESSION_SECRET);
+    const s = await readSession(request, env.SESSION_SECRET, env);
     const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
     const key = "grade:" + (s && s.uid ? "u:" + s.uid : "i:" + ip);
     const limit = s && s.uid ? 40 : 15;
@@ -1901,10 +1941,9 @@ var CHAT_DDL = [
   "CREATE TABLE IF NOT EXISTS chat_reacts (msg_id INTEGER NOT NULL, user_id TEXT NOT NULL, emoji TEXT NOT NULL, at INTEGER, PRIMARY KEY (msg_id, user_id))",
   "CREATE TABLE IF NOT EXISTS unames (user_id TEXT PRIMARY KEY, uname TEXT NOT NULL, uname_lc TEXT NOT NULL UNIQUE, set_at INTEGER, changes INTEGER NOT NULL DEFAULT 0)",
   "CREATE INDEX IF NOT EXISTS idx_chat_msgs_thread ON chat_msgs(thread_id, id)",
-  "CREATE INDEX IF NOT EXISTS idx_chat_members_user ON chat_members(user_id)",
-  "CREATE INDEX IF NOT EXISTS idx_chat_msgs_rx ON chat_msgs(thread_id, rx_at)"
+  "CREATE INDEX IF NOT EXISTS idx_chat_members_user ON chat_members(user_id)"
 ];
-async function chatEnsure(db) {
+async function chatEnsure(db, env) {
   if (CHAT_READY) return;
   await db.batch(CHAT_DDL.map(function (s) { return db.prepare(s); }));
   var alters = [
@@ -1917,10 +1956,13 @@ async function chatEnsure(db) {
     "ALTER TABLE chat_threads ADD COLUMN req_at INTEGER DEFAULT 0"
   ];
   for (var ai = 0; ai < alters.length; ai++) { try { await db.prepare(alters[ai]).run(); } catch (e) {} }
+  /* after the ALTERs: on a brand-new database rx_at does not exist yet when the
+     table is first created, and this index used to fail the whole batch. */
+  try { await db.prepare("CREATE INDEX IF NOT EXISTS idx_chat_msgs_rx ON chat_msgs(thread_id, rx_at)").run(); } catch (e) {}
   /* تنظيف: أي رسالة من الحرس القديم تتشال، مفيش حرس خلاص */
   try { await db.prepare("DELETE FROM chat_msgs WHERE user_id = 'guard'").run(); } catch (e) {}
   CHAT_READY = true;
-  await chatRoomBoot(db);
+  await chatRoomBoot(db, env);
 }
 /* Group/room AI is OFF on purpose: student group text must not leave the platform
    until the AI policy is signed off. Flip to true to re-enable. */
@@ -1928,33 +1970,32 @@ var CHAT_ZIKA_GROUP = false;
 function chatWantsZika(t) { return /(^|\s)زيكا(\s|$|[.!؟?،,])/.test(String(t || "")); }
 var CHAT_ROOM = "c-room";
 var CHAT_ROOM_TITLE = "ساحة ذاكر";
-var CHAT_ROOM_OWNER = "test";
+/* Room moderators are granted by user id in ROOM_MOD_IDS, never by username.
+   A username is claimable by any student, so granting the role from one handed
+   the moderator seat (reports, bans, room deletes, user numbers) to whoever
+   registered that name first. */
 var CHAT_ROOM_QA = [];
 var CHAT_ROOM_WELCOME = "أهلاً بيك في ساحة ذاكر. المكان العام لكل طلبة المنصة: اسأل، جاوب، وشارك مذاكرة. اكتب «زيكا» في آخر رسالتك وهو يرد عليك.\u200F";
 var CHAT_ROOM_RULES = "قوانين الساحة: احترام متبادل، ممنوع السب، وممنوع أي كلام مش دراسي. لو حد ضايقك، بلّغ عن رسالته أو احظره.\u200F";
-async function chatRoomBoot(db) {
+async function chatRoomBoot(db, env) {
   var now = chatNow();
   var ins = await db.prepare("INSERT OR IGNORE INTO chat_threads (id, kind, title, dm_key, created_by, created_at, last_at, last_text, last_user) VALUES (?, 'room', ?, '', 'system', ?, 0, '', '')").bind(CHAT_ROOM, CHAT_ROOM_TITLE, now).run();
-  var mod = await db.prepare("SELECT user_id FROM unames WHERE uname = ?").bind(CHAT_ROOM_OWNER).first();
-  if (mod) await db.prepare("INSERT OR IGNORE INTO chat_room_mods (user_id, added_at, added_by) VALUES (?, ?, 'system')").bind(mod.user_id, now).run();
-  var qaIds = [];
-  for (var qi = 0; qi < CHAT_ROOM_QA.length; qi++) {
-    var qm = await db.prepare("SELECT user_id FROM unames WHERE uname = ?").bind(CHAT_ROOM_QA[qi]).first();
-    if (qm) {
-      qaIds.push(qm.user_id);
-      await db.prepare("INSERT OR IGNORE INTO chat_room_mods (user_id, added_at, added_by) VALUES (?, ?, 'qa')").bind(qm.user_id, now).run();
-    }
+  /* drop grants that came from the old username list */
+  try { await db.prepare("DELETE FROM chat_room_mods WHERE added_by IN ('system', 'qa')").run(); } catch (e) {}
+  var modIds = String((env && env.ROOM_MOD_IDS) || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+  for (var mi = 0; mi < modIds.length; mi++) {
+    var okU = await db.prepare("SELECT id FROM users WHERE id = ?").bind(modIds[mi]).first();
+    if (okU) await db.prepare("INSERT OR IGNORE INTO chat_room_mods (user_id, added_at, added_by) VALUES (?, ?, 'env')").bind(modIds[mi], now).run();
   }
-  // keep qa-granted mods in sync with the list, so taking a name out demotes it
-  try {
-    var qaCur = await db.prepare("SELECT user_id FROM chat_room_mods WHERE added_by = 'qa'").all();
-    var qaRows = (qaCur && qaCur.results) || [];
-    for (var qj = 0; qj < qaRows.length; qj++) {
-      if (qaIds.indexOf(qaRows[qj].user_id) < 0) {
-        await db.prepare("DELETE FROM chat_room_mods WHERE user_id = ?").bind(qaRows[qj].user_id).run();
+  if (env) {
+    try {
+      var envCur = await db.prepare("SELECT user_id FROM chat_room_mods WHERE added_by = 'env'").all();
+      var envRows = (envCur && envCur.results) || [];
+      for (var ej = 0; ej < envRows.length; ej++) {
+        if (modIds.indexOf(envRows[ej].user_id) < 0) await db.prepare("DELETE FROM chat_room_mods WHERE user_id = ?").bind(envRows[ej].user_id).run();
       }
-    }
-  } catch (e) {}
+    } catch (e) {}
+  }
   if (!(ins && ins.meta && ins.meta.changes)) return;
   await db.prepare("INSERT INTO chat_msgs (thread_id, user_id, body, kind, file_id, created_at) VALUES (?, 'zika', ?, 'ai', NULL, ?)").bind(CHAT_ROOM, CHAT_ROOM_WELCOME, now).run();
   await chatSys(db, CHAT_ROOM, CHAT_ROOM_RULES);
@@ -1990,7 +2031,7 @@ function chatNow() { return Math.floor(Date.now() / 1e3); }
 
 /* ---------- usernames: the identity students share ---------- */
 var UNAME_RE = /^[a-z][a-z0-9_]{2,19}$/;
-var UNAME_RESERVED = ["zaker", "zika", "admin", "administrator", "support", "help", "instinct", "teacher", "moderator", "zakerteam", "official", "root", "null", "undefined"];
+var UNAME_RESERVED = ["zaker", "zika", "admin", "administrator", "support", "help", "instinct", "teacher", "moderator", "zakerteam", "official", "root", "null", "undefined", "test", "testing", "demo", "owner", "mod", "team", "zakerteam1", "yahia"];
 function unameNorm(v) { return String(v || "").trim().replace(/^@+/, "").toLowerCase(); }
 function unameProblem(v) {
   var lc = unameNorm(v);
@@ -2022,7 +2063,7 @@ async function unameLookup(db, v) {
 }
 
 async function chatMe(request, env) {
-  var s = await readSession(request, env.SESSION_SECRET);
+  var s = await readSession(request, env.SESSION_SECRET, env);
   if (!s || !s.uid) return null;
   var u = await env.DB.prepare("SELECT id, name, email FROM users WHERE id = ?").bind(s.uid).first();
   return u || null;
@@ -2108,7 +2149,7 @@ async function chatDecorate(db, list, meId) {
   if (ids.length) {
     var ph = ids.map(function () { return "?"; }).join(",");
     try {
-      var rx = await db.prepare("SELECT msg_id, emoji, COUNT(*) AS n, MAX(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS mine FROM chat_reacts WHERE msg_id IN (" + ph + ") GROUP BY msg_id, emoji ORDER BY MIN(at) ASC").bind.apply(null, [meId].concat(ids)).all();
+      var rx = await db.prepare("SELECT msg_id, emoji, COUNT(*) AS n, MAX(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS mine FROM chat_reacts WHERE msg_id IN (" + ph + ") GROUP BY msg_id, emoji ORDER BY MIN(at) ASC").bind(...[meId].concat(ids)).all();
       var rmap = {};
       (rx.results || []).forEach(function (r) {
         (rmap[r.msg_id] = rmap[r.msg_id] || []).push({ e: r.emoji, n: r.n, me: !!r.mine });
@@ -2119,7 +2160,7 @@ async function chatDecorate(db, list, meId) {
   if (rids.length) {
     var ph2 = rids.map(function () { return "?"; }).join(",");
     try {
-      var rs = await db.prepare("SELECT m.id, m.body, m.kind, m.deleted, u.name AS name, un.uname AS uname FROM chat_msgs m LEFT JOIN users u ON u.id = m.user_id LEFT JOIN unames un ON un.user_id = m.user_id WHERE m.id IN (" + ph2 + ")").bind.apply(null, rids).all();
+      var rs = await db.prepare("SELECT m.id, m.body, m.kind, m.deleted, u.name AS name, un.uname AS uname FROM chat_msgs m LEFT JOIN users u ON u.id = m.user_id LEFT JOIN unames un ON un.user_id = m.user_id WHERE m.id IN (" + ph2 + ") AND m.thread_id IN (SELECT thread_id FROM chat_members WHERE user_id = ?)").bind(...rids.concat([meId])).all();
       var qmap = {};
       (rs.results || []).forEach(function (r) {
         qmap[r.id] = { id: r.id, n: r.uname ? "@" + r.uname : (r.name || "طالب"), b: r.deleted ? "رسالة اتمسحت" : String(r.body || (r.kind === "image" ? "صورة" : r.kind === "file" ? "ملف" : "")).slice(0, 90) };
@@ -2132,7 +2173,7 @@ async function chatDecorate(db, list, meId) {
 var CHAT_SELECT = "SELECT m.id, m.thread_id, m.user_id, m.body, m.kind, m.file_id, m.created_at, m.reply_to AS reply_to, m.edited_at AS edited_at, m.deleted AS deleted, u.name AS name, un.uname AS uname, av.ver AS avver, f.name AS fname, f.mime AS fmime, f.size AS fsize FROM chat_msgs m LEFT JOIN users u ON u.id = m.user_id LEFT JOIN unames un ON un.user_id = m.user_id LEFT JOIN chat_avatars av ON av.user_id = m.user_id LEFT JOIN chat_files f ON f.id = m.file_id ";
 
 async function chatListGet({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB;
@@ -2147,9 +2188,9 @@ async function chatListGet({ request, env }) {
   var unread = {};
   if (ids.length) {
     var qs = ids.map(function () { return "?"; }).join(",");
-    var mr = await db.prepare("SELECT cm.thread_id, cm.user_id, u.name, un.uname, av.ver AS av FROM chat_members cm LEFT JOIN users u ON u.id = cm.user_id LEFT JOIN unames un ON un.user_id = cm.user_id LEFT JOIN chat_avatars av ON av.user_id = cm.user_id WHERE cm.thread_id IN (" + qs + ")").bind.apply(null, ids).all();
+    var mr = await db.prepare("SELECT cm.thread_id, cm.user_id, u.name, un.uname, av.ver AS av FROM chat_members cm LEFT JOIN users u ON u.id = cm.user_id LEFT JOIN unames un ON un.user_id = cm.user_id LEFT JOIN chat_avatars av ON av.user_id = cm.user_id WHERE cm.thread_id IN (" + qs + ")").bind(...ids).all();
     members = mr.results || [];
-    var ur = await db.prepare("SELECT m.thread_id, COUNT(*) AS n FROM chat_msgs m JOIN chat_members cm ON cm.thread_id = m.thread_id AND cm.user_id = ? WHERE m.id > cm.last_read AND COALESCE(m.deleted,0) = 0 AND cm.thread_id IN (" + qs + ") GROUP BY m.thread_id").bind.apply(null, [me.id].concat(ids)).all();
+    var ur = await db.prepare("SELECT m.thread_id, COUNT(*) AS n FROM chat_msgs m JOIN chat_members cm ON cm.thread_id = m.thread_id AND cm.user_id = ? WHERE m.id > cm.last_read AND COALESCE(m.deleted,0) = 0 AND cm.thread_id IN (" + qs + ") GROUP BY m.thread_id").bind(...[me.id].concat(ids)).all();
     (ur.results || []).forEach(function (r) { unread[r.thread_id] = r.n; });
   }
   var out = rows.map(function (r) {
@@ -2176,7 +2217,7 @@ async function chatListGet({ request, env }) {
 }
 
 async function chatThreadPost({ request, env, waitUntil }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB;
@@ -2228,7 +2269,7 @@ async function chatThreadPost({ request, env, waitUntil }) {
 }
 
 async function chatMsgsGet({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB, u = new URL(request.url);
@@ -2252,7 +2293,7 @@ async function chatMsgsGet({ request, env }) {
 }
 
 async function chatSendPost({ request, env, waitUntil }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB;
@@ -2330,7 +2371,7 @@ async function chatSendPost({ request, env, waitUntil }) {
 }
 
 async function chatPollGet({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB, u = new URL(request.url);
@@ -2338,6 +2379,9 @@ async function chatPollGet({ request, env }) {
   var hasRx = u.searchParams.has("rx");
   var rxSince = parseInt(u.searchParams.get("rx") || "0", 10) || 0;
   var tid = String(u.searchParams.get("thread") || "");
+  /* polling a single thread used to skip the membership check that every other
+     read does, so any account that knew a thread id could read that thread. */
+  if (tid && !(await chatIsMember(db, tid, me.id))) return json({ error: "not_member" }, { status: 403 });
   var waitMs = Math.min(12000, Math.max(0, parseInt(u.searchParams.get("wait") || "8000", 10) || 0));
   var deadline = Date.now() + waitMs;
   var rows = { results: [] };
@@ -2345,7 +2389,7 @@ async function chatPollGet({ request, env }) {
     var sql = CHAT_SELECT + "WHERE m.id > ? AND m.thread_id IN (SELECT thread_id FROM chat_members WHERE user_id = ?) AND NOT EXISTS (SELECT 1 FROM chat_blocks b WHERE b.user_id = ? AND b.blocked = m.user_id) ORDER BY m.id ASC LIMIT 60";
     var args = [after, me.id, me.id];
     if (tid) { sql = CHAT_SELECT + "WHERE m.id > ? AND m.thread_id = ? AND NOT EXISTS (SELECT 1 FROM chat_blocks b WHERE b.user_id = ? AND b.blocked = m.user_id) ORDER BY m.id ASC LIMIT 60"; args = [after, tid, me.id]; }
-    rows = await db.prepare(sql).bind.apply(null, args).all();
+    rows = await db.prepare(sql).bind(...args).all();
     if ((rows.results || []).length) break;
     if (tid && hasRx) {
       var chk = await db.prepare("SELECT id FROM chat_msgs WHERE thread_id = ? AND rx_at > ? LIMIT 1").bind(tid, rxSince).first();
@@ -2368,7 +2412,7 @@ async function chatPollGet({ request, env }) {
       if (changed.length) {
         var cids = changed.map(function (r) { return r.id; });
         var ph3 = cids.map(function () { return "?"; }).join(",");
-        var rxr = await db.prepare("SELECT msg_id, emoji, COUNT(*) AS n, MAX(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS mine FROM chat_reacts WHERE msg_id IN (" + ph3 + ") GROUP BY msg_id, emoji ORDER BY MIN(at) ASC").bind.apply(null, [me.id].concat(cids)).all();
+        var rxr = await db.prepare("SELECT msg_id, emoji, COUNT(*) AS n, MAX(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS mine FROM chat_reacts WHERE msg_id IN (" + ph3 + ") GROUP BY msg_id, emoji ORDER BY MIN(at) ASC").bind(...[me.id].concat(cids)).all();
         var bym = {};
         (rxr.results || []).forEach(function (r) { (bym[r.msg_id] = bym[r.msg_id] || []).push({ e: r.emoji, n: r.n, me: !!r.mine }); });
         /* a react can land in the same instant as this read; if a message is fresh and looks empty, read it once more before we tell the client "removed" */
@@ -2376,7 +2420,7 @@ async function chatPollGet({ request, env }) {
         if (fresh.length) {
           await new Promise(function (r) { setTimeout(r, 250); });
           var ph4 = fresh.map(function () { return "?"; }).join(",");
-          var rx2 = await db.prepare("SELECT msg_id, emoji, COUNT(*) AS n, MAX(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS mine FROM chat_reacts WHERE msg_id IN (" + ph4 + ") GROUP BY msg_id, emoji ORDER BY MIN(at) ASC").bind.apply(null, [me.id].concat(fresh)).all();
+          var rx2 = await db.prepare("SELECT msg_id, emoji, COUNT(*) AS n, MAX(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS mine FROM chat_reacts WHERE msg_id IN (" + ph4 + ") GROUP BY msg_id, emoji ORDER BY MIN(at) ASC").bind(...[me.id].concat(fresh)).all();
           (rx2.results || []).forEach(function (r) { (bym[r.msg_id] = bym[r.msg_id] || []).push({ e: r.emoji, n: r.n, me: !!r.mine }); });
         }
         rxs = cids.map(function (id) { return { id: id, rx: bym[id] || [] }; });
@@ -2388,7 +2432,7 @@ async function chatPollGet({ request, env }) {
 }
 
 async function chatReadPost({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var body = {};
@@ -2400,7 +2444,7 @@ async function chatReadPost({ request, env }) {
 }
 
 async function chatFileGet({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var u = new URL(request.url), id = String(u.searchParams.get("id") || "");
@@ -2425,7 +2469,7 @@ async function chatFileGet({ request, env }) {
 }
 
 async function chatBlockPost({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var body = {};
@@ -2442,7 +2486,7 @@ async function chatBlockPost({ request, env }) {
 }
 
 async function chatReportPost({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var body = {};
@@ -2476,7 +2520,7 @@ async function chatReportPost({ request, env }) {
    المتابعة، البروفايل، الريأكت، الرد، التعديل، والإبلاغات
    ============================================================ */
 async function chatUserGet({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB, u = new URL(request.url);
@@ -2503,7 +2547,7 @@ async function chatUserGet({ request, env }) {
 }
 
 async function chatFollowPost({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB, body = {};
@@ -2524,7 +2568,7 @@ async function chatFollowPost({ request, env }) {
 
 /* المتابعين واللي بتتابعهم: دي القايمة اللي بيتاخد منها أعضاء المجموعة، مفيش بحث حر */
 async function chatFollowersGet({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB;
@@ -2545,12 +2589,12 @@ async function chatFollowersGet({ request, env }) {
   if (kind === "followers") { q = "SELECT follower AS id FROM chat_follows WHERE following = ?"; binds = [pid]; }
   else if (kind === "following") { q = "SELECT following AS id FROM chat_follows WHERE follower = ?"; binds = [pid]; }
   else { q = "SELECT following AS id FROM chat_follows WHERE follower = ? UNION SELECT follower AS id FROM chat_follows WHERE following = ?"; binds = [me.id, me.id]; }
-  var rows = await db.prepare(q).bind.apply(null, binds).all();
+  var rows = await db.prepare(q).bind(...binds).all();
   var ids = [], seen = {};
   (rows.results || []).forEach(function (r) { if (r.id && !seen[r.id]) { seen[r.id] = 1; ids.push(r.id); } });
   if (!ids.length) return json({ people: [], kind: kind || "all" });
   var ph = ids.map(function () { return "?"; }).join(",");
-  var us = await db.prepare("SELECT u.id, u.name, un.uname, av.ver AS av FROM users u LEFT JOIN unames un ON un.user_id = u.id LEFT JOIN chat_avatars av ON av.user_id = u.id WHERE u.id IN (" + ph + ")").bind.apply(null, ids).all();
+  var us = await db.prepare("SELECT u.id, u.name, un.uname, av.ver AS av FROM users u LEFT JOIN unames un ON un.user_id = u.id LEFT JOIN chat_avatars av ON av.user_id = u.id WHERE u.id IN (" + ph + ")").bind(...ids).all();
   var rel = await db.prepare("SELECT follower, following FROM chat_follows WHERE follower = ? OR following = ?").bind(me.id, me.id).all();
   var iF = {}, fM = {};
   (rel.results || []).forEach(function (r) { if (r.follower === me.id) iF[r.following] = 1; if (r.following === me.id) fM[r.follower] = 1; });
@@ -2562,7 +2606,7 @@ async function chatFollowersGet({ request, env }) {
 
 var REACT_RE = /^[\u2190-\u2BFF\u2600-\u27BF\uD800-\uDBFF\uDC00-\uDFFF\uFE0F\u200D\u20E3]+$/;
 async function chatReactPost({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB, body = {};
@@ -2588,7 +2632,7 @@ async function chatReactPost({ request, env }) {
 }
 
 async function chatEditPost({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB, body = {};
@@ -2608,7 +2652,7 @@ async function chatEditPost({ request, env }) {
 }
 
 async function chatMsgDelPost({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB, body = {};
@@ -2626,7 +2670,7 @@ async function chatMsgDelPost({ request, env }) {
 }
 
 async function chatReportsGet({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB;
@@ -2662,7 +2706,7 @@ async function chatReportsGet({ request, env }) {
 }
 
 async function chatReportClosePost({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB;
@@ -2712,7 +2756,7 @@ async function chatReportClosePost({ request, env }) {
 }
 
 async function chatMembersPost({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var body = {};
@@ -2746,7 +2790,7 @@ async function chatMembersPost({ request, env }) {
 }
 
 async function chatFindGet({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB;
@@ -2773,7 +2817,7 @@ async function chatFindGet({ request, env }) {
 }
 
 async function chatRequestsGet({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB;
@@ -2785,7 +2829,7 @@ async function chatRequestsGet({ request, env }) {
 }
 
 async function chatReqPost({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB, body = {};
@@ -2808,17 +2852,24 @@ async function chatReqPost({ request, env }) {
 }
 
 async function chatRoomStatsPost({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB;
   if (!(await chatIsMod(db, me.id))) return json({ error: "not_mod" }, { status: 403 });
-  var us = await db.prepare("SELECT u.id, u.name, u.email, u.google_sub, u.created_at, un.uname, (SELECT COUNT(*) FROM chat_msgs m WHERE m.user_id = u.id) AS n, (SELECT MAX(m.created_at) FROM chat_msgs m WHERE m.user_id = u.id) AS last FROM users u LEFT JOIN unames un ON un.user_id = u.id ORDER BY u.created_at ASC").all();
+  /* the numbers below cover every account on the platform, so they are for the
+     admin role only - a room moderator does not get the user table. And no
+     email addresses or Google ids leave the database for anyone. */
+  await admEnsure(db, env);
+  var adm = null;
+  try { adm = await db.prepare("SELECT role FROM adm_users WHERE user_id = ?").bind(me.id).first(); } catch (e) { adm = null; }
+  if (!adm || String(adm.role) !== "admin") return json({ error: "not_admin", message: "\u0627\u0644\u0623\u0631\u0642\u0627\u0645 \u062F\u064A \u0644\u0644\u0623\u062F\u0645\u0646 \u0628\u0633." }, { status: 403 });
+  var us = await db.prepare("SELECT u.id, u.name, u.created_at, un.uname, (SELECT COUNT(*) FROM chat_msgs m WHERE m.user_id = u.id) AS n, (SELECT MAX(m.created_at) FROM chat_msgs m WHERE m.user_id = u.id) AS last FROM users u LEFT JOIN unames un ON un.user_id = u.id ORDER BY u.created_at ASC").all();
   return json({ count: (us.results || []).length, users: us.results || [] });
 }
 
 async function chatRoomDelPost({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB;
@@ -2837,7 +2888,7 @@ async function chatRoomDelPost({ request, env }) {
 }
 
 async function chatLeavePost({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var body = {};
@@ -2998,7 +3049,7 @@ async function avVerOf(db, userId) {
 }
 
 async function avSetPost({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   if (!(await chatRate(env.DB, "av:" + me.id, 3600, 20))) return json({ error: "slow_down", message: "غيّرت الصورة كتير، جرّب بعد شويّة." }, { status: 429 });
@@ -3021,7 +3072,7 @@ async function avSetPost({ request, env }) {
 }
 
 async function avDelPost({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   await env.DB.prepare("DELETE FROM chat_avatars WHERE user_id = ?").bind(me.id).run();
@@ -3029,7 +3080,7 @@ async function avDelPost({ request, env }) {
 }
 
 async function avGet({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var u = new URL(request.url);
   var uname = String(u.searchParams.get("u") || "").replace(/^@/, "").trim().toLowerCase();
   if (!uname) return new Response("", { status: 400 });
@@ -3049,7 +3100,7 @@ async function avGet({ request, env }) {
 }
 
 async function unameSetPost({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var body = {};
@@ -3073,7 +3124,7 @@ async function unameSetPost({ request, env }) {
 }
 
 async function unameCheckGet({ request, env }) {
-  await chatEnsure(env.DB);
+  await chatEnsure(env.DB, env);
   var u = new URL(request.url);
   var raw = String(u.searchParams.get("u") || "");
   var ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
@@ -3205,6 +3256,7 @@ async function resetPost({ request, env }) {
     db.prepare("UPDATE creds SET salt = ?, hash = ? WHERE user_id = ?").bind(ph.salt, ph.hash, row.user_id),
     db.prepare("DELETE FROM reset_tokens WHERE user_id = ?").bind(row.user_id)
   ]);
+  await sessBump(db, row.user_id);
   var em = await db.prepare("SELECT email FROM creds WHERE user_id = ?").bind(row.user_id).first();
   if (em && em.email) await rlClear(db, "lem:" + em.email);
   return json({ ok: true });
@@ -3240,9 +3292,9 @@ var ADM_DDL = [
   "CREATE INDEX IF NOT EXISTS idx_adm_verify_state ON adm_verify(state, created_at)",
   "CREATE INDEX IF NOT EXISTS idx_adm_log_at ON adm_log(at)"
 ];
-async function admEnsure(db) {
+async function admEnsure(db, env) {
   if (ADM_READY) return;
-  await chatEnsure(db);
+  await chatEnsure(db, env);
   await db.batch(ADM_DDL.map(function (s) { return db.prepare(s); }));
   ADM_READY = true;
   try { await db.prepare("DELETE FROM adm_users WHERE user_id NOT IN (SELECT id FROM users)").run(); } catch (e) {}
@@ -3277,7 +3329,7 @@ async function admOwner(env, email) {
   } catch (e) { return false; }
 }
 async function admMe(request, env) {
-  var s = await readSession(request, env.SESSION_SECRET);
+  var s = await readSession(request, env.SESSION_SECRET, env);
   if (!s || !s.uid) return null;
   var db = env.DB;
   var u = await db.prepare("SELECT id, name, email, created_at FROM users WHERE id = ?").bind(s.uid).first();
@@ -3316,9 +3368,9 @@ async function admGate(ctx) {
     if (req.method !== "POST") return ctx.next();
     var p = new URL(req.url).pathname;
     if (p !== "/api/chat/send" && p !== "/api/chat/thread") return ctx.next();
-    var s = await readSession(req, env.SESSION_SECRET);
+    var s = await readSession(req, env.SESSION_SECRET, env);
     if (!s || !s.uid) return ctx.next();
-    await admEnsure(env.DB);
+    await admEnsure(env.DB, env);
     var row = await env.DB.prepare("SELECT banned, muted_until FROM adm_users WHERE user_id = ?").bind(s.uid).first();
     if (!row) return ctx.next();
     if (Number(row.banned)) return json({ error: "banned", message: "حسابك موقوف من الإدارة. لو ده غلط كلّمنا." }, { status: 403 });
@@ -3351,7 +3403,7 @@ async function admApi(request, env) {
   var url = new URL(request.url);
   var path = url.pathname.replace(/^\/api\/admin\/?/, "").replace(/\/+$/, "");
   var db = env.DB;
-  await admEnsure(db);
+  await admEnsure(db, env);
   var me = await admMe(request, env);
   if (!me) return json({ error: "unauthorized", message: "ادخل بحسابك الأول." }, { status: 401 });
   if (me.role !== "admin") return json({ error: "not_admin", message: "الحساب ده مش أدمن.", me: me }, { status: 403 });
@@ -3550,7 +3602,7 @@ var ADM_VKINDS = ["student", "teacher", "institution"];
 async function admVerifyMine(request, env) {
   var me = await chatMe(request, env);
   if (!me) return null;
-  await admEnsure(env.DB);
+  await admEnsure(env.DB, env);
   var v = await env.DB.prepare("SELECT user_id, kind, note, state, created_at, updated_at, decided_at, reason FROM adm_verify WHERE user_id = ?").bind(me.id).first();
   var row = await env.DB.prepare("SELECT role, badges FROM adm_users WHERE user_id = ?").bind(me.id).first();
   return {
@@ -3816,27 +3868,43 @@ async function admAnnounceAction(db, me, b) {
   return { error: "bad_action" };
 }
 /* ---------- what the rest of the app reads ---------- */
+/* the founder badge has to show before the owner ever opens the panel, which
+   used to mean hashing every user's email on every badge request. The answer is
+   cached per isolate for ten minutes instead. */
+var OWNER_IDS = { at: 0, ids: [] };
+async function ownerIdSet(env, db) {
+  if (OWNER_IDS.ids.length && Date.now() - OWNER_IDS.at < 10 * 60 * 1000) return OWNER_IDS.ids;
+  var ids = [];
+  try {
+    var all = await db.prepare("SELECT id, email FROM users").all();
+    var rows = all.results || [];
+    for (var i = 0; i < rows.length; i++) if (await admOwner(env, rows[i].email)) ids.push(rows[i].id);
+  } catch (e) {}
+  OWNER_IDS = { at: Date.now(), ids: ids };
+  return ids;
+}
 async function badgesGet({ request, env }) {
   try {
-    await admEnsure(env.DB);
+    await admEnsure(env.DB, env);
+    var bip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
+    if (!(await chatRate(env.DB, "bg:" + bip, 60, 120))) return json({ people: [] }, { status: 429 });
     var q = new URL(request.url).searchParams;
     var us = String(q.get("us") || "").split(",").map(function (x) { return x.trim().replace(/^@+/, "").toLowerCase(); }).filter(Boolean).slice(0, 60);
     var ids = String(q.get("ids") || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 60);
     var out = [], i;
     if (us.length) {
-      var r1 = await env.DB.prepare("SELECT a.user_id AS id, un.uname, a.role, a.badges FROM adm_users a JOIN unames un ON un.user_id = a.user_id WHERE un.uname_lc IN (" + us.map(function () { return "?"; }).join(",") + ")").bind.apply(null, us).all();
+      var r1 = await env.DB.prepare("SELECT a.user_id AS id, un.uname, a.role, a.badges FROM adm_users a JOIN unames un ON un.user_id = a.user_id WHERE un.uname_lc IN (" + us.map(function () { return "?"; }).join(",") + ")").bind(...us).all();
       out = out.concat(r1.results || []);
     }
     if (ids.length) {
-      var r2 = await env.DB.prepare("SELECT a.user_id AS id, un.uname, a.role, a.badges FROM adm_users a LEFT JOIN unames un ON un.user_id = a.user_id WHERE a.user_id IN (" + ids.map(function () { return "?"; }).join(",") + ")").bind.apply(null, ids).all();
+      var r2 = await env.DB.prepare("SELECT a.user_id AS id, un.uname, a.role, a.badges FROM adm_users a LEFT JOIN unames un ON un.user_id = a.user_id WHERE a.user_id IN (" + ids.map(function () { return "?"; }).join(",") + ")").bind(...ids).all();
       out = out.concat(r2.results || []);
     }
     /* the owner's account carries «المؤسس» even before it ever opens the panel */
     var owners = {};
     try {
-      var all = await env.DB.prepare("SELECT id, email FROM users").all();
-      var rows = all.results || [];
-      for (i = 0; i < rows.length; i++) if (await admOwner(env, rows[i].email)) owners[rows[i].id] = 1;
+      var oids = await ownerIdSet(env, env.DB);
+      for (i = 0; i < oids.length; i++) owners[oids[i]] = 1;
     } catch (e) {}
     return json({ people: out.map(function (x) {
       var b = admParseBadges(x.badges);
@@ -3849,7 +3917,7 @@ async function badgesGet({ request, env }) {
 }
 async function announceGet({ env }) {
   try {
-    await admEnsure(env.DB);
+    await admEnsure(env.DB, env);
     var now = admNow();
     var r = await env.DB.prepare("SELECT id, body, kind FROM adm_announce WHERE active = 1 AND (until = 0 OR until > ?) ORDER BY id DESC LIMIT 3").bind(now).all();
     return json({ items: r.results || [] });
