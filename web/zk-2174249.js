@@ -75,7 +75,7 @@
     var parts = t.split(/(\s+)/), out = [], buf = [];
     function isMath(x) { return /[A-Za-z]/.test(x) || /<\/?su[bp]>/.test(x); }
     function isOp(x) { return /^[=+\-\u2212\u00d7\u00f7\/,.:;()\[\]\u00b7%\u2192\u2248\u2260]+$/.test(x); }
-    function isNum(x) { return /^[0-9\u0660-\u0669.\u066b]+$/.test(x); }
+    function isNum(x) { return /^[0-9\u0660-\u0669.\u066b]+,?$/.test(x); }
     function flush() {
       if (!buf.length) return;
       out.push('<span class="math" dir="ltr">' + west(buf.join('')) + '</span>');
@@ -88,7 +88,8 @@
       else { flush(); out.push(x); }
     });
     flush();
-    return out.join('');
+    var html = out.join('');
+    return /[\u0600-\u06FF]/.test(t) ? html : '<bdi dir="ltr">' + html + '</bdi>';
   }
   function a11y(root) {
     if (!root || !root.querySelectorAll) return;
