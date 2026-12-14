@@ -422,23 +422,33 @@
     S.cur = id; S.msgs = []; S.members = []; S.thread = null;
     mount('<div class="cz-gtop" id="czgtop"><div class="cz-gbar">' +
       '<button class="cz-gbtn" id="czback" aria-label="رجوع">' + IC.back + '</button>' +
-      '<div class="cz-gav" id="czhav"></div>' +
-      '<button class="cz-gbtn" id="czmenu" aria-label="خيارات">' + IC.more + '</button></div>' +
+      '<div class="cz-gmid"><div class="cz-gav" id="czhav"></div>' +
       '<div class="cz-gcap"><span class="cz-gchev" aria-hidden="true">' + IC.chev + '</span>' +
       '<span class="cz-gtxt"><b id="czttl">…</b><span class="cz-sub" id="cztsub"></span></span></div></div>' +
+      '<button class="cz-gbtn" id="czmenu" aria-label="خيارات">' + IC.more + '</button></div></div>' +
       '<div class="cz-thread" id="czthread"><div class="cz-empty">بنفتح المحادثة…</div></div>' +
       '<form class="cz-form" id="czform"><div class="in"><button type="button" class="at" id="czimg" aria-label="صورة">' + IC.img + '</button>' +
       '<button type="button" class="at" id="czfile" aria-label="ملف">' + IC.file + '</button>' +
       '<textarea id="czin" rows="1" placeholder="اكتب رسالة…"></textarea>' +
       '<button type="submit" class="send" id="czsend" aria-label="ابعت">' + IC.send + '</button></div>' +
       '<input type="file" id="czpick" accept="image/*" hidden><input type="file" id="czpickf" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.txt" hidden></form>');
+    var rt = document.getElementById('czroot'); if (rt) rt.classList.add('is-thread');
     $('#czback').onclick = function () { location.hash = '#/chat'; };
     $('#czmenu').onclick = sheetThreadMenu;
     wireComposer();
     var th0 = $('#czthread');
+    document.addEventListener('scroll', function () {
+      var g = $('#czgtop'); if (!g) return;
+      var th = $('#czthread');
+      var st = Math.max(th ? (th.scrollTop || 0) : 0, window.scrollY || 0);
+      var p = g.parentElement;
+      while (p && p !== document.body) { if (p.scrollTop > st) st = p.scrollTop; p = p.parentElement; }
+      if (st > 36) g.classList.add('is-min'); else g.classList.remove('is-min');
+    }, { passive: true, capture: true });
     if (th0) th0.addEventListener('scroll', function () {
       var g = $('#czgtop'); if (!g) return;
-      if (th0.scrollTop > 36) g.classList.add('is-min'); else g.classList.remove('is-min');
+      var st = Math.max(th0.scrollTop || 0, window.scrollY || 0);
+      if (st > 36) g.classList.add('is-min'); else g.classList.remove('is-min');
     }, { passive: true });
     loadThread(id).then(function () { startPoll(); });
   }
@@ -508,11 +518,11 @@
       older.disabled = true; older.textContent = 'بنحمّل…';
       getJSON('/api/chat/msgs?thread=' + encodeURIComponent(S.cur) + '&before=' + first).then(function (d) {
         var got = (d && d.msgs) || [];
-        if (got.length) { S.msgs = got.concat(S.msgs); drawThread(false); var t2 = $('#czthread'); if (t2) window.scrollTo(0, t2.scrollHeight - h); }
+        if (got.length) { S.msgs = got.concat(S.msgs); drawThread(false); var t2 = $('#czthread'); if (t2) { if (t2.scrollHeight > t2.clientHeight + 4) t2.scrollTop = t2.scrollHeight - h; else window.scrollTo(0, t2.scrollHeight - h); } }
         else { older.textContent = 'مفيش أقدم'; }
       }).catch(function () { older.disabled = false; older.textContent = 'حمّل رسايل أقدم'; });
     };
-    if (scroll) setTimeout(function () { t.lastElementChild && t.lastElementChild.scrollIntoView({ block: 'end' }); window.scrollTo(0, document.body.scrollHeight); }, 40);
+    if (scroll) setTimeout(function () { t.lastElementChild && t.lastElementChild.scrollIntoView({ block: 'end' }); if (t.scrollHeight > t.clientHeight + 4) t.scrollTop = t.scrollHeight; else window.scrollTo(0, document.body.scrollHeight); var g0 = $('#czgtop'); if (g0) g0.classList.remove('is-min'); }, 40);
   }
   function plain(t) {
     return String(t || '')
