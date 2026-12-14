@@ -606,6 +606,7 @@
     var timer = 0, sx = 0, sy = 0, fired = 0;
     row.addEventListener('pointerdown', function (e) {
       if (e.button && e.button !== 0) return;
+      if (e.target && e.target.closest && e.target.closest('.cz-mmore')) return;
       sx = e.clientX; sy = e.clientY; fired = 0;
       clearTimeout(timer);
       timer = setTimeout(function () { fired = 1; openMsgMenu(row.dataset.mid, sx, sy); }, 460);
@@ -796,7 +797,7 @@
     }
     var label = m.h ? '@' + m.h : m.n;
     var prof = esc(m.h || m.u || '');
-    var who = (!mine && !grp && S.thread && (S.thread.kind === 'group' || S.thread.kind === 'room')) ? '<button class="who" data-prof="' + prof + '">' + avBox(m.h || '', m.av || 0, m.h || m.n || label, 'xs') + '<span' + (m.h ? ' dir="ltr"' : '') + '>' + esc(label) + '</span></button>' : '';
+    var who = (!mine && !grp && S.thread && (S.thread.kind === 'group' || S.thread.kind === 'room')) ? '<button class="who" data-prof="' + prof + '"><span' + (m.h ? ' dir="ltr"' : '') + '>' + esc(label) + '</span></button>' : '';
     var rxs = '';
     if (m.rx && m.rx.length) {
       rxs = '<div class="cz-rx">' + m.rx.map(function (r) {
@@ -804,9 +805,11 @@
       }).join('') + '</div>';
     }
     var tm = esc(timeOf(m.at)) + (m.ed ? ' · اتعدلت' : '');
-    return '<div class="' + cls + '" data-mid="' + m.id + '">' + who + '<div class="cz-bub" data-mid="' + m.id + '">' + body + '</div>' + rxs +
+    var core = '<div class="' + cls + '" data-mid="' + m.id + '">' + who + '<div class="cz-bub" data-mid="' + m.id + '">' + body + '</div>' + rxs +
       '<button type="button" class="cz-mmore" data-mid="' + m.id + '" aria-label="خيارات الرسالة">⋯</button>' +
       '<span class="tm">' + tm + '</span></div>';
+    if (mine) return core;
+    return '<div class="cz-inrow' + (grp ? ' grp' : '') + '"><span class="cz-iav">' + avBox(m.h || '', m.av || 0, m.h || m.n || label, 'sm') + '</span>' + core + '</div>';
   }
   function markRead() {
     if (!S.cur || !S.msgs.length) return;

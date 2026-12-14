@@ -122,11 +122,11 @@
 .cz-msg{max-width:80%;display:flex;flex-direction:column;gap:4px;animation:czIn 190ms var(--ease,ease) both;align-self:flex-end}
 .cz-msg.me{align-self:flex-start;align-items:flex-start}
 .cz-msg .who{font-size:var(--t-2xs,11.5px);color:var(--soft);padding:0 8px;font-weight:600}
-.cz-bub{unicode-bidi:plaintext;background:var(--card);border:1px solid color-mix(in srgb,var(--line) 92%,transparent);border-radius:16px 16px 6px 16px;
+.cz-bub{unicode-bidi:plaintext;background:var(--card);border:1px solid color-mix(in srgb,var(--line) 92%,transparent);border-radius:16px 16px 16px 6px;
   padding:10px 14px;font-size:var(--t-body,16px);line-height:1.8;white-space:pre-wrap;word-break:break-word;position:relative;
   box-shadow:0 1px 0 rgba(255,255,255,.85) inset,0 6px 16px -14px rgba(28,27,25,.75)}
 .cz-msg.me .cz-bub{background:linear-gradient(180deg,color-mix(in srgb,var(--nile) 94%,#fff),var(--nile));color:#fff;border-color:transparent;
-  border-radius:16px 16px 16px 6px;box-shadow:0 8px 18px -14px rgba(14,74,90,.9)}
+  border-radius:16px 16px 6px 16px;box-shadow:0 8px 18px -14px rgba(14,74,90,.9)}
 .cz-msg.me .cz-bub a{color:#fff}
 .cz-msg .tm{font-size:10.5px;color:var(--soft);padding:0 8px;opacity:.85}
 .cz-msg.tmp .cz-bub{opacity:.72}
@@ -141,15 +141,22 @@
 .cz-more{align-self:center;font-size:var(--t-xs,12.5px);color:var(--nile);font-weight:600;padding:7px 15px;border-radius:var(--r-pill,999px);
   border:1px solid color-mix(in srgb,var(--nile) 20%,var(--line));background:var(--card);margin:2px 0 8px;
   box-shadow:0 3px 10px -8px rgba(28,27,25,.6)}
-.cz-typing{align-self:flex-start;color:var(--soft);font-size:var(--t-xs,12.5px);padding:2px 8px}
+.cz-typing{align-self:flex-end;color:var(--soft);font-size:var(--t-xs,12.5px);padding:2px 8px}
+
+/* incoming rows: avatar on the left, bubble hugging it */
+.cz-inrow{display:flex;flex-direction:row-reverse;align-items:flex-start;gap:8px;max-width:88%;align-self:flex-end}
+.cz-inrow .cz-iav{flex:none;margin-top:2px}
+.cz-inrow .cz-avt.sm{width:28px;height:28px;font-size:11px}
+.cz-inrow .cz-msg{max-width:none;align-self:auto;align-items:flex-end}
+.cz-inrow.grp .cz-iav{visibility:hidden}
 
 /* assistant rows */
-.cz-airow{display:flex;align-items:flex-start;gap:7px;max-width:94%;align-self:flex-end}
+.cz-airow{display:flex;flex-direction:row-reverse;align-items:flex-start;gap:7px;max-width:94%;align-self:flex-end}
 .cz-airow .zkav{width:26px;height:26px;margin-top:3px;box-shadow:0 2px 6px -4px rgba(28,27,25,.7)}
 .cz-airow .cz-msg{max-width:none;align-items:flex-end;align-self:auto}
 .cz-msg.ai .cz-bub{border-color:color-mix(in srgb,var(--gold) 34%,var(--line));color:#221E17;
   background:linear-gradient(180deg,#fffdf8,color-mix(in srgb,var(--gold) 5%,#fffdf8));
-  border-radius:16px 16px 6px 16px}
+  border-radius:16px 16px 16px 6px}
 .cz-msg.ai .who{color:color-mix(in srgb,var(--gold) 72%,#6B4E12)}
 .cz-msg.ai .tm{color:#8A7A5C;opacity:1}
 [data-theme="dark"] .cz-msg.ai .tm{color:#B9A98A}
@@ -452,7 +459,8 @@
 /* ---------- تجميع الرسايل وتنظيم الثريد ---------- */
 .cz-thread,.cz-stream{gap:12px}
 .cz-msg.grp{margin-top:-5px}
-.cz-msg.grp .cz-bub{border-start-start-radius:12px}
+.cz-msg.grp .cz-bub{border-top-left-radius:12px}
+.cz-msg.me.grp .cz-bub{border-top-left-radius:16px;border-top-right-radius:12px}
 .cz-dead{color:var(--soft);font-size:13px;background:color-mix(in srgb,var(--card) 65%,transparent);
   border-style:dashed;box-shadow:none}
 .cz-msg .who{display:inline-flex;align-items:center;gap:6px;padding:0 2px;background:none;border:0;font:inherit;cursor:pointer}
@@ -513,13 +521,13 @@
 
 /* ---------- زرار الخيارات: تلات نقط على الكمبيوتر ---------- */
 .cz-msg{position:relative}
-.cz-mmore{position:absolute;top:2px;inset-inline-start:-30px;width:26px;height:26px;border:0;border-radius:9px;
-  display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;
-  color:var(--soft);background:color-mix(in srgb,var(--paper) 88%,transparent);
-  opacity:0;pointer-events:none;transition:opacity .14s var(--ease,ease),background .14s var(--ease,ease)}
-.cz-msg.me .cz-mmore{inset-inline-start:auto;inset-inline-end:-30px}
-.cz-msg:hover .cz-mmore,.cz-mmore:focus-visible{opacity:1;pointer-events:auto}
-@media (hover:none) and (min-width:1024px){.cz-mmore{opacity:.45;pointer-events:auto}}
+.cz-mmore{position:absolute;top:0;inset-inline-start:-40px;width:40px;height:40px;border:0;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;font-size:17px;line-height:1;
+  color:var(--soft);background:transparent;
+  opacity:.34;pointer-events:auto;transition:opacity .14s var(--ease,ease),background .14s var(--ease,ease)}
+.cz-msg.me .cz-mmore{inset-inline-start:auto;inset-inline-end:-40px}
+.cz-msg:hover .cz-mmore,.cz-mmore:hover,.cz-mmore:focus-visible{opacity:1}
+.cz-mmore:focus-visible{outline:2px solid color-mix(in srgb,var(--nile) 55%,transparent);outline-offset:-2px}
 .cz-mmore:hover{background:color-mix(in srgb,var(--nile) 10%,var(--paper));color:var(--nile)}
 [data-theme="dark"] .cz-mmore{background:color-mix(in srgb,#22302E 90%,transparent)}
 [data-theme="dark"] .cz-mmore:hover{background:color-mix(in srgb,var(--gold) 18%,#22302E);color:#FBF3E6}
