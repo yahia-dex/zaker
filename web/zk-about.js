@@ -1,0 +1,3 @@
+/* about page: theme + footer reveal */
+(function(){try{var v=localStorage.getItem('zk.theme.v1');var d=v==='dark'||(!v&&window.matchMedia&&matchMedia('(prefers-color-scheme:dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();
+(function(){var f=document.querySelector('footer');if(!f)return;if(!('IntersectionObserver'in window)){f.classList.add('in');return;}try{var io=new IntersectionObserver(function(es){for(var i=0;i<es.length;i++)if(es[i].isIntersecting){f.classList.add('in');io.disconnect();}},{threshold:.9});io.observe(f);}catch(e){f.classList.add('in');}})();

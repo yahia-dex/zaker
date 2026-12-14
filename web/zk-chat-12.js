@@ -7,6 +7,7 @@
   'use strict';
 
   var IC = {
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>',
     chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
     chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12.5c0 3.6-3.6 6.5-8 6.5a9.6 9.6 0 0 1-2.6-.35L5 20.5l1-3.1A6.6 6.6 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z"/></svg>',
@@ -33,7 +34,7 @@
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function getJSON(u) { return fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return {}; }); }); }
+  function getJSON(u) { return fetch(u, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json().catch(function () { return {}; }); }); }
   function postJSON(u, b) {
     return fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._code = r.status; return d; }); });
@@ -173,15 +174,97 @@
     route();
   }
   window.addEventListener('hashchange', function () { setTimeout(route, 0); });
+  function resync() { if (S.cur && S.msgs && S.msgs.length) loadThread(S.cur); }
+  window.addEventListener('focus', resync);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) resync(); });
   setInterval(function () { ensure(); }, 350);
 
   /* ---------- list ---------- */
   function openList() {
     S.cur = ''; S.msgs = []; S.thread = null;
-    mount('<div class="cz-top"><h1>الشات</h1><button class="cz-ico" id="cznew" aria-label="محادثة جديدة">' + IC.plus + '</button></div>' +
+    mount('<div class="cz-top"><h1>الشات</h1>' +
+      '<button class="cz-me" id="czmeprof" aria-label="بروفايلي">' + avBox(S.username || '', (S.me && S.me.av) || 0, S.username || S.name || 'أنا', 'sm') + '</button>' +
+      '<button class="cz-ico" id="cznew" aria-label="محادثة جديدة">' + IC.plus + '</button></div>' +
+      '<div class="cz-sbox"><span class="cz-sico">' + IC.search + '</span>' +
+      '<input id="czfind" type="search" placeholder="ابحث عن أي طالب بالاسم أو @اليوزر" autocomplete="off" enterkeyhint="search">' +
+      '<button type="button" class="cz-sx" id="czfindx" aria-label="مسح البحث" hidden>×</button></div>' +
+      '<div class="cz-seg" id="czseg"></div>' +
       '<div id="czlist" class="cz-body"><div class="cz-empty">بنحمّل المحادثات…</div></div>');
     $('#cznew').onclick = sheetNew;
-    loadList().then(function () { startPoll(); });
+    $('#czmeprof').onclick = function () {
+      if (S.username) location.hash = '#/chat/u/' + encodeURIComponent(S.username);
+      else sheetUname();
+    };
+    var fin = $('#czfind'), ftmr = 0;
+    if (fin) {
+      fin.addEventListener('input', function () {
+        clearTimeout(ftmr);
+        var q = fin.value.trim();
+        var x = $('#czfindx'); if (x) x.hidden = !q;
+        if (!q) { S.search = ''; drawList(); return; }
+        ftmr = setTimeout(function () { doFind(q); }, 180);
+      });
+      var fx = $('#czfindx');
+      if (fx) fx.onclick = function () { fin.value = ''; S.search = ''; fx.hidden = true; drawList(); fin.focus(); };
+    }
+    if (!S.seg) S.seg = 'in';
+    drawSeg();
+    loadList().then(function () { startPoll(); loadReq(true); });
+  }
+  function doFind(q) {
+    var l = $('#czlist'); if (!l) return;
+    S.search = q;
+    l.innerHTML = '<div class="cz-empty">بندوّر…</div>';
+    getJSON('/api/chat/find?q=' + encodeURIComponent(q)).then(function (d) {
+      if (S.search !== q) return;
+      var box = $('#czlist'); if (!box) return;
+      var ppl = (d && d.people) || [];
+      if (!ppl.length) {
+        box.innerHTML = '<div class="cz-empty"><b>مفيش حد بالاسم ده</b>جرّب اسم تاني أو @اليوزر بالظبط.</div>';
+        return;
+      }
+      box.innerHTML = '<div class="cz-findh">نتايج البحث</div><ul class="cz-list">' + ppl.map(function (p) {
+        return '<li><button class="cz-row" data-u="' + esc(p.h || p.id) + '">' + avBox(p.h || '', p.av || 0, p.h || p.name, '') +
+          '<span class="m"><b' + (p.h ? ' dir="ltr"' : '') + '>' + esc(p.h ? '@' + p.h : p.name) + '</b>' +
+          '<span>' + esc(p.name) + (p.followsMe ? ' · بيتابعك' : '') + '</span></span>' +
+          '<span class="r">' + (p.iFollow ? '<span class="cz-rqt">بتتابعه</span>' : '') + '</span></button></li>';
+      }).join('') + '</ul>';
+      $$('[data-u]', box).forEach(function (b) {
+        b.onclick = function () { location.hash = '#/chat/u/' + encodeURIComponent(b.dataset.u); };
+      });
+    }).catch(function () { var box = $('#czlist'); if (box) box.innerHTML = '<div class="cz-empty">النت قطع، جرّب تاني.</div>'; });
+  }
+  function drawSeg() {
+    var s = $('#czseg'); if (!s) return;
+    s.innerHTML = '<button type="button" class="' + (S.seg === 'req' ? '' : 'on') + '" data-seg="in">الرسايل</button>' +
+      '<button type="button" class="' + (S.seg === 'req' ? 'on' : '') + '" data-seg="req">الطلبات' + (S.reqCount ? '<i class="cz-segn">' + S.reqCount + '</i>' : '') + '</button>';
+    $$('[data-seg]', s).forEach(function (b) {
+      b.onclick = function () {
+        S.seg = b.dataset.seg;
+        drawSeg();
+        if (S.seg === 'req') loadReq(false); else loadList();
+      };
+    });
+  }
+  function loadReq(silent) {
+    return getJSON('/api/chat/requests').then(function (d) {
+      S.reqs = (d && d.reqs) || [];
+      S.reqCount = S.reqs.length;
+      if (silent) { drawSeg(); return; }
+      drawSeg();
+      var l = $('#czlist'); if (!l) return;
+      if (!S.reqs.length) {
+        l.innerHTML = '<div class="cz-empty"><b>مفيش طلبات</b>أي حد مش بتتابعه وبيبعتلك أول مرة، رسالته تيجي هنا بدل الإنبوكس. تقدر تقبلها أو تحذفها.</div>';
+        return;
+      }
+      l.innerHTML = '<ul class="cz-list">' + S.reqs.map(function (r) {
+        return '<li><button class="cz-row" data-req="' + esc(r.id) + '">' + avBox(r.from.h || '', r.from.av || 0, r.from.h || r.from.name, '') +
+          '<span class="m"><b' + (r.from.h ? ' dir="ltr"' : '') + '>' + esc(r.from.h ? '@' + r.from.h : r.from.name) + '</b>' +
+          '<span>' + esc(plain(r.last) || 'طلب محادثة') + '</span></span>' +
+          '<span class="r">' + (r.at ? '<time>' + esc(timeOf(r.at)) + '</time>' : '') + '<span class="cz-rqt">طلب</span></span></button></li>';
+      }).join('') + '</ul>';
+      $$('[data-req]', l).forEach(function (b) { b.onclick = function () { location.hash = '#/chat/t/' + b.dataset.req; }; });
+    }).catch(function () {});
   }
   var listTries = 0;
   function loadList() {
@@ -200,6 +283,7 @@
     });
   }
   function drawList() {
+    if (S.seg === 'req' || S.search) return;
     var l = $('#czlist'); if (!l) return;
     var rows = S.threads.map(function (t) {
       var un = S.unread[t.id] || 0;
@@ -215,8 +299,8 @@
       '<button class="cz-zika" id="czzika"><img class="zkav" src="' + ZK_BADGE + '" alt="زيكا" width="42" height="42">' +
       '<span class="t"><b>زيكا</b><span>مساعدك في المنهج · اسأل عن أي درس أو سؤال</span></span></button>' +
       '<div class="cz-acts"><button id="czgrp">' + IC.group + 'مجموعة جديدة</button><button id="czadd">' + IC.chat + 'أضف زميل</button></div>' +
-      '<div class="cz-code">' + avBox(S.username, (S.me && S.me.av) || 0, S.username || S.name, 'me-av') +
-      '<span class="grow"><span class="k">' + (S.username ? 'اسم المستخدم بتاعك · صحابك بيضيفوك بيه' : 'لسه مفيش اسم مستخدم') + '</span><br><b id="czcode"' + (S.username ? ' dir="ltr"' : '') + '>' + (S.username ? '@' + esc(S.username) : 'اختار اسمك') + '</b></span>' +
+      '<div class="cz-code"><button type="button" class="cz-cme" id="czprof">' + avBox(S.username, (S.me && S.me.av) || 0, S.username || S.name, 'me-av') +
+      '<span class="grow"><span class="k">' + (S.username ? 'اسم المستخدم بتاعك · دوس تفتح بروفايلك' : 'لسه مفيش اسم مستخدم') + '</span><br><b id="czcode"' + (S.username ? ' dir="ltr"' : '') + '>' + (S.username ? '@' + esc(S.username) : 'اختار اسمك') + '</b></span></button>' +
       '<button class="cz-copy" id="czcopy">' + (S.username ? 'غيّر' : 'اختار') + '</button></div>' +
       (S.threads.length ? '<ul class="cz-list">' + rows + '</ul>' :
         '<div class="cz-wel"><img class="cz-welart" src="' + ZK_POSE + '" alt="زيكا" width="190">' +
@@ -228,6 +312,7 @@
     $('#czgrp').onclick = function () { if (!S.username) return sheetUname(); sheetGroup(); };
     $('#czadd').onclick = function () { if (!S.username) return sheetUname(); sheetAdd(); };
     $('#czcopy').onclick = function () { sheetUname(); };
+    if ($('#czprof')) $('#czprof').onclick = function () { if (S.username) location.hash = '#/chat/u/' + encodeURIComponent(S.username); else sheetUname(); };
     if ($('#welgrp')) $('#welgrp').onclick = function () { if (!S.username) return sheetUname(); sheetGroup(); };
     if ($('#weladd')) $('#weladd').onclick = function () { if (!S.username) return sheetUname(); sheetAdd(); };
     var mav = $('.cz-code .me-av');
@@ -431,6 +516,35 @@
   }
 
   /* ---------- thread ---------- */
+  function drawReqBar() {
+    var old = document.getElementById('czreq'); if (old) old.remove();
+    var t = S.thread, ta = $('#czin');
+    if (ta) { ta.disabled = false; ta.placeholder = 'اكتب رسالة…'; }
+    if (!t || !t.reqTo) return;
+    var mine = S.me && t.reqTo === S.me.id;
+    var el = document.createElement('div');
+    el.id = 'czreq';
+    el.className = 'cz-reqbar';
+    if (mine) {
+      el.innerHTML = '<b>طلب محادثة</b><span>لو قبلت، المحادثة هتتفتح وتفضل مفتوحة. لو حذفت، الطلب هيختفي.</span>' +
+        '<div class="a"><button type="button" class="go" id="reqok">قبول</button><button type="button" class="cancel" id="reqno">حذف الطلب</button></div>';
+    } else {
+      el.innerHTML = '<b>الطلب مستني قبول</b><span>رسايلك هتوصل له أول ما يقبل المحادثة.</span>';
+    }
+    var th = document.getElementById('czthread');
+    if (th) th.insertBefore(el, th.firstChild);
+    else { var top = document.getElementById('czgtop'); if (top && top.parentNode) top.parentNode.insertBefore(el, top.nextSibling); }
+    if (mine && ta) { ta.disabled = true; ta.placeholder = 'اقبل الطلب الأول عشان ترد'; }
+    if ($('#reqok')) $('#reqok').onclick = function () {
+      postJSON('/api/chat/req', { thread: S.cur, act: 'accept' }).then(function (r) {
+        if (r && r.ok) { S.thread.reqTo = ''; drawReqBar(); toast('اتقبلت، المحادثة اتفتحت.'); }
+        else toast((r && r.message) || 'معرفتش أقبل.');
+      });
+    };
+    if ($('#reqno')) $('#reqno').onclick = function () {
+      postJSON('/api/chat/req', { thread: S.cur, act: 'decline' }).then(function () { toast('الطلب اتشال.'); location.hash = '#/chat'; });
+    };
+  }
   function openThread(id) {
     S.cur = id; S.msgs = []; S.members = []; S.thread = null;
     mount('<div class="cz-gtop" id="czgtop"><div class="cz-gbar">' +
@@ -460,6 +574,7 @@
         return;
       }
       S.thread = d.thread; S.members = d.members || []; S.msgs = d.msgs || [];
+      drawReqBar();
       if (!S.me) S.me = { id: d.me };
       if (!S.username && d.myName) S.username = d.myName;
       S.lastId = Math.max(S.lastId, (S.msgs.length ? S.msgs[S.msgs.length - 1].id : 0));
@@ -477,6 +592,11 @@
       ttl.textContent = showAt(title) || 'محادثة';
       var sub = document.getElementById('cztsub');
       if (sub) sub.textContent = S.thread && S.thread.kind === 'room' ? 'ساحة عامة · الكل هنا' : S.thread && S.thread.kind === 'group' ? S.members.length + ' أعضاء' : '';
+      var cap = document.getElementById('czgcap');
+      if (cap) cap.onclick = function () {
+        if (S.thread && S.thread.kind === 'dm' && other && (other.h || other.id)) location.hash = '#/chat/u/' + encodeURIComponent(other.h || other.id);
+        else sheetThreadMenu();
+      };
       var hav = document.getElementById('czhav');
       if (hav) {
         if (S.thread && S.thread.kind === 'group') hav.innerHTML = avBox('', 0, S.thread.title, 'grp');
@@ -551,34 +671,86 @@
   function openProfile(h) {
     stopPoll();
     S.cur = '';
-    mount('<div class="cz-prof"><div class="cz-pbar"><button class="cz-back" id="pback" aria-label="رجوع">' + IC.back + '</button><b>البروفايل</b></div>' +
+    S.ptab = S.ptab || 'followers';
+    mount('<div class="cz-prof"><div class="cz-pbar"><button class="cz-back" id="pback" aria-label="رجوع">' + IC.back + '</button>' +
+      '<b id="pttl">البروفايل</b><span class="cz-pbarsp"></span>' +
+      '<button class="cz-ico" id="pmore" aria-label="خيارات" hidden>⋯</button></div>' +
       '<div class="cz-pbody" id="pbody"><div class="cz-empty">بنفتح البروفايل…</div></div></div>');
     $('#pback').onclick = function () { location.hash = '#/chat'; };
     getJSON('/api/chat/user?u=' + encodeURIComponent(h)).then(function (d) {
       var b = $('#pbody'); if (!b) return;
       if (!d || d.error) { b.innerHTML = '<div class="cz-empty">' + esc((d && d.message) || 'مفيش طالب بالاسم ده.') + '</div>'; return; }
-      var av = avBox(d.h || '', d.av || 0, d.h || d.name, 'pav');
-      b.innerHTML = '<div class="cz-pcard">' + av +
-        '<b class="cz-pname">' + esc(d.name) + '</b>' +
-        (d.h ? '<span class="cz-ph" dir="ltr">@' + esc(d.h) + '</span>' : '<span class="cz-ph">مفيش اسم مستخدم</span>') +
-        '<div class="cz-pnums"><span><b>' + (d.followers || 0) + '</b> متابع</span><span><b>' + (d.following || 0) + '</b> بيتابع</span></div>' +
-        (d.isMe ? '<div class="cz-pme">ده انت</div>' :
-          '<div class="cz-pacts"><button class="cz-fbtn' + (d.iFollow ? ' on' : '') + '" id="pfollow">' + (d.iFollow ? 'بتتابعه' : 'متابعة') + '</button>' +
-          '<button class="cz-rbtn" id="preport">ابلاغ</button></div>' +
-          (d.followsMe ? '<div class="cz-pnote">بيتابعك</div>' : '')) +
-        '</div>';
+      var ttl = $('#pttl'); if (ttl) ttl.textContent = d.h ? '@' + d.h : (d.name || 'البروفايل');
+      var joined = d.joined ? new Date(d.joined * 1000).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' }) : '';
+      b.innerHTML =
+        '<div class="cz-pcover"><span class="cz-pcovl"></span></div>' +
+        '<div class="cz-pid"><div class="cz-pavw">' + avBox(d.h || '', d.av || 0, d.h || d.name, 'pbig') + '</div></div>' +
+        '<div class="cz-pmain">' +
+          '<div class="cz-prow1"><b class="cz-pname">' + esc(d.name) + '</b>' +
+          (d.h ? '<span class="cz-ph" dir="ltr">@' + esc(d.h) + '</span>' : '<span class="cz-ph">مفيش اسم مستخدم</span>') + '</div>' +
+          '<div class="cz-pnums">' +
+            '<span class="cz-pn"><b>' + (d.msgs || 0) + '</b> رسايل</span>' +
+            '<button type="button" class="cz-pn" data-ptab="followers"><b>' + (d.followers || 0) + '</b> متابع</button>' +
+            '<button type="button" class="cz-pn" data-ptab="following"><b>' + (d.following || 0) + '</b> بيتابع</button>' +
+          '</div>' +
+          '<div class="cz-pbio">' + (joined ? 'طالب في ذاكر · معانا من ' + esc(joined) : 'طالب في ذاكر') +
+            (d.followsMe && !d.isMe ? '<i class="cz-pfollows">بيتابعك</i>' : '') + '</div>' +
+        '</div>' +
+        '<div class="cz-pcta">' + (d.isMe
+          ? '<button type="button" class="cz-fbtn big" id="pedit">غيّر اسم المستخدم</button>'
+          : '<button type="button" class="cz-fbtn big' + (d.iFollow ? ' on' : '') + '" id="pfollow">' + (d.iFollow ? 'بتتابعه' : 'متابعة') + '</button>' +
+            '<button type="button" class="cz-msgbtn" id="pmsg" aria-label="ابعت رسالة">' + IC.chat + '</button>') +
+        '</div>' +
+        '<div class="cz-ptabs"><button type="button" class="' + (S.ptab === 'followers' ? 'on' : '') + '" data-ptab="followers">المتابعين</button>' +
+          '<button type="button" class="' + (S.ptab === 'following' ? 'on' : '') + '" data-ptab="following">بيتابع</button></div>' +
+        '<div class="cz-pgrid" id="pgrid"><div class="cz-empty">بنحمّل…</div></div>';
+      var target = d.h || d.id;
+      var pick = function (tab) {
+        S.ptab = tab;
+        $$('.cz-ptabs button', b).forEach(function (x) { x.classList.toggle('on', x.dataset.ptab === tab); });
+        loadPpl(target, tab);
+      };
+      $$('[data-ptab]', b).forEach(function (x) { x.onclick = function () { pick(x.dataset.ptab); }; });
+      loadPpl(target, S.ptab);
       if ($('#pfollow')) $('#pfollow').onclick = function () {
         var btn = $('#pfollow'); btn.disabled = true;
-        postJSON('/api/chat/follow', { u: d.h || d.id, off: !!d.iFollow }).then(function (r) {
+        postJSON('/api/chat/follow', { u: target, off: !!d.iFollow }).then(function (r) {
           btn.disabled = false;
-          if (r && r.ok) { d.iFollow = r.iFollow; d.followers = r.followers; openProfile(h); }
+          if (r && r.ok) openProfile(h);
           else toast((r && r.message) || 'معرفتش أعمل كده.');
         }).catch(function () { btn.disabled = false; toast('النت قطع، جرّب تاني.'); });
       };
-      if ($('#preport')) $('#preport').onclick = function () { sheetReportUser(d); };
+      if ($('#pedit')) $('#pedit').onclick = function () { sheetUname(); };
+      if ($('#pmsg')) $('#pmsg').onclick = function () {
+        postJSON('/api/chat/thread', { kind: 'dm', user: target }).then(function (r) {
+          if (r && r.id) location.hash = '#/chat/t/' + r.id;
+          else toast((r && r.message) || 'معرفتش أفتح محادثة.');
+        });
+      };
+      var more = $('#pmore');
+      if (more && !d.isMe) { more.hidden = false; more.onclick = function () { sheetReportUser(d); }; }
     }).catch(function () {
       var b = $('#pbody'); if (b) b.innerHTML = '<div class="cz-empty">النت قطع، جرّب تاني.</div>';
     });
+  }
+  function loadPpl(target, kind) {
+    var box = $('#pgrid'); if (!box) return;
+    box.innerHTML = '<div class="cz-empty">بنحمّل…</div>';
+    getJSON('/api/chat/followers?u=' + encodeURIComponent(target) + '&kind=' + encodeURIComponent(kind)).then(function (d) {
+      var ppl = (d && d.people) || [];
+      if (!ppl.length) {
+        box.innerHTML = '<div class="cz-empty">' + (kind === 'followers' ? 'مفيش متابعين لسه.' : 'لسه بيتابعش حد.') + '</div>';
+        return;
+      }
+      box.innerHTML = ppl.map(function (p) {
+        return '<button type="button" class="cz-ptile" data-h="' + esc(p.h || p.id) + '">' + avBox(p.h || '', p.av || 0, p.h || p.name, 'ptile') +
+          '<b' + (p.h ? ' dir="ltr"' : '') + '>' + esc(p.h ? '@' + p.h : p.name) + '</b>' +
+          (p.followsMe ? '<span>بيتابعك</span>' : '') + '</button>';
+      }).join('');
+      $$('.cz-ptile', box).forEach(function (x) {
+        x.onclick = function () { location.hash = '#/chat/u/' + encodeURIComponent(x.dataset.h); };
+      });
+    }).catch(function () { var bb = $('#pgrid'); if (bb) bb.innerHTML = '<div class="cz-empty">النت قطع، جرّب تاني.</div>'; });
   }
   var REPORT_WHY = ['سب أو إساءة', 'تحرش', 'محتوى جنسي', 'تهديد', 'عنصرية', 'سبام', 'حاجة تانية'];
   function sheetReportUser(d) {
@@ -712,8 +884,12 @@
         $('#ok', w).onclick = function () {
           $('#ok', w).disabled = true;
           postJSON('/api/chat/msg-del', { mid: m.id }).then(function (r) {
-            if (r && r.ok) { m.del = 1; m.b = ''; close(); drawThread(false); toast('اتمسحت.'); }
-            else { $('#ok', w).disabled = false; toast((r && r.message) || 'معرفتش أمسح.'); }
+            var wasGone = !!(r && (r.gone || r.error === 'not_found' || r.error === 'gone'));
+            if (r && (r.ok || wasGone)) {
+              m.del = 1; m.b = ''; close(); drawThread(false);
+              toast(wasGone ? 'الرسالة دي كانت متمسحة خلاص.' : 'اتمسحت.');
+              if (wasGone && S.cur) loadThread(S.cur);
+            } else { $('#ok', w).disabled = false; toast((r && r.message) || 'معرفتش أمسح.'); }
           }).catch(function () { $('#ok', w).disabled = false; });
         };
       });
@@ -911,12 +1087,15 @@
 
   /* ---------- polling ---------- */
   function stopPoll() { pollGen++; }
+  var pollTicks = 0;
   function startPoll() {
     stopPoll();
     var gen = pollGen;
     (function loop() {
       if (gen !== pollGen) return;
       var tid = S.cur;
+      pollTicks++;
+      if (tid && pollTicks % 12 === 0) { loadThread(tid); }
       var q = '/api/chat/poll?after=' + S.lastId + '&wait=' + (tid ? 9000 : 12000) + (tid ? '&thread=' + encodeURIComponent(tid) : '');
       getJSON(q).then(function (d) {
         if (gen !== pollGen) return;
@@ -934,7 +1113,7 @@
           } else if (!tid) fresh++;
         });
         if (fresh && tid) { drawThread(true); markRead(); }
-        if (fresh && !tid) { loadList(); }
+        if (fresh && !tid) { loadList(); loadReq(S.seg !== 'req'); }
         setTimeout(loop, 60);
       }).catch(function () { setTimeout(function () { if (gen === pollGen) loop(); }, 3000); });
     })();

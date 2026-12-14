@@ -133,7 +133,7 @@ __name(clearCookie, "clearCookie");
 function json(data, init = {}) {
   return new Response(JSON.stringify(data), {
     status: init.status || 200,
-    headers: { "Content-Type": "application/json; charset=utf-8", ...init.headers || {} }
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...init.headers || {} }
   });
 }
 __name(json, "json");
@@ -193,13 +193,22 @@ var enc2 = new TextEncoder();
 var b642 = /* @__PURE__ */ __name((u8) => btoa(String.fromCharCode(...u8)), "b64");
 var unb642 = /* @__PURE__ */ __name((s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)), "unb64");
 var ITER = 1e5;
-async function hashPassword(password, saltB64) {
+var ITER_LEGACY = 1e5;
+async function hashPassword(password, saltB64, iter) {
   const salt = saltB64 ? unb642(saltB64) : crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey("raw", enc2.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: ITER }, key, 256);
-  return { salt: b642(salt), hash: b642(new Uint8Array(bits)) };
+  const it = iter || ITER;
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: it }, key, 256);
+  return { salt: b642(salt), hash: "pbkdf2$" + it + "$" + b642(new Uint8Array(bits)) };
 }
 __name(hashPassword, "hashPassword");
+function parseHash(stored) {
+  const v = String(stored || "");
+  const m = v.match(/^pbkdf2\$(\d+)\$(.+)$/);
+  if (m) return { iter: parseInt(m[1], 10) || ITER_LEGACY, b64: m[2] };
+  return { iter: ITER_LEGACY, b64: v };
+}
+__name(parseHash, "parseHash");
 function safeEqual(a, b) {
   if (a.length !== b.length)
     return false;
@@ -259,19 +268,27 @@ async function onRequestPost2({ request, env }) {
     return json({ error: "rate_limited", message: "\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0643\u062A\u064A\u0631\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629" }, { status: 429 });
   }
   const row = await db.prepare("SELECT user_id, salt, hash FROM creds WHERE email = ?").bind(email).first();
-  const h = await hashPassword(password, row ? row.salt : "AAAAAAAAAAAAAAAAAAAAAA==");
+  const ph = parseHash(row ? row.hash : "");
+  const storedIter = ph.iter;
+  const h = await hashPassword(password, row ? row.salt : "AAAAAAAAAAAAAAAAAAAAAA==", row ? storedIter : ITER);
   if (!row) {
     await rlHit(db, "lem:" + email);
     await rlHit(db, "lip:" + ip);
     const g = await db.prepare("SELECT id FROM users WHERE lower(email) = ? AND google_sub IS NOT NULL").bind(email).first();
     return json({ error: "no_account", message: g ? "الحساب ده متسجل بجوجل، ادخل بجوجل" : "مفيش حساب بالإيميل ده، اضغط «معييش حساب» وسجّل جديد" }, { status: 401 });
   }
-  if (!safeEqual(h.hash, row.hash)) {
+  if (!safeEqual(parseHash(h.hash).b64, ph.b64)) {
     await rlHit(db, "lem:" + email);
     await rlHit(db, "lip:" + ip);
     return json({ error: "bad_login", message: "الباسورد غلط، جرّب تاني" }, { status: 401 });
   }
   await rlClear(db, "lem:" + email);
+  if (storedIter < ITER) {
+    try {
+      const up = await hashPassword(password, null, ITER);
+      await db.prepare("UPDATE creds SET salt = ?, hash = ? WHERE user_id = ?").bind(up.salt, up.hash, row.user_id).run();
+    } catch (e) {}
+  }
   const user = await db.prepare("SELECT id, name, email, avatar, created_at FROM users WHERE id = ?").bind(row.user_id).first();
   if (!user)
     return json({ error: "bad_login", message: "\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u0623\u0648 \u0627\u0644\u0628\u0627\u0633\u0648\u0631\u062F \u063A\u0644\u0637" }, { status: 401 });
@@ -290,7 +307,7 @@ async function onRequestPost3({ request, env }) {
   }
   const email = String(body.email || "").trim().toLowerCase();
   const password = String(body.password || "");
-  const name = String(body.name || "").trim().slice(0, 60);
+  const name = String(body.name || "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 60);
   if (!EMAIL_RE.test(email))
     return json({ error: "bad_email", message: "\u0627\u0644\u0625\u064A\u0645\u064A\u0644 \u0645\u0634 \u0645\u0638\u0628\u0648\u0637" }, { status: 400 });
   if (password.length < 8 || password.length > 100)
@@ -570,7 +587,7 @@ ${opts}
       last = String(e && e.message || e).slice(0, 120);
     }
   }
-  return json({ error: "ai_failed", detail: last, message: "\u0627\u0644\u0645\u0633\u0627\u0639\u062F \u0645\u0634 \u0645\u062A\u0627\u062D \u062F\u0644\u0648\u0642\u062A\u064A\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 502 });
+  return json({ error: "ai_failed", message: "\u0627\u0644\u0645\u0633\u0627\u0639\u062F \u0645\u0634 \u0645\u062A\u0627\u062D \u062F\u0644\u0648\u0642\u062A\u064A\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 502 });
 }
 __name(onRequestPost4, "onRequestPost");
 
@@ -666,7 +683,7 @@ async function onRequestPost5({ request, env }) {
       last = String(e && e.message || e).slice(0, 100);
     }
   }
-  return json({ error: "ai_failed", detail: last, reply: "\u0627\u0644\u0645\u062F\u0631\u0651\u0628 \u0645\u0634 \u0645\u062A\u0627\u062D \u062F\u0644\u0648\u0642\u062A\u064A\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 502 });
+  return json({ error: "ai_failed", reply: "\u0627\u0644\u0645\u062F\u0631\u0651\u0628 \u0645\u0634 \u0645\u062A\u0627\u062D \u062F\u0644\u0648\u0642\u062A\u064A\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 502 });
 }
 __name(onRequestPost5, "onRequestPost");
 
@@ -952,7 +969,7 @@ async function onRequestPost7({ request, env }) {
       last = String(e && e.message || e).slice(0, 100);
     }
   }
-  return json({ error: "ai_failed", detail: last }, { status: 502 });
+  return json({ error: "ai_failed" }, { status: 502 });
 }
 __name(onRequestPost7, "onRequestPost");
 
@@ -1255,7 +1272,7 @@ async function onRequestPost9({ request, env }) {
       last = String(e && e.message || e).slice(0, 80);
     }
   }
-  return json({ error: "ai_failed", transcript, detail: last, note: "\u0641\u0647\u0645\u062A \u0643\u0644\u0627\u0645\u0643 \u0628\u0633 \u0645\u0639\u0631\u0641\u062A\u0634 \u0623\u0637\u0644\u0651\u0639 \u062C\u062F\u0648\u0644\u060C \u062C\u0631\u0651\u0628 \u062A\u0642\u0648\u0644 \u0627\u0644\u0645\u0648\u0627\u062F \u0648\u0627\u0644\u0623\u064A\u0627\u0645 \u0623\u0648\u0636\u062D." }, { status: 502 });
+  return json({ error: "ai_failed", transcript, note: "\u0641\u0647\u0645\u062A \u0643\u0644\u0627\u0645\u0643 \u0628\u0633 \u0645\u0639\u0631\u0641\u062A\u0634 \u0623\u0637\u0644\u0651\u0639 \u062C\u062F\u0648\u0644\u060C \u062C\u0631\u0651\u0628 \u062A\u0642\u0648\u0644 \u0627\u0644\u0645\u0648\u0627\u062F \u0648\u0627\u0644\u0623\u064A\u0627\u0645 \u0623\u0648\u0636\u062D." }, { status: 502 });
 }
 __name(onRequestPost9, "onRequestPost");
 
@@ -1349,7 +1366,7 @@ async function onRequestPost10({ request, env }) {
       last = String(e && e.message || e).slice(0, 100);
     }
   }
-  return json({ error: "ai_failed", detail: last, message: "\u0627\u0644\u0645\u0633\u0627\u0639\u062F \u0645\u0634 \u0645\u062A\u0627\u062D \u062F\u0644\u0648\u0642\u062A\u064A\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 502 });
+  return json({ error: "ai_failed", message: "\u0627\u0644\u0645\u0633\u0627\u0639\u062F \u0645\u0634 \u0645\u062A\u0627\u062D \u062F\u0644\u0648\u0642\u062A\u064A\u060C \u062C\u0631\u0651\u0628 \u0628\u0639\u062F \u0634\u0648\u064A\u0629." }, { status: 502 });
 }
 __name(onRequestPost10, "onRequestPost");
 
@@ -1742,7 +1759,7 @@ async function onRequestPostGrade({ request, env }) {
       return json({ score: sc, feedback: String(o.feedback || "").slice(0, 600), model: model.slice(0, 1500), answerKind: "ai_model", label: "\u062a\u0635\u062d\u064a\u062d \u062a\u0642\u0631\u064a\u0628\u064a \u0628\u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064a\u060c \u0645\u0634 \u062f\u0631\u062c\u0629 \u0631\u0633\u0645\u064a\u0629" });
     } catch (e) { last = String(e && e.message || e).slice(0, 100); }
   }
-  return json({ error: "ai_failed", detail: last, message: "\u0627\u0644\u062a\u0635\u062d\u064a\u062d \u0645\u0634 \u0645\u062a\u0627\u062d \u062f\u0644\u0648\u0642\u062a\u064a\u060c \u062c\u0631\u0651\u0628 \u062a\u0627\u0646\u064a." }, { status: 502 });
+  return json({ error: "ai_failed", message: "\u0627\u0644\u062a\u0635\u062d\u064a\u062d \u0645\u0634 \u0645\u062a\u0627\u062d \u062f\u0644\u0648\u0642\u062a\u064a\u060c \u062c\u0631\u0651\u0628 \u062a\u0627\u0646\u064a." }, { status: 502 });
 }
 __name(onRequestPostGrade, "onRequestPostGrade");
 
@@ -1790,7 +1807,7 @@ async function newsPost({ request, env }) {
     await env.DB.prepare("INSERT INTO news (id, title, summary, url, source, subject, stage, published_at, created_at, hidden) VALUES (?,?,?,?,?,?,?,?,?,0) ON CONFLICT(id) DO UPDATE SET title=excluded.title, summary=excluded.summary, url=excluded.url, source=excluded.source, subject=excluded.subject, stage=excluded.stage, published_at=excluded.published_at").bind(id, title, summary, link, source, subject, stage, published_at, created_at).run();
     return json({ ok: true, id });
   } catch (e) {
-    return json({ error: "db_error", detail: String(e).slice(0, 200) }, { status: 500 });
+    return json({ error: "db_error", message: "حصلت مشكلة مؤقتة، جرّب تاني." }, { status: 500 });
   }
 }
 __name(newsPost, "newsPost");
@@ -1829,7 +1846,9 @@ async function chatEnsure(db) {
     "ALTER TABLE chat_msgs ADD COLUMN reply_to INTEGER DEFAULT 0",
     "ALTER TABLE chat_msgs ADD COLUMN edited_at INTEGER DEFAULT 0",
     "ALTER TABLE chat_msgs ADD COLUMN deleted INTEGER DEFAULT 0",
-    "ALTER TABLE chat_reports ADD COLUMN auto TEXT DEFAULT ''"
+    "ALTER TABLE chat_reports ADD COLUMN auto TEXT DEFAULT ''",
+    "ALTER TABLE chat_threads ADD COLUMN req_to TEXT DEFAULT ''",
+    "ALTER TABLE chat_threads ADD COLUMN req_at INTEGER DEFAULT 0"
   ];
   for (var ai = 0; ai < alters.length; ai++) { try { await db.prepare(alters[ai]).run(); } catch (e) {} }
   /* تنظيف: أي رسالة من الحرس القديم تتشال، مفيش حرس خلاص */
@@ -1965,6 +1984,13 @@ async function chatRate(db, k, winSec, max) {
   await db.prepare("INSERT INTO chat_rl (k, win, n) VALUES (?, ?, 1) ON CONFLICT(k, win) DO UPDATE SET n = n + 1").bind(k, win).run();
   return true;
 }
+function cleanText(v) {
+  return String(v == null ? "" : v)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+    .replace(/\r\n/g, "\n")
+    .trim();
+}
+__name(cleanText, "cleanText");
 var CHAT_IMG_RE = /^image\/(png|jpe?g|webp|gif)$/;
 var CHAT_FILE_RE = /^(application\/pdf|application\/zip|application\/x-zip-compressed|application\/msword|application\/vnd\.ms-powerpoint|application\/vnd\.ms-excel|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|presentationml\.presentation|spreadsheetml\.sheet)|text\/plain)$/;
 var CHAT_MAX_B64 = 2600000;
@@ -2035,8 +2061,8 @@ async function chatListGet({ request, env }) {
   var code = await chatMyCode(db, me);
   await chatRoomJoin(db, me.id);
   var th = await db.prepare(
-    "SELECT t.id, t.kind, t.title, t.last_at, t.last_text, t.last_user, t.created_by, cm.role, cm.last_read, lm.body AS lm_body, lm.kind AS lm_kind, lm.fname AS lm_fname, lm.user_id AS lm_user, lm.created_at AS lm_at FROM chat_threads t JOIN chat_members cm ON cm.thread_id = t.id LEFT JOIN (SELECT m.thread_id, m.body, m.kind, m.user_id, m.created_at, f.name AS fname FROM chat_msgs m LEFT JOIN chat_files f ON f.id = m.file_id WHERE COALESCE(m.deleted,0) = 0 AND m.id = (SELECT MAX(m2.id) FROM chat_msgs m2 WHERE m2.thread_id = m.thread_id AND COALESCE(m2.deleted,0) = 0)) lm ON lm.thread_id = t.id WHERE cm.user_id = ? ORDER BY CASE WHEN t.id = ? THEN 0 ELSE 1 END, COALESCE(lm.created_at, t.last_at) DESC LIMIT 60"
-  ).bind(me.id, CHAT_ROOM).all();
+    "SELECT t.id, t.kind, t.title, t.last_at, t.last_text, t.last_user, t.created_by, cm.role, cm.last_read, t.req_to AS req_to, lm.body AS lm_body, lm.kind AS lm_kind, lm.fname AS lm_fname, lm.user_id AS lm_user, lm.created_at AS lm_at FROM chat_threads t JOIN chat_members cm ON cm.thread_id = t.id LEFT JOIN (SELECT m.thread_id, m.body, m.kind, m.user_id, m.created_at, f.name AS fname FROM chat_msgs m LEFT JOIN chat_files f ON f.id = m.file_id WHERE COALESCE(m.deleted,0) = 0 AND m.id = (SELECT MAX(m2.id) FROM chat_msgs m2 WHERE m2.thread_id = m.thread_id AND COALESCE(m2.deleted,0) = 0)) lm ON lm.thread_id = t.id WHERE cm.user_id = ? AND COALESCE(t.req_to, '') <> ? ORDER BY CASE WHEN t.id = ? THEN 0 ELSE 1 END, COALESCE(lm.created_at, t.last_at) DESC LIMIT 60"
+  ).bind(me.id, me.id, CHAT_ROOM).all();
   var rows = th.results || [];
   var ids = rows.map(function (r) { return r.id; });
   var members = [];
@@ -2059,7 +2085,7 @@ async function chatListGet({ request, env }) {
       members: mem.map(function (m) { return { id: m.user_id, name: m.name || "طالب", h: m.uname || "", av: m.av || 0 }; }),
       last: (r.lm_kind === "image" ? "صورة" : r.lm_kind === "file" ? ("ملف: " + (r.lm_fname || "")) : r.lm_body ? ((r.lm_user === "zika" ? "زيكا: " : "") + String(r.lm_body).slice(0, 90)) : (r.last_text || "")),
       lastAt: r.lm_at || r.last_at || 0, lastUser: r.lm_user || r.last_user || "",
-      unread: unread[r.id] || 0
+      unread: unread[r.id] || 0, pending: r.req_to ? 1 : 0
     };
   });
   var blocks = await db.prepare("SELECT blocked FROM chat_blocks WHERE user_id = ?").bind(me.id).all();
@@ -2132,7 +2158,7 @@ async function chatMsgsGet({ request, env }) {
   if (!mem) return json({ error: "not_member" }, { status: 403 });
   var before = parseInt(u.searchParams.get("before") || "0", 10) || 0;
   var after = parseInt(u.searchParams.get("after") || "0", 10) || 0;
-  var th = await db.prepare("SELECT id, kind, title, created_by FROM chat_threads WHERE id = ?").bind(tid).first();
+  var th = await db.prepare("SELECT id, kind, title, created_by, req_to FROM chat_threads WHERE id = ?").bind(tid).first();
   var rows;
   if (before) {
     rows = await db.prepare(CHAT_SELECT + "WHERE m.thread_id = ? AND m.id < ? ORDER BY m.id DESC LIMIT 40").bind(tid, before).all();
@@ -2142,7 +2168,7 @@ async function chatMsgsGet({ request, env }) {
   var list = (rows.results || []).map(chatMsgOut).reverse();
   await chatDecorate(db, list, me.id);
   var mems = await db.prepare("SELECT cm.user_id, cm.role, u.name, un.uname, av.ver AS av FROM chat_members cm LEFT JOIN users u ON u.id = cm.user_id LEFT JOIN unames un ON un.user_id = cm.user_id LEFT JOIN chat_avatars av ON av.user_id = cm.user_id WHERE cm.thread_id = ?").bind(tid).all();
-  return json({ thread: { id: tid, kind: th ? th.kind : "dm", title: th ? (th.title || "") : "", createdBy: th ? th.created_by : "", role: mem.role }, members: (mems.results || []).map(function (r) { return { id: r.user_id, name: r.name || "طالب", h: r.uname || "", role: r.role, av: r.av || 0 }; }), msgs: list, me: me.id, myName: await unameOf(db, me.id) });
+  return json({ thread: { id: tid, kind: th ? th.kind : "dm", title: th ? (th.title || "") : "", createdBy: th ? th.created_by : "", role: mem.role, reqTo: th ? (th.req_to || "") : "" }, members: (mems.results || []).map(function (r) { return { id: r.user_id, name: r.name || "طالب", h: r.uname || "", role: r.role, av: r.av || 0 }; }), msgs: list, me: me.id, myName: await unameOf(db, me.id) });
 }
 
 async function chatSendPost({ request, env, waitUntil }) {
@@ -2155,17 +2181,21 @@ async function chatSendPost({ request, env, waitUntil }) {
   var tid = String(body.thread || "");
   var mem = await chatIsMember(db, tid, me.id);
   if (!mem) return json({ error: "not_member" }, { status: 403 });
-  var th0 = await db.prepare("SELECT kind FROM chat_threads WHERE id = ?").bind(tid).first();
+  var th0 = await db.prepare("SELECT kind, req_to FROM chat_threads WHERE id = ?").bind(tid).first();
   if (th0 && th0.kind === "dm") {
     var other0 = await db.prepare("SELECT user_id FROM chat_members WHERE thread_id = ? AND user_id != ? LIMIT 1").bind(tid, me.id).first();
     if (other0) {
       var blk0 = await db.prepare("SELECT 1 AS x FROM chat_blocks WHERE (user_id = ? AND blocked = ?) OR (user_id = ? AND blocked = ?)").bind(me.id, other0.user_id, other0.user_id, me.id).first();
       if (blk0) return json({ error: "blocked", message: "مش ممكن تبعت في المحادثة دي." }, { status: 403 });
     }
+    if (th0.req_to && th0.req_to === me.id) {
+      await db.prepare("UPDATE chat_threads SET req_to = '', req_at = 0 WHERE id = ?").bind(tid).run();
+      th0.req_to = "";
+    }
   }
   if (!(await chatRate(db, "m:" + me.id, 60, 30))) return json({ error: "slow_down", message: "بتبعت بسرعة. استنى شوية." }, { status: 429 });
   if (!(await chatRate(db, "d:" + me.id, 86400, 500))) return json({ error: "slow_down", message: "وصلت لحد الرسايل النهاردة." }, { status: 429 });
-  var text = String(body.body || "").trim().slice(0, tid === CHAT_ROOM ? 600 : 1200);
+  var text = cleanText(body.body).slice(0, tid === CHAT_ROOM ? 600 : 1200);
   var file = body.file && typeof body.file === "object" ? body.file : null;
   if (!text && !file) return json({ error: "empty" }, { status: 400 });
 
@@ -2191,6 +2221,16 @@ async function chatSendPost({ request, env, waitUntil }) {
   if (replyId) {
     var rq = await db.prepare("SELECT id, thread_id FROM chat_msgs WHERE id = ?").bind(replyId).first();
     if (!rq || rq.thread_id !== tid) replyId = 0;
+  }
+  if (th0 && th0.kind === "dm" && !th0.req_to && other0 && other0.user_id) {
+    var mc0 = await db.prepare("SELECT COUNT(*) AS n FROM chat_msgs WHERE thread_id = ?").bind(tid).first();
+    if (!mc0 || !mc0.n) {
+      var fol0 = await db.prepare("SELECT 1 AS x FROM chat_follows WHERE follower = ? AND following = ?").bind(other0.user_id, me.id).first();
+      if (!fol0) {
+        await db.prepare("UPDATE chat_threads SET req_to = ?, req_at = ? WHERE id = ?").bind(other0.user_id, now, tid).run();
+        th0.req_to = other0.user_id;
+      }
+    }
   }
   var ins = await db.prepare("INSERT INTO chat_msgs (thread_id, user_id, body, kind, file_id, created_at, reply_to) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(tid, me.id, text, kind, fileId, now, replyId).run();
   var mid = ins && ins.meta ? ins.meta.last_row_id : 0;
@@ -2266,7 +2306,9 @@ async function chatFileGet({ request, env }) {
       "Content-Length": String(bytes && bytes.length || f.size || 0),
       "Content-Disposition": disp + "; filename*=UTF-8''" + safeName,
       "Cache-Control": "private, max-age=604800",
-      "X-Content-Type-Options": "nosniff"
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Cross-Origin-Resource-Policy": "same-origin"
     }
   });
 }
@@ -2375,19 +2417,34 @@ async function chatFollowersGet({ request, env }) {
   var me = await chatMe(request, env);
   if (!me) return json({ error: "unauthorized" }, { status: 401 });
   var db = env.DB;
-  var rows = await db.prepare(
-    "SELECT f.following AS id, 1 AS i_follow, 0 AS follows_me FROM chat_follows f WHERE f.follower = ? " +
-    "UNION SELECT f.follower AS id, 0 AS i_follow, 1 AS follows_me FROM chat_follows f WHERE f.following = ?"
-  ).bind(me.id, me.id).all();
+  var u = new URL(request.url);
+  var target = String(u.searchParams.get("u") || "").trim();
+  var kind = String(u.searchParams.get("kind") || "").trim();
+  var pid = me.id;
+  if (target) {
+    var tp = await unameLookup(db, target);
+    if (!tp) {
+      var byId = await db.prepare("SELECT id, name FROM users WHERE id = ?").bind(target).first();
+      if (byId) tp = { id: byId.id };
+    }
+    if (!tp) return json({ error: "not_found", message: "مفيش طالب بالاسم ده." }, { status: 404 });
+    pid = tp.id;
+  }
+  var q, binds;
+  if (kind === "followers") { q = "SELECT follower AS id FROM chat_follows WHERE following = ?"; binds = [pid]; }
+  else if (kind === "following") { q = "SELECT following AS id FROM chat_follows WHERE follower = ?"; binds = [pid]; }
+  else { q = "SELECT following AS id FROM chat_follows WHERE follower = ? UNION SELECT follower AS id FROM chat_follows WHERE following = ?"; binds = [me.id, me.id]; }
+  var rows = await db.prepare(q).bind.apply(null, binds).all();
   var ids = [], seen = {};
-  (rows.results || []).forEach(function (r) { if (!seen[r.id]) { seen[r.id] = { id: r.id, iFollow: 0, followsMe: 0 }; ids.push(r.id); } });
-  (rows.results || []).forEach(function (r) { if (seen[r.id]) { seen[r.id].iFollow = seen[r.id].iFollow || r.i_follow; seen[r.id].followsMe = seen[r.id].followsMe || r.follows_me; } });
-  if (!ids.length) return json({ people: [] });
+  (rows.results || []).forEach(function (r) { if (r.id && !seen[r.id]) { seen[r.id] = 1; ids.push(r.id); } });
+  if (!ids.length) return json({ people: [], kind: kind || "all" });
   var ph = ids.map(function () { return "?"; }).join(",");
   var us = await db.prepare("SELECT u.id, u.name, un.uname, av.ver AS av FROM users u LEFT JOIN unames un ON un.user_id = u.id LEFT JOIN chat_avatars av ON av.user_id = u.id WHERE u.id IN (" + ph + ")").bind.apply(null, ids).all();
+  var rel = await db.prepare("SELECT follower, following FROM chat_follows WHERE follower = ? OR following = ?").bind(me.id, me.id).all();
+  var iF = {}, fM = {};
+  (rel.results || []).forEach(function (r) { if (r.follower === me.id) iF[r.following] = 1; if (r.following === me.id) fM[r.follower] = 1; });
   var people = (us.results || []).map(function (r) {
-    var f = seen[r.id] || {};
-    return { id: r.id, name: r.name || "طالب", h: r.uname || "", av: r.av || 0, iFollow: !!f.iFollow, followsMe: !!f.followsMe };
+    return { id: r.id, name: r.name || "طالب", h: r.uname || "", av: r.av || 0, iFollow: !!iF[r.id], followsMe: !!fM[r.id] };
   }).sort(function (a, b) { return (b.followsMe ? 1 : 0) - (a.followsMe ? 1 : 0) || (a.h || "").localeCompare(b.h || ""); });
   return json({ people: people });
 }
@@ -2424,7 +2481,7 @@ async function chatEditPost({ request, env }) {
   var db = env.DB, body = {};
   try { body = await request.json(); } catch (e) { body = {}; }
   var mid = parseInt(body.mid || "0", 10) || 0;
-  var text = String(body.body || "").trim().slice(0, 1200);
+  var text = cleanText(body.body).slice(0, 1200);
   if (!text) return json({ error: "empty", message: "الرسالة فاضية." }, { status: 400 });
   var m = await db.prepare("SELECT id, thread_id, user_id, kind, deleted FROM chat_msgs WHERE id = ?").bind(mid).first();
   if (!m) return json({ error: "not_found" }, { status: 404 });
@@ -2445,7 +2502,7 @@ async function chatMsgDelPost({ request, env }) {
   try { body = await request.json(); } catch (e) { body = {}; }
   var mid = parseInt(body.mid || "0", 10) || 0;
   var m = await db.prepare("SELECT id, thread_id, user_id, body, file_id FROM chat_msgs WHERE id = ?").bind(mid).first();
-  if (!m) return json({ error: "not_found" }, { status: 404 });
+  if (!m) return json({ ok: true, gone: 1, mid: mid });
   if (m.user_id !== me.id) return json({ error: "not_mine", message: "تقدر تمسح رسايلك انت بس." }, { status: 403 });
   await db.prepare("UPDATE chat_msgs SET deleted = 1 WHERE id = ?").bind(mid).run();
   await db.prepare("DELETE FROM chat_reacts WHERE msg_id = ?").bind(mid).run();
@@ -2538,6 +2595,68 @@ async function chatMembersPost({ request, env }) {
     }
   }
   return json({ ok: true, added: added });
+}
+
+async function chatFindGet({ request, env }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  var db = env.DB;
+  var u = new URL(request.url);
+  var q = String(u.searchParams.get("q") || "").trim().replace(/^@+/, "").toLowerCase().slice(0, 40);
+  if (!q) return json({ people: [] });
+  if (!(await chatRate(db, "find:" + me.id, 60, 90))) return json({ error: "slow_down", message: "بحث كتير، استنى شوية." }, { status: 429 });
+  var like = q.replace(/[%_\\]/g, "");
+  var rows = await db.prepare("SELECT u.id, u.name, un.uname, av.ver AS av FROM users u LEFT JOIN unames un ON un.user_id = u.id LEFT JOIN chat_avatars av ON av.user_id = u.id WHERE u.id <> ? AND (lower(un.uname) LIKE ? OR u.name LIKE ?) ORDER BY CASE WHEN lower(un.uname) = ? THEN 0 WHEN lower(un.uname) LIKE ? THEN 1 ELSE 2 END, u.name ASC LIMIT 15").bind(me.id, like + "%", "%" + like + "%", q, like + "%").all();
+  var ids = (rows.results || []).map(function (r) { return r.id; });
+  var rel = [];
+  if (ids.length) {
+    var ph = ids.map(function () { return "?"; }).join(",");
+    var rr = await db.prepare("SELECT follower, following FROM chat_follows WHERE follower = ? OR following = ?").bind(me.id, me.id).all();
+    rel = rr.results || [];
+  }
+  var iF = {}, fM = {};
+  rel.forEach(function (r) { if (r.follower === me.id) iF[r.following] = 1; if (r.following === me.id) fM[r.follower] = 1; });
+  return json({
+    people: (rows.results || []).map(function (r) {
+      return { id: r.id, name: r.name || "طالب", h: r.uname || "", av: r.av || 0, iFollow: !!iF[r.id], followsMe: !!fM[r.id] };
+    })
+  });
+}
+
+async function chatRequestsGet({ request, env }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  var db = env.DB;
+  var rs = await db.prepare("SELECT t.id, t.last_at, t.last_text, cm2.user_id AS from_id, u.name AS from_name, un.uname AS from_h, av.ver AS from_av FROM chat_threads t JOIN chat_members cm2 ON cm2.thread_id = t.id AND cm2.user_id <> ? LEFT JOIN users u ON u.id = cm2.user_id LEFT JOIN unames un ON un.user_id = cm2.user_id LEFT JOIN chat_avatars av ON av.user_id = cm2.user_id WHERE t.req_to = ? ORDER BY t.last_at DESC LIMIT 50").bind(me.id, me.id).all();
+  var out = (rs.results || []).map(function (r) {
+    return { id: r.id, at: r.last_at || 0, last: r.last_text || "", from: { id: r.from_id, name: r.from_name || "طالب", h: r.from_h || "", av: r.from_av || 0 } };
+  });
+  return json({ count: out.length, reqs: out });
+}
+
+async function chatReqPost({ request, env }) {
+  await chatEnsure(env.DB);
+  var me = await chatMe(request, env);
+  if (!me) return json({ error: "unauthorized" }, { status: 401 });
+  var db = env.DB, body = {};
+  try { body = await request.json(); } catch (e) { body = {}; }
+  var tid = String(body.thread || "");
+  var act = body.act === "decline" ? "decline" : "accept";
+  var t = await db.prepare("SELECT id, req_to FROM chat_threads WHERE id = ?").bind(tid).first();
+  if (!t || t.req_to !== me.id) return json({ error: "no_request", message: "مفيش طلب بالرقم ده." }, { status: 404 });
+  if (act === "accept") {
+    await db.prepare("UPDATE chat_threads SET req_to = '', req_at = 0 WHERE id = ?").bind(tid).run();
+    return json({ ok: true, accepted: 1 });
+  }
+  await db.prepare("DELETE FROM chat_files WHERE thread_id = ?").bind(tid).run();
+  await db.prepare("DELETE FROM chat_reacts WHERE msg_id IN (SELECT id FROM chat_msgs WHERE thread_id = ?)").bind(tid).run();
+  await db.prepare("DELETE FROM chat_reports WHERE thread_id = ?").bind(tid).run();
+  await db.prepare("DELETE FROM chat_msgs WHERE thread_id = ?").bind(tid).run();
+  await db.prepare("DELETE FROM chat_members WHERE thread_id = ?").bind(tid).run();
+  await db.prepare("DELETE FROM chat_threads WHERE id = ?").bind(tid).run();
+  return json({ ok: true, deleted: 1 });
 }
 
 async function chatRoomStatsPost({ request, env }) {
@@ -3247,6 +3366,9 @@ var routes = [
   { routePath: "/api/chat/msg-del", mountPath: "/api/chat", method: "POST", middlewares: [], modules: [chatMsgDelPost] },
   { routePath: "/api/chat/reports", mountPath: "/api/chat", method: "GET", middlewares: [], modules: [chatReportsGet] },
   { routePath: "/api/chat/report-close", mountPath: "/api/chat", method: "POST", middlewares: [], modules: [chatReportClosePost] },
+  { routePath: "/api/chat/find", mountPath: "/api/chat", method: "GET", middlewares: [], modules: [chatFindGet] },
+  { routePath: "/api/chat/requests", mountPath: "/api/chat", method: "GET", middlewares: [], modules: [chatRequestsGet] },
+  { routePath: "/api/chat/req", mountPath: "/api/chat", method: "POST", middlewares: [], modules: [chatReqPost] },
   {
     routePath: "/api/chat/room-stats",
     mountPath: "/api/chat",
@@ -3697,11 +3819,42 @@ function* executeRequest(request) {
   }
 }
 __name(executeRequest, "executeRequest");
+async function guardRequest(req, env) {
+  var m = String(req.method || "GET").toUpperCase();
+  if (m === "GET" || m === "HEAD" || m === "OPTIONS") return null;
+  var u = new URL(req.url);
+  if (u.pathname.indexOf("/api/") !== 0) return null;
+  var org = req.headers.get("Origin");
+  var sfs = req.headers.get("Sec-Fetch-Site");
+  var cross = false;
+  if (org) {
+    try { var o = new URL(org); if (o.host !== u.host) cross = true; } catch (e) { cross = true; }
+  } else if (sfs && sfs !== "same-origin" && sfs !== "none") {
+    cross = true;
+  }
+  if (cross) return json({ error: "csrf", message: "الطلب ده مش من الموقع." }, { status: 403 });
+  var cl = parseInt(req.headers.get("Content-Length") || "0", 10) || 0;
+  if (cl > 3500000) return json({ error: "too_big", message: "الطلب كبير أوي." }, { status: 413 });
+  try {
+    var ip = req.headers.get("CF-Connecting-IP") || "0.0.0.0";
+    var isAuth = u.pathname.indexOf("/api/auth/") === 0;
+    var win = Math.floor(Date.now() / 1000 / 60);
+    var key = (isAuth ? "sip:" : "cip:") + ip;
+    var max = isAuth ? 30 : 180;
+    var row = await env.DB.prepare("SELECT n FROM auth_rl WHERE k = ? AND win = ?").bind(key, win).first();
+    if (row && row.n >= max) return json({ error: "slow_down", message: "طلبات كتير من الشبكة دي، استنى دقيقة." }, { status: 429 });
+    await env.DB.prepare("INSERT INTO auth_rl (k, win, n) VALUES (?, ?, 1) ON CONFLICT(k, win) DO UPDATE SET n = n + 1").bind(key, win).run();
+  } catch (e) {}
+  return null;
+}
+__name(guardRequest, "guardRequest");
 var pages_template_worker_default = {
   async fetch(originalRequest, env, workerContext) {
     if (env && env.TURSO_URL && !env.__tursoWrapped) {
       env = Object.assign({}, env, { DB: tursoDB(env.TURSO_URL, env.TURSO_TOKEN), __tursoWrapped: true });
     }
+    var pre = await guardRequest(originalRequest, env);
+    if (pre) return withSecurityHeaders(pre);
     let request = originalRequest;
     const handlerIterator = executeRequest(request);
     let data = {};
@@ -3761,13 +3914,31 @@ var pages_template_worker_default = {
     }
   }
 };
-var cloneResponse = /* @__PURE__ */ __name((response) => (
-  // https://fetch.spec.whatwg.org/#null-body-status
-  new Response(
+var SEC_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; sandbox"
+};
+var DOC_CSP = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://accounts.google.com; frame-src 'self' https://accounts.google.com https://www.youtube-nocookie.com; connect-src 'self' https://accounts.google.com; manifest-src 'self'; worker-src 'self' blob:; upgrade-insecure-requests";
+function withSecurityHeaders(response) {
+  var h = new Headers(response.headers);
+  var isDoc = String(h.get("Content-Type") || "").indexOf("text/html") >= 0;
+  for (var k in SEC_HEADERS) {
+    if (k === "Content-Security-Policy" && isDoc) continue;
+    if (!h.has(k)) h.set(k, SEC_HEADERS[k]);
+  }
+  if (isDoc && !h.has("Content-Security-Policy")) h.set("Content-Security-Policy", DOC_CSP);
+  return new Response(
     [101, 204, 205, 304].includes(response.status) ? null : response.body,
-    response
-  )
-), "cloneResponse");
+    { status: response.status, statusText: response.statusText, headers: h }
+  );
+}
+__name(withSecurityHeaders, "withSecurityHeaders");
+var cloneResponse = /* @__PURE__ */ __name((response) => withSecurityHeaders(response), "cloneResponse");
 export {
   pages_template_worker_default as default
 };
