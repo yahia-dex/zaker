@@ -707,7 +707,7 @@
           '<a class="shyt" href="https://www.youtube.com/watch?v=' + v.id + '" target="_blank" rel="noopener">افتح على يوتيوب' + ARROW + '</a></div>' +
           '<div class="shbt">' +
           (cur > 0 ? '<a class="shnv pv" href="#/sharh/' + si + '/' + all[cur - 1].id + '">' + IC.back + '<span>السابق</span></a>' : '<span class="shnv pv dis" aria-hidden="true">' + IC.back + '<span>السابق</span></span>') +
-          (cur < all.length - 1 ? '<a class="shnv nx" href="#/sharh/' + si + '/' + all[cur + 1].id + '"><span class="shnl"><b>التالي</b><small>' + esc(all[cur + 1].t) + '</small></span>' + IC.back + '</a>' : '<span class="shnv nx dis" aria-hidden="true"><span class="shnl"><b>التالي</b><small>آخر درس في المادة</small></span>' + IC.back + '</span>') +
+          (cur < all.length - 1 ? '<a class="shnv nx" href="#/sharh/' + si + '/' + all[cur + 1].id + '"><span class="shnl"><b>التالي</b><small>' + esc(all[cur + 1].t) + '</small></span>' + IC.fwd + '</a>' : '<span class="shnv nx dis" aria-hidden="true"><span class="shnl"><b>التالي</b><small>آخر درس في المادة</small></span>' + IC.back + '</span>') +
           '</div></div>';
       } else pl += '<div class="lead"><span class="num">' + ar(all.length) + '</span> فيديو. دوس على الدرس يشتغل جوه التطبيق.</div>' + SHNOTE;
       var wAll = swGet(si), seen = 0;
@@ -800,7 +800,7 @@
   function accKpi(v, t) { return '<div class="acc-k"><b class="num">' + esc(v) + '</b><span>' + esc(t) + '</span></div>'; }
   function accRow(icon, label, id, cls, val) {
     return '<button class="acc-row" id="' + id + '"><span class="acc-ri">' + icon + '</span><span class="acc-rl">' + esc(label) + '</span>' +
-      '<span class="acc-rv num" id="' + id + 'v" dir="ltr"' + (val ? '' : ' hidden') + '>' + esc(val || '') + '</span><span class="acc-rc">' + IC.back + '</span></button>';
+      '<span class="acc-rv num" id="' + id + 'v" dir="ltr"' + (val ? '' : ' hidden') + '>' + esc(val || '') + '</span><span class="acc-rc">' + IC.fwd + '</span></button>';
   }
   function unBad(v) {
     if (!v) return 'اختار اسم مستخدم';
@@ -1411,7 +1411,7 @@
         '<button class="btn gold bcta" id="pick">اختار المادة</button>';
     }
     var stats = '<div class="bstat3"><div><b class="num">' + ar(tn) + '</b><small>سؤال النهاردة</small></div><div><b class="num">' + (qn ? ar(Math.round(qok / qn * 100)) + '٪' : 'لسه') + '</b><small>نسبة الصح</small></div><div><b class="num">' + ar(streak()) + '</b><small>يوم متتالي</small></div></div>';
-    var hint = S.track ? '' : '<button class="tracklink" id="picktrack"><span class="tl-i">' + IC.books + '</span><span class="tl-t"><b>اختار شعبتك</b><small>عشان نعرض لك موادك الأساسية بس</small></span><span class="tl-c">' + IC.back + '</span></button>';
+    var hint = S.track ? '' : '<button class="tracklink" id="picktrack"><span class="tl-i">' + IC.books + '</span><span class="tl-t"><b>اختار شعبتك</b><small>عشان نعرض لك موادك الأساسية بس</small></span><span class="tl-c">' + IC.fwd + '</span></button>';
     var subs = S.track ? coreList() : SUBJECTS.slice(0, 6);
     var grid = subs.map(function (s) { return '<button class="bsub-i" data-s="' + s.n + '"><span class="bsub-h"><b>' + esc(s.n) + '</b><span class="bsub-pc num"></span></span><span class="bsub-ct" id="mt-' + s.n + '"><span class="cnt num">…</span><span class="dn num" hidden></span></span><span class="pb"><i></i></span></button>'; }).join('');
     render(topbar() + '<div class="hello"><h1>' + g + (S.name ? '، ' + esc(S.name) : '') + '</h1><small>' + daysFull[d.getDay()] + ' ' + ar(d.getDate()) + ' ' + months[d.getMonth()] + '</small></div>' + '<div class="bhero"><div class="bcol">' + resume + '</div>' + stats + '</div>' + hint +
