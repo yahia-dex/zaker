@@ -307,6 +307,8 @@
     }).catch(function (e) { inn.innerHTML = '<div class="sheet-bd"><div class="empty">' + esc(e.message) + "</div></div>"; });
   }
 
+  function closeSheet() { $("#sheet").hidden = true; $("#sheet-in").innerHTML = ""; }
+
   function userAction(body, okMsg) {
     var id = $("#sheet-in").getAttribute("data-id");
     body.id = id;
