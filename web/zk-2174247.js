@@ -1126,7 +1126,7 @@
       '<div class="g2-form" id="gform">' +
       '<div class="g2-f g2-nm' + (up ? ' on' : '') + '" id="nmw"><span>الاسم الكامل</span><input id="nm" type="text" maxlength="40" autocomplete="name" aria-label="الاسم الكامل" tabindex="' + (up ? '0' : '-1') + '"></div>' +
       '<div class="g2-f"><span>البريد الإلكتروني</span><input id="em" type="email" dir="ltr" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" aria-label="البريد الإلكتروني"></div>' +
-      '<div class="g2-unw' + (up ? ' on' : '') + '" id="unw"><div class="g2-f g2-un"><span>اسم المستخدم</span><input id="un" type="text" dir="ltr" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" aria-label="اسم المستخدم" tabindex="' + (up ? '0' : '-1') + '"><i class="g2-at" aria-hidden="true">@</i></div><em class="g2-unk" id="unk" aria-live="polite"></em></div>' +
+      '<div class="g2-unw' + (up ? ' on' : '') + '" id="unw"' + (up ? '' : ' style="display:none" aria-hidden="true"') + '><div class="g2-f g2-un"><span>اسم المستخدم</span><input id="un" type="text" dir="ltr" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" aria-label="اسم المستخدم" tabindex="' + (up ? '0' : '-1') + '"><i class="g2-at" aria-hidden="true">@</i></div><em class="g2-unk" id="unk" aria-live="polite"></em></div>' +
       '<div class="g2-pwgrp">' +
       '<div class="g2-f pw"><span>كلمة المرور</span><input id="pw" type="password" dir="ltr" autocomplete="' + (up ? 'new-password' : 'current-password') + '" aria-label="كلمة المرور"><button type="button" class="g2-eye" id="eye" aria-label="إظهار كلمة المرور">' + AUTH_EYE + '</button></div>' +
       '<div class="g2-hint" id="ph"' + (up ? '' : ' hidden') + '>٨ حروف على الأقل</div>' +
@@ -1162,7 +1162,7 @@
       if (sw) sw.textContent = up ? 'عندي حساب بالفعل' : 'معييش حساب، اعمل حساب جديد';
       if (fgt) fgt.hidden = up;
       if (nmw) { nmw.classList.toggle('on', up); nmw.style.display = up ? '' : 'none'; if (nm) nm.tabIndex = up ? 0 : -1; }
-      if (unw) { unw.classList.toggle('on', up); if (un) un.tabIndex = up ? 0 : -1; }
+      if (unw) { unw.classList.toggle('on', up); unw.style.display = up ? '' : 'none'; unw.setAttribute('aria-hidden', up ? 'false' : 'true'); if (un) { un.tabIndex = up ? 0 : -1; un.disabled = !up; } }
       if (hint) { hint.hidden = true;
         if (pw && !hint.getAttribute('data-w')) { hint.setAttribute('data-w','1');
           pw.addEventListener('focus', function(){ if (mode === 'up') hint.hidden = false; });
