@@ -3465,7 +3465,7 @@ async function admVerifyList(db, q) {
     x.badges = admParseBadges(x.badges);
     return x;
   });
-  var pend = await db.prepare("SELECT COUNT(*) AS n FROM adm_verify WHERE state = 'pending'").first();
+  var pend = await db.prepare("SELECT COUNT(*) AS n FROM adm_verify v JOIN users u ON u.id = v.user_id WHERE v.state = 'pending'").first();
   return { requests: rows, pending: Number((pend && pend.n) || 0), state: state };
 }
 async function admVerifyAction(db, me, b) {
@@ -3588,7 +3588,8 @@ async function admUserAction(db, me, b) {
         db.prepare("DELETE FROM chat_avatars WHERE user_id = ?").bind(id),
         db.prepare("DELETE FROM chat_room_mods WHERE user_id = ?").bind(id),
         db.prepare("DELETE FROM unames WHERE user_id = ?").bind(id),
-        db.prepare("DELETE FROM adm_users WHERE user_id = ?").bind(id)
+        db.prepare("DELETE FROM adm_users WHERE user_id = ?").bind(id),
+        db.prepare("DELETE FROM adm_verify WHERE user_id = ?").bind(id)
       ]);
     } catch (e) {}
     await admLog(db, me.id, me.name, "delete_user", id, who, t.email || "");
