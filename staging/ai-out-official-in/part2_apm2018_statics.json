@@ -94,5 +94,18 @@
    "paper": "https://github.com/yahia-dex/thanaweya-exams/blob/HEAD/%D8%B9%D8%A7%D9%85/%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA%20%D8%A7%D9%84%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%D9%8A%D8%A9/2018_%D8%AF%D9%88%D8%B1%20%D8%A3%D9%88%D9%84_%D9%81%D8%B9%D9%84%D9%8A_%D8%A7%D8%B3%D8%AA%D8%A7%D8%AA%D9%8A%D9%83%D8%A7_%D8%B9%D8%B1%D8%A8%D9%8A_%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA%20%D8%A7%D9%84%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%D9%8A%D8%A9.pdf",
    "page": 5
   }
+ },
+ {
+  "id": "apm2018-gm1-008",
+  "kind": "essay",
+  "body": "السؤال الثالث (٤): قضيب غير منتظم طوله ١٠٠ سم يرتكز فى وضع أفقى على حاملين عند ج، د حيث اج = ٢٠ سم، بد = ١٠ سم. فإذا علم أن أكبر ثقل يعلق لحفظ التوازن = ٥ ث.كجم وأكبر ثقل يعلق من ب لحفظ التوازن = ٤ ث.كجم، أوجد وزن القضيب وبعد نقطة تأثيره عن أ.",
+  "year": 2018,
+  "session": "الدور الأول",
+  "source_page": "7",
+  "src": "unv",
+  "prov": {
+   "paper": "https://github.com/yahia-dex/thanaweya-exams/blob/HEAD/%D8%B9%D8%A7%D9%85/%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA%20%D8%A7%D9%84%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%D9%8A%D8%A9/2018_%D8%AF%D9%88%D8%B1%20%D8%A3%D9%88%D9%84_%D9%81%D8%B9%D9%84%D9%8A_%D8%A7%D8%B3%D8%AA%D8%A7%D8%AA%D9%8A%D9%83%D8%A7_%D8%B9%D8%B1%D8%A8%D9%8A_%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA%20%D8%A7%D9%84%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%D9%8A%D8%A9.pdf",
+   "page": 7
+  }
  }
 ]
