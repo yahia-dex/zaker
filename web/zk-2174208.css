@@ -617,3 +617,88 @@ body.gate-full{padding-inline-start:0}
   .acc-heat .heat{max-width:330px;margin:0}
   .acc-heat .heat i{border-radius:5px}
 }
+
+/* ============================================================
+   rail variants (14 Dec 2026): three switchable directions.
+   ?rail=1|2|3 on the same link, kept in localStorage.
+   One spacing scale across all three: 4 / 8 / 12 / 16 / 24 / 28.
+   Row height 48, icon column 24, icon-to-label 12, item gap 4,
+   group gap 28, rail padding 24 x 16, account row 56.
+   ============================================================ */
+.nav .nva-wrap{position:relative;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.nav .nvr{display:none;position:absolute;inset:-5px;width:calc(100% + 10px);height:calc(100% + 10px);transform:rotate(-90deg);pointer-events:none}
+.nav .nvr-t{fill:none;stroke:color-mix(in srgb,var(--line) 90%,transparent);stroke-width:2.6}
+.nav .nvr-p{fill:none;stroke:var(--gold);stroke-width:2.6;stroke-linecap:round;transition:stroke-dashoffset .45s cubic-bezier(.22,.9,.24,1)}
+
+.nav .nvg-goal{display:none;max-width:none;margin:0;flex-direction:column}
+.nav .nvg-t{display:block;font-size:10.5px;font-weight:700;letter-spacing:1.2px;color:var(--gold);line-height:16px}
+.nav .nvg-goal b{display:block;margin:4px 0 12px;font-size:20px;line-height:24px;color:var(--ink);font-family:"Reem Kufi",Plex,sans-serif;font-weight:700}
+.nav .nvg-b{display:block;height:4px;border-radius:4px;background:color-mix(in srgb,var(--line) 55%,transparent);overflow:hidden}
+.nav .nvg-b i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--gold),#e6c883)}
+.nav .nvg-n{display:block;margin-top:12px;font-size:11.5px;line-height:1.65;color:var(--soft)}
+
+@media (min-width:1024px){
+  /* shared rhythm: every row the same height, one icon line, one label line */
+  .nav .nb{margin:0 0 28px;padding:0 8px;display:flex!important;align-items:center;gap:10px;height:36px;
+    font-family:"Reem Kufi",Plex,sans-serif;font-size:20px;font-weight:700;color:var(--ink);letter-spacing:0}
+  .nav .nb .nbem{width:26px;height:26px;display:block}
+  .nav .nb .nbem.d{display:none}
+  :root[data-theme="dark"] .nav .nb .nbem{display:none}
+  :root[data-theme="dark"] .nav .nb .nbem.d{display:block}
+  .nav .nvg{margin:0 0 12px;padding:0 8px;line-height:16px}
+  .nav .nv{gap:4px;max-width:none;margin:0}
+  .nav .nv a{height:48px;padding:0 8px;gap:12px;border-radius:11px;font-size:15px;font-weight:500;
+    display:flex;align-items:center;justify-content:flex-start;color:var(--soft)}
+  .nav .nv a .nic{width:24px;height:24px;flex:0 0 24px;display:flex;align-items:center;justify-content:center;background:none!important}
+  .nav .nv a svg{width:21px;height:21px;display:block}
+  .nav .nv a.on{font-weight:700;color:var(--ink);background:none}
+  .nav .nv a.on:before{display:none}
+  .nav .nv a.on:after{content:"";position:absolute;inset-inline-start:0;top:50%;margin-top:-2px;width:4px;height:4px;border-radius:50%;background:var(--gold)}
+  .nav .nvme{margin-top:auto;height:56px;padding:0 12px;border-radius:16px;gap:12px;background:transparent;
+    flex-direction:row;justify-content:flex-start;align-items:center}
+  .nav .nvme .nvt{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;line-height:1.35}
+  .nav .nvme .nvt b{font-size:14px;font-weight:600;color:var(--ink);max-width:128px}
+  .nav .nvme .nvt small{display:block;font-size:11.5px;color:var(--soft);max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nav .nvme.on:after{display:none}
+  .nav .nvme.on .nvt b{color:var(--nile)}
+
+  /* ---------- 1: a paper panel ---------- */
+  html[data-rail="1"] .nav{background:var(--card);border-inline-end:1px solid color-mix(in srgb,var(--line) 45%,transparent);
+    box-shadow:-24px 0 48px -40px rgba(31,42,42,.5);padding:24px 16px 20px}
+  html[data-rail="1"] .nav .nv a.on{background:color-mix(in srgb,var(--gold) 10%,transparent);color:var(--ink)}
+  html[data-rail="1"] .nav .nv a.on .nic{color:var(--gold)}
+  html[data-rail="1"] .nav .nv a.on:after{display:none}
+  html[data-rail="1"] .nav .nv a:hover{background:color-mix(in srgb,var(--gold) 6%,transparent)}
+  html[data-rail="1"] .nav .nvme{background:var(--paper);border:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+  html[data-rail="1"] .nav .nvr{display:block}
+  :root[data-theme="dark"][data-rail="1"] .nav{box-shadow:-24px 0 48px -34px rgba(0,0,0,.85);
+    border-inline-end-color:color-mix(in srgb,var(--line) 70%,transparent)}
+  :root[data-theme="dark"][data-rail="1"] .nav .nvme{background:color-mix(in srgb,var(--paper) 70%,transparent)}
+
+  /* ---------- 2: a quiet spine ---------- */
+  html[data-rail="2"] .nav{background:transparent;padding:24px 16px 20px}
+  html[data-rail="2"] .nav .nb{font-family:Plex,system-ui,sans-serif;font-size:13px;font-weight:600;color:var(--soft);
+    padding:0 12px;gap:8px}
+  html[data-rail="2"] .nav .nb .nbem{width:20px;height:20px;opacity:.85}
+  html[data-rail="2"] .nav .nvg{padding:0 12px}
+  html[data-rail="2"] .nav .nv a{padding:0 12px;font-size:16.5px;color:var(--ink)}
+  html[data-rail="2"] .nav .nv a svg{width:20px;height:20px;opacity:.72}
+  html[data-rail="2"] .nav .nv a.on .nic{color:var(--ink)}
+  html[data-rail="2"] .nav .nv a.on:after{width:2px;height:20px;margin-top:-10px;border-radius:2px;inset-inline-start:2px}
+  html[data-rail="2"] .nav .nv a:hover{background:color-mix(in srgb,var(--nile) 4%,transparent)}
+  html[data-rail="2"] .nav .nvme{border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:999px;
+    transition:background 180ms ease,border-color 180ms ease}
+  html[data-rail="2"] .nav .nvme:hover{background:color-mix(in srgb,var(--paper2) 55%,transparent)}
+  html[data-rail="2"] .nav .nvme .nva{width:30px;height:30px}
+  html[data-rail="2"] .nav .nvme .nvt small{max-height:0;opacity:0;overflow:hidden;transition:max-height 200ms ease,opacity 200ms ease}
+  html[data-rail="2"] .nav .nvme:hover .nvt small{max-height:16px;opacity:1}
+  :root[data-theme="dark"][data-rail="2"] .nav .nvme:hover{background:color-mix(in srgb,var(--card) 70%,transparent)}
+
+  /* ---------- 3: a living rail ---------- */
+  html[data-rail="3"] .nav{background:color-mix(in srgb,var(--paper2) 45%,var(--paper));padding:24px 16px 20px}
+  html[data-rail="3"] .nav .nv a.on .nic{color:var(--gold)}
+  html[data-rail="3"] .nav .nvg-goal{display:flex;margin-top:auto;margin-bottom:16px;padding:16px 14px;border-radius:16px;
+    background:var(--card);border:1px solid color-mix(in srgb,var(--line) 65%,transparent)}
+  html[data-rail="3"] .nav .nvme{margin-top:0;background:color-mix(in srgb,var(--card) 55%,transparent)}
+  :root[data-theme="dark"][data-rail="3"] .nav .nvme{background:color-mix(in srgb,var(--card) 70%,transparent)}
+}

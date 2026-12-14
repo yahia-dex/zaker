@@ -12,6 +12,13 @@
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
   }
   try { if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { if (themeGet() === 'auto') themeApply(); }); } catch (e) {}
+  var RAIL = (function () {
+    var m = (location.search || '').match(/[?&]rail=([123])\b/), v = m ? m[1] : '';
+    try { if (v) localStorage.setItem('zk_rail', v); v = v || localStorage.getItem('zk_rail') || '1'; } catch (e) { v = v || '1'; }
+    if (v !== '1' && v !== '2' && v !== '3') v = '1';
+    document.documentElement.setAttribute('data-rail', v);
+    return v;
+  })();
   var app = document.getElementById('app'), navEl = document.getElementById('nav');
 
   /* ---------- helpers ---------- */
@@ -682,6 +689,30 @@
     var n = document.getElementById('nvn'), u = document.getElementById('nvu');
     if (n) n.textContent = S.user ? (String(S.user.name || '').trim() || 'حسابك') : 'حسابك';
     if (u) u.textContent = (S.user && S.user.username) ? '@' + S.user.username : '';
+    var goal = S.goal || 10, today = todayN(), pc = Math.min(100, Math.round(100 * today / goal));
+    var gn = document.getElementById('nvgn');
+    if (gn) gn.textContent = ar(today) + '/' + ar(goal);
+    var gp = document.getElementById('nvgp');
+    if (gp) gp.style.width = pc + '%';
+    var gx = document.getElementById('nvgnx');
+    if (gx) {
+      var tot = 0, bys = {};
+      for (var qid in S.q) { var rr = S.q[qid]; if (!rr) continue; tot++;
+        if (rr.s) { var o = bys[rr.s] = bys[rr.s] || { n: 0, ok: 0 }; o.n++; if (rr.ok) o.ok++; } }
+      var list = Object.keys(bys).map(function (k) { return { s: k, n: bys[k].n, ok: bys[k].ok }; }).filter(function (x) { return x.n >= 5; });
+      list.sort(function (a, b) { return (a.ok / a.n) - (b.ok / b.n); });
+      var weak = list[0];
+      if (!tot) gx.textContent = 'ابدأ أول جولة، ١٠ أسئلة وبس.';
+      else if (weak && weak.ok / weak.n < 0.7) gx.textContent = 'راجع غلطاتك في ' + weak.s + '.';
+      else if (today < goal) gx.textContent = 'فاضل ' + ar(goal - today) + ' سؤال على هدف النهاردة.';
+      else gx.textContent = 'هدف النهاردة خلص. تمام.';
+    }
+    var ring = document.getElementById('nvrp');
+    if (ring) {
+      var C = 2 * Math.PI * 15.5, frac = Math.min(1, goal ? today / goal : 0);
+      ring.style.strokeDasharray = C.toFixed(1);
+      ring.style.strokeDashoffset = (C * (1 - frac)).toFixed(1);
+    }
   }
   function avHtml() {
     var src = avSrc();
@@ -3045,7 +3076,7 @@
   }
   window.addEventListener('hashchange', route);
   (function () { var h = location.hash || ''; var m = h.match(/^#\/q\b/); if (m && /[#&?]id=/.test(h)) { location.replace('/old' + h); return; } })();
-  var NAV_HTML = '<p class="nb"><img class="nbem" src="/logo/brand-emblem-light.svg" alt=""><img class="nbem d" src="/logo/brand-emblem-dark.svg" alt=""><span>ذاكر</span></p><div class="nv"><p class="nvg">المذاكرة</p><a href="#/" data-t="home"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7.5L21 11"></path><path d="M5.5 9.5V20h13V9.5"></path><path d="M10 20v-5.5h4V20"></path></svg></span>الرئيسية</a><a href="#/subjects" data-t="subjects"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="5" height="16" rx="1"></rect><rect x="10" y="4" width="5" height="16" rx="1"></rect><path d="M16.5 6.5l4 1-3.4 12.6-4-1"></path></svg></span>المواد</a><a href="#/sharh" data-t="sharh"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3.5"></rect><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"></path></svg></span>شرح</a><a href="#/chat" data-t="chat"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12.5c0 3.6-3.6 6.5-8 6.5a9.6 9.6 0 0 1-2.6-.35L5 20.5l1-3.1A6.6 6.6 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z"></path></svg></span>الشات</a><a href="#/tools" data-t="tools"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"></rect><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"></rect><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"></rect><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"></rect></svg></span>أدوات</a><a class="nvme" id="nvme" href="#/me" data-t="me"><span class="nva" id="nva"></span><span class="nvt"><b id="nvn">حسابك</b><small id="nvu" dir="ltr"></small></span></a></div>';
+  var NAV_HTML = '<p class="nb"><img class="nbem" src="/logo/brand-emblem-light.svg" alt=""><img class="nbem d" src="/logo/brand-emblem-dark.svg" alt=""><span>ذاكر</span></p><div class="nv"><p class="nvg">المذاكرة</p><a href="#/" data-t="home"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7.5L21 11"></path><path d="M5.5 9.5V20h13V9.5"></path><path d="M10 20v-5.5h4V20"></path></svg></span>الرئيسية</a><a href="#/subjects" data-t="subjects"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="5" height="16" rx="1"></rect><rect x="10" y="4" width="5" height="16" rx="1"></rect><path d="M16.5 6.5l4 1-3.4 12.6-4-1"></path></svg></span>المواد</a><a href="#/sharh" data-t="sharh"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3.5"></rect><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"></path></svg></span>شرح</a><a href="#/chat" data-t="chat"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12.5c0 3.6-3.6 6.5-8 6.5a9.6 9.6 0 0 1-2.6-.35L5 20.5l1-3.1A6.6 6.6 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5z"></path></svg></span>الشات</a><a href="#/tools" data-t="tools"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"></rect><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"></rect><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"></rect><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"></rect></svg></span>أدوات</a><div class="nvg-goal" id="nvgoal"><span class="nvg-t">هدف اليوم</span><b class="num" id="nvgn">·</b><span class="nvg-b"><i id="nvgp" style="width:0%"></i></span><span class="nvg-n" id="nvgnx"></span></div><a class="nvme" id="nvme" href="#/me" data-t="me"><span class="nva-wrap"><span class="nva" id="nva"></span><svg class="nvr" viewBox="0 0 36 36" aria-hidden="true"><circle class="nvr-t" cx="18" cy="18" r="15.5"></circle><circle class="nvr-p" id="nvrp" cx="18" cy="18" r="15.5"></circle></svg></span><span class="nvt"><b id="nvn">حسابك</b><small id="nvu" dir="ltr"></small></span></a></div>';
   navEl.innerHTML = NAV_HTML;
   try { themeApply(); } catch (e) {}
   window.__zk = { S: S, go: go };
