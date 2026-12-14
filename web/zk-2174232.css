@@ -786,3 +786,9 @@ body.gate-full{padding-inline-start:0}
   html body .nav .nv{padding:0}
 }
 
+
+/* feedback explanation block: readable on the dark sheet, no inner scrollbar */
+:root[data-theme="dark"] .ex{background:var(--card);box-shadow:none;border-color:var(--line)}
+#exb .ex{background:var(--card);box-shadow:none;max-height:none;overflow:visible;border:1px solid var(--line)}
+#exb .ex b,#exb .ex strong{color:inherit;font-weight:700}
+#exb .ex .lab{color:var(--nile)}

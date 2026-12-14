@@ -115,6 +115,14 @@
   var UNIT_RE = /\d+(?:[.,]\d+)?\s?(?:keV|MeV|GeV|eV|kV|mV|Wb|\u03a9|\u03bcF|\u03bcC|mA|kHz|MHz|Hz|kW|kJ|\u00b0C|m\/s|cm|mm|nm|ms|kg|mol|rad|dB|V|A|T|W|J|N|C|F|H|s|m|g|K)\b/g;
   function brfix(t) { return String(t == null ? '' : t).replace(/<br\s*\/?\s*>/gi, '\n'); }
   function iso2(t) { return iso(esc(brfix(t))).replace(/\n/g, '<br>'); }
+  function md(t) {
+    var s = esc(brfix(t == null ? '' : t));
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/__([^_]+)__/g, '<b>$1</b>');
+    s = s.replace(/`([^`]+)`/g, '$1').replace(/\*\*/g, '').replace(/__/g, '');
+    s = s.replace(/(^|\n)\s*[-*\u2022]\s+/g, '$1\u2022 ');
+    s = s.replace(/(^|\n)#{1,6}\s*/g, '$1');
+    return iso(s).replace(/\n/g, '<br>');
+  }
   var RATIO_RE = /[0-9\u0660-\u0669]+(?:[.,\u066b][0-9\u0660-\u0669]+)?(?:\s*[:\uff1a]\s*[0-9\u0660-\u0669]+(?:[.,\u066b][0-9\u0660-\u0669]+)?)+/g;
   function iso(html) { return String(html || '').split('$').map(function (seg, i) { return i % 2 ? seg : rdec(seg.replace(RATIO_RE, function (m) { return '<span class="ltr">' + m + '</span>'; }).replace(UNIT_RE, function (m) { return '<span class="ltr">' + m + '</span>'; })); }).join('$'); }
   function fixT(t) { return t == null ? t : String(t).replace(/\u0627([\u0623\u0625\u0622])\u0644/g, '\u0627\u0644$1').replace(/\\+(["'])/g, '$1').replace(/(\w)"(t|s|re|ll|ve|d|m)\b/g, "$1'$2"); }
@@ -1636,7 +1644,7 @@
       else b.classList.add('dim');
     });
     if (navigator.vibrate && !S.mute) try { navigator.vibrate(ok ? 20 : [30, 40, 30]); } catch (e) {}
-    var ex = q.explanation ? '<div class="ex"><span class="lab">ليه؟</span>' + iso(q.explanation) + '</div>' : '';
+    var ex = q.explanation ? '<div class="ex"><span class="lab">ليه؟</span>' + md(q.explanation) + '</div>' : '';
     var lt = LET[KEYS.indexOf(q.answer)], msgs = ['تمام كده', 'ممتاز', 'حلو', 'بالظبط'], last = run.i === run.qs.length - 1, calm = run.mode === 'calm';
     var f = $('#foot'); if (!f) return;
     var mineK = run.sel && run.sel !== '-' ? run.sel : '', lt2 = lt;
@@ -1651,13 +1659,13 @@
       if (q.explanation) { box(ex + '<div class="fbt" style="padding:0 0 4px"><button class="why ghost2" id="ask">اسأل المساعد</button></div>'); wireAsk(); setTimeout(function () { $('#nx').scrollIntoView({ block: 'end', behavior: 'smooth' }); }, 80); return; }
       whyAI();
     };
-    var askNow = function () { box('<div class="ex"><span class="lab">المساعد</span>بفكر معاك… ثواني</div>'); post('/api/ask', { qid: q.id }).then(function (d) { var t = d.answer ? String(d.answer).replace(/[\u3000-\u9fff\uac00-\ud7af\u0400-\u04ff]/g, '') : (d.message || 'المساعد مش متاح دلوقتي، جرّب تاني.'); box('<div class="ex"><span class="lab">المساعد · ذكاء اصطناعي، ممكن يغلط</span>' + iso(esc(t)).replace(/\n/g, '<br>') + '</div>'); }).catch(function () { box('<div class="ex">النت قطع، جرّب تاني.</div>'); }); };
+    var askNow = function () { box('<div class="ex"><span class="lab">المساعد</span>بفكر معاك… ثواني</div>'); post('/api/ask', { qid: q.id }).then(function (d) { var t = d.answer ? String(d.answer).replace(/[\u3000-\u9fff\uac00-\ud7af\u0400-\u04ff]/g, '') : (d.message || 'المساعد مش متاح دلوقتي، جرّب تاني.'); box('<div class="ex"><span class="lab">المساعد · ذكاء اصطناعي، ممكن يغلط</span>' + md(t) + '</div>'); }).catch(function () { box('<div class="ex">النت قطع، جرّب تاني.</div>'); }); };
     var whyAI = function () {
       box('<div class="ex"><span class="lab">المدرّس</span>بيراجع غلطتك…</div>');
       post('/api/why', { qid: q.id, chosen: run.sel, secs: secs }).then(function (d) {
         if (d._code !== 200 || !d.reason) return box('<div class="ex">مقدرتش أحلل الغلطة دي. اقرا "ليه؟".</div>');
-        var sm = d.similar, h = '<div class="ex"><span class="lab">نوع الغلطة: ' + esc(d.type_ar) + '</span>' + esc(d.reason) + '<div class="aihint">تحليل بالذكاء الاصطناعي</div></div>';
-        if (sm && sm.body) { h += '<div class="ex"><span class="lab">سؤال مشابه · من الذكاء الاصطناعي، مش من الامتحانات الرسمية</span>' + iso(esc(sm.body)) + '<div class="sopts">' + KEYS.map(function (k, i) { return sm[k] ? '<button class="sop" data-k="' + k + '"><b>' + LET[i] + '</b>' + iso(esc(sm[k])) + '</button>' : ''; }).join('') + '</div></div>'; }
+        var sm = d.similar, h = '<div class="ex"><span class="lab">نوع الغلطة: ' + esc(d.type_ar) + '</span>' + md(d.reason) + '<div class="aihint">تحليل بالذكاء الاصطناعي</div></div>';
+        if (sm && sm.body) { h += '<div class="ex"><span class="lab">سؤال مشابه · من الذكاء الاصطناعي، مش من الامتحانات الرسمية</span>' + md(sm.body) + '<div class="sopts">' + KEYS.map(function (k, i) { return sm[k] ? '<button class="sop" data-k="' + k + '"><b>' + LET[i] + '</b>' + md(sm[k]) + '</button>' : ''; }).join('') + '</div></div>'; }
         var b = box(h); var lk = false; $$('.sop', b).forEach(function (x) { x.onclick = function () { if (lk) return; lk = true; $$('.sop', b).forEach(function (y) { if (y.dataset.k === sm.answer) y.classList.add('good'); }); if (x.dataset.k !== sm.answer) x.classList.add('bad'); }; });
       }).catch(function () { box('<div class="ex">النت قطع، جرّب تاني.</div>'); });
     };
