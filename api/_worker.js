@@ -2025,7 +2025,7 @@ async function chatListGet({ request, env }) {
   var code = await chatMyCode(db, me);
   await chatRoomJoin(db, me.id);
   var th = await db.prepare(
-    "SELECT t.id, t.kind, t.title, t.last_at, t.last_text, t.last_user, t.created_by, cm.role, cm.last_read FROM chat_threads t JOIN chat_members cm ON cm.thread_id = t.id WHERE cm.user_id = ? ORDER BY CASE WHEN t.id = ? THEN 0 ELSE 1 END, t.last_at DESC LIMIT 60"
+    "SELECT t.id, t.kind, t.title, t.last_at, t.last_text, t.last_user, t.created_by, cm.role, cm.last_read, lm.body AS lm_body, lm.kind AS lm_kind, lm.fname AS lm_fname, lm.user_id AS lm_user, lm.created_at AS lm_at FROM chat_threads t JOIN chat_members cm ON cm.thread_id = t.id LEFT JOIN (SELECT m.thread_id, m.body, m.kind, m.user_id, m.created_at, f.name AS fname FROM chat_msgs m LEFT JOIN chat_files f ON f.id = m.file_id WHERE COALESCE(m.deleted,0) = 0 AND m.id = (SELECT MAX(m2.id) FROM chat_msgs m2 WHERE m2.thread_id = m.thread_id AND COALESCE(m2.deleted,0) = 0)) lm ON lm.thread_id = t.id WHERE cm.user_id = ? ORDER BY CASE WHEN t.id = ? THEN 0 ELSE 1 END, COALESCE(lm.created_at, t.last_at) DESC LIMIT 60"
   ).bind(me.id, CHAT_ROOM).all();
   var rows = th.results || [];
   var ids = rows.map(function (r) { return r.id; });
@@ -2035,7 +2035,7 @@ async function chatListGet({ request, env }) {
     var qs = ids.map(function () { return "?"; }).join(",");
     var mr = await db.prepare("SELECT cm.thread_id, cm.user_id, u.name, un.uname, av.ver AS av FROM chat_members cm LEFT JOIN users u ON u.id = cm.user_id LEFT JOIN unames un ON un.user_id = cm.user_id LEFT JOIN chat_avatars av ON av.user_id = cm.user_id WHERE cm.thread_id IN (" + qs + ")").bind.apply(null, ids).all();
     members = mr.results || [];
-    var ur = await db.prepare("SELECT m.thread_id, COUNT(*) AS n FROM chat_msgs m JOIN chat_members cm ON cm.thread_id = m.thread_id AND cm.user_id = ? WHERE m.id > cm.last_read AND cm.thread_id IN (" + qs + ") GROUP BY m.thread_id").bind.apply(null, [me.id].concat(ids)).all();
+    var ur = await db.prepare("SELECT m.thread_id, COUNT(*) AS n FROM chat_msgs m JOIN chat_members cm ON cm.thread_id = m.thread_id AND cm.user_id = ? WHERE m.id > cm.last_read AND COALESCE(m.deleted,0) = 0 AND cm.thread_id IN (" + qs + ") GROUP BY m.thread_id").bind.apply(null, [me.id].concat(ids)).all();
     (ur.results || []).forEach(function (r) { unread[r.thread_id] = r.n; });
   }
   var out = rows.map(function (r) {
@@ -2047,7 +2047,8 @@ async function chatListGet({ request, env }) {
     return {
       id: r.id, kind: r.kind, title: title, role: r.role,
       members: mem.map(function (m) { return { id: m.user_id, name: m.name || "طالب", h: m.uname || "", av: m.av || 0 }; }),
-      last: r.last_text || "", lastAt: r.last_at || 0, lastUser: r.last_user || "",
+      last: (r.lm_kind === "image" ? "صورة" : r.lm_kind === "file" ? ("ملف: " + (r.lm_fname || "")) : r.lm_body ? ((r.lm_user === "zika" ? "زيكا: " : "") + String(r.lm_body).slice(0, 90)) : (r.last_text || "")),
+      lastAt: r.lm_at || r.last_at || 0, lastUser: r.lm_user || r.last_user || "",
       unread: unread[r.id] || 0
     };
   });
