@@ -1,0 +1,4 @@
+
+/* preview chip (geo-pilot build only) */
+.pvb{position:fixed;inset-inline-start:8px;bottom:8px;z-index:99999;background:#c8962a;color:#1c1b19;font:600 11px/1 system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;padding:7px 11px;border-radius:99px;opacity:.94;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+@media print{.pvb{display:none}}

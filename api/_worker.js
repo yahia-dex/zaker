@@ -4769,6 +4769,19 @@ async function guardRequest(req, env) {
   return null;
 }
 __name(guardRequest, "guardRequest");
+
+// previewGuard - a *.zaker-eg.pages.dev preview build is strictly read-only:
+// no session, no progress, no chat, no AI cache writes reach the live database.
+function previewGuard(request) {
+  try {
+    var u = new URL(request.url);
+    if (!/\.zaker-eg\.pages\.dev$/.test(u.hostname) || u.hostname === "zaker-eg.pages.dev") return null;
+    if (request.method === "GET" || request.method === "HEAD" || request.method === "OPTIONS") return null;
+    return json({ ok: false, preview: true, error: "preview_readonly", message: "دي نسخة معاينة: مفيش أي حفظ على الحساب أو قاعدة البيانات هنا." }, { status: 200 });
+  } catch (e) { return null; }
+}
+__name(previewGuard, "previewGuard");
+
 var pages_template_worker_default = {
   async fetch(originalRequest, env, workerContext) {
     if (env && env.TURSO_URL && !env.__tursoWrapped) {
@@ -4776,6 +4789,8 @@ var pages_template_worker_default = {
     }
     var pre = await guardRequest(originalRequest, env);
     if (pre) return withSecurityHeaders(pre);
+    var pv = previewGuard(originalRequest);
+    if (pv) return withSecurityHeaders(pv);
     let request = originalRequest;
     const handlerIterator = executeRequest(request);
     let data = {};
