@@ -1768,6 +1768,20 @@
     $('#en').onclick = function () { clearInterval(T); run = null; go('#/'); };
   }
   var sprSess = 0;
+  function weakRun(A, keys, max) {
+    var qs = (A || []).filter(function (q) { return keys[q._lk] && !q._nokey && q.answer && q[q.answer]; });
+    qs.sort(function (a, b) { return (a._d || 0) - (b._d || 0); });
+    return qs.slice(0, max || 10);
+  }
+  try { window.__zkWeakRun = weakRun; } catch (e) {}
+  function weakPick(list, maxN) {
+    return (list || []).filter(function (x) {
+      var k = (x[1] && x[1].k) || '';
+      if (!k || k === 'g*' || /^g\d+$/.test(k)) return false;
+      return x[1].n >= 1 && x[1].c < x[1].n;
+    }).sort(function (a, b) { return (a[1].c / a[1].n) - (b[1].c / b[1].n) || b[1].n - a[1].n; }).slice(0, maxN || 3);
+  }
+  try { window.__zkWeak = weakPick; } catch (e) {}
   function endChime(good) {
     try {
       if (S.mute) return;
@@ -1834,11 +1848,12 @@
       var by = {}; r.qs.forEach(function (q, i) { if (q._nokey) return; var k = q._lt || q.lesson || q._s || 'عام'; var o = by[k] = by[k] || { n: 0, c: 0, k: q._lk || '' }; o.n++; if (r.res[i]) o.c++; });
       var allL = Object.keys(by).map(function (k) { return [k, by[k]]; });
       var rows = allL.slice().sort(function (a, b) { return a[1].c / a[1].n - b[1].c / b[1].n; }).slice(0, 6).map(function (x) { var pp = Math.round(x[1].c / x[1].n * 100); return '<div class="mrow"><div class="h"><b>' + esc(x[0]) + '</b><span class="num">' + ar(x[1].c) + '/' + ar(x[1].n) + '</span></div><div class="bar"><i style="width:' + pp + '%;background:' + c + '"></i></div></div>'; }).join('');
-      var weak = allL.filter(function (x) { return x[1].n >= 1 && x[1].c < x[1].n; }).sort(function (a, b) { return (a[1].c / a[1].n) - (b[1].c / b[1].n) || b[1].n - a[1].n; }).slice(0, 3);
+      var weak = weakPick(allL, 3);
       var wrows = weak.map(function (x) { var pp = Math.round(x[1].c / x[1].n * 100); return '<div class="mrow"><div class="h"><b>' + esc(x[0]) + '</b><span class="num">' + ar(x[1].c) + '/' + ar(x[1].n) + '</span></div><div class="bar"><i style="width:' + pp + '%;background:#c8962a"></i></div></div>'; }).join('');
       var hh = '<div class="end" id="exend" style="--sc:' + c + '"><div class="ring" id="exring" style="--p:0"><div><span><b class="num" id="exscore">0٪</b><small>' + ar(ok) + ' من ' + ar(tot) + '</small></span></div></div><h1>خلّصت الامتحان</h1><p>الوقت: ' + mmss((Date.now() - r.t0) / 1000) + '. ده تدريب، مش درجتك الحقيقية.' + (r.qs.length > tot ? ' فيه أسئلة من غير مفتاح مش داخلة في الدرجة.' : '') + '</p>';
-      if (weak.length >= 2) {
-        hh += '<div class="sec" style="padding:8px 0"><h3>راجع الدروس دي الأول</h3></div><div class="list wk" style="margin:0;text-align:right">' + wrows + '</div><div class="note" style="margin:10px 0 0">دول أضعف دروس في الامتحان ده.</div><div style="height:12px"></div><button class="btn gold block" id="wkgo">ذاكر الدروس دي دلوقتي</button><div style="height:12px"></div>';
+      if (weak.length) {
+        var one = weak.length === 1;
+        hh += '<div class="sec" style="padding:8px 0"><h3>' + (one ? 'راجع الدرس ده الأول' : 'راجع الدروس دي الأول') + '</h3></div><div class="list wk" style="margin:0;text-align:right">' + wrows + '</div><div class="note" style="margin:10px 0 0">' + (one ? 'ده الدرس اللي غلطت فيه في الامتحان ده.' : 'دول أضعف ' + ar(weak.length) + ' دروس في الامتحان ده.') + '</div><div style="height:12px"></div><button class="btn gold block" id="wkgo">' + (one ? 'ذاكر الدرس ده دلوقتي' : 'ذاكر الدروس دي دلوقتي') + '</button><div style="height:12px"></div>';
       }
       hh += '<div class="sec" style="padding:8px 0"><h3>كل الدروس</h3></div><div class="list" style="margin:0;text-align:right">' + rows + '</div><div style="height:14px"></div>' + (wrong.length ? '<button class="btn ghost block" id="rev">راجع ' + ar(wrong.length) + ' غلطة بالشرح</button><div style="height:10px"></div>' : '') + '<button class="skip" id="mute">' + (S.mute ? 'الصوت مقفول · شغّله' : 'الصوت شغال · اقفله') + '</button><button class="skip" id="home">رجوع</button></div>';
       render(hh, { noNav: true });
@@ -1847,10 +1862,9 @@
       if ($('#wkgo')) $('#wkgo').onclick = function () {
         var keys = {}; weak.forEach(function (x) { keys[x[1].k] = 1; });
         var launch = function (A) {
-          var qs = (A || r.qs).filter(function (q) { return keys[q._lk] && !q._nokey && q.answer && q[q.answer]; });
-          qs.sort(function (a, b) { return (a._d || 0) - (b._d || 0); });
-          if (!qs.length) { toast('مفيش أسئلة كفاية في الدروس دي'); return; }
-          startCustom({ sn: r.sn, key: 'weak3', title: 'مراجعة أضعف الدروس', tier: 2, qs: qs.slice(0, 10), nodeQs: qs, mode: 'normal', back: r.back, color: '#c8962a' });
+          var pick = weakRun(A || r.qs, keys, 10);
+          if (!pick.length) { toast('مفيش أسئلة كفاية في الدروس دي'); return; }
+          startCustom({ sn: r.sn, key: 'weak3', title: 'مراجعة أضعف الدروس', tier: 2, qs: pick, nodeQs: pick, mode: 'normal', back: r.back, color: '#c8962a' });
         };
         if (!r.sn) return launch(r.qs);
         loadSubject(r.sn).then(launch).catch(function () { launch(r.qs); });
